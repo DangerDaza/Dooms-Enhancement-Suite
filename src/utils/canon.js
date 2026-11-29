@@ -16,12 +16,30 @@ export const KIND_LABELS = Object.freeze({ person: 'People', place: 'Places', th
 export const PER_KIND = 40;
 export const TOTAL = 160;
 export const MAX_NAME = 60;
-export const MAX_TEXT = 200;
+export const MAX_TEXT = 300;
+/** The length a line is asked for, in words: the cap above, with room to spare (the model counts words, not characters). */
+export const TEXT_WORDS = 40;
 export const COUNTED_KEEP = 400;
 export const ADDS_PER_RUN = 8;
 export const DROPS_PER_RUN = 4;
 
 const clean = (v, max = 200) => String(v ?? '').normalize('NFC').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/**
+ * A line's text kept within the cap without cutting a word in half: the
+ * last whole sentence that fits, else the last whole word and an ellipsis.
+ * A line within the cap is left as it is.
+ */
+export function cutText(v, max = MAX_TEXT) {
+    const t = clean(v, 100000);
+    if (t.length <= max) return t;
+    const room = t.slice(0, max);
+    const stop = Math.max(room.lastIndexOf('. '), room.lastIndexOf('! '), room.lastIndexOf('? '), /[.!?]$/.test(room) ? room.length - 1 : -1);
+    if (stop >= max * 0.5) return room.slice(0, stop + 1).trim();
+    const body = t.slice(0, Math.max(1, max - 1));
+    const space = body.lastIndexOf(' ');
+    return `${(space > max * 0.5 ? body.slice(0, space) : body).replace(/[\s,;:.\-–—]+$/, '')}…`;
+}
 const isInt = (n) => Number.isInteger(n);
 const cloneState = (s) => JSON.parse(JSON.stringify(s));
 
@@ -73,7 +91,7 @@ export function emptyCanon() {
 function cleanEntry(e, s) {
     if (!e || typeof e !== 'object') return null;
     const name = clean(e.name, MAX_NAME);
-    const text = clean(e.text, MAX_TEXT);
+    const text = cutText(e.text);
     if (!name || !text) return null;
     return {
         id: clean(e.id, 24) || `c${++s.seq}`,
@@ -172,8 +190,8 @@ export function canonAsk({ entries = [], player = '', names = [], adds = ADDS_PE
     const players = (Array.isArray(player) ? player : [player]).map(p => clean(p, MAX_NAME)).filter(Boolean);
     const known = (Array.isArray(names) ? names : []).map(n => clean(n, MAX_NAME)).filter(Boolean).slice(0, 40);
     return {
-        shape: '{"add":[{"kind":"person|place|thing|fact|promise|secret","name":"<who or what, as the story spells it>","text":"<one line, present tense: the fact as the scenes establish it now>"}],"drop":["<the name of an entry the scenes have made untrue>"]}',
-        rules: `only what the scenes establish outright, never what you infer; a person's line says who they are to the story now (their place in it, what they want, what they have done), not their looks; a place's line what it is and what happened there; a thing's line what it is and who holds it; a fact is anything else established; a promise is something owed or sworn, by whom to whom; a secret is something revealed to the player that others do not know; an entry that changed is an add under the same kind and name (it replaces the old line); at most ${adds} adds and ${drops} drops, the new and the changed first; nothing already in the ledger unless it changed; names as the story spells them${players.length ? `; the player (${players.join(' / ')}) is never an entry` : ''}`,
+        shape: `{"add":[{"kind":"person|place|thing|fact|promise|secret","name":"<who or what, as the story spells it>","text":"<one line, present tense, at most ${TEXT_WORDS} words: the fact as the scenes establish it now>"}],"drop":["<the name of an entry the scenes have made untrue>"]}`,
+        rules: `only what the scenes establish outright, never what you infer; each line at most ${TEXT_WORDS} words (one or two short sentences: a longer line is cut short); a person's line says who they are to the story now (their place in it, what they want, what they have done), not their looks; a place's line what it is and what happened there; a thing's line what it is and who holds it; a fact is anything else established; a promise is something owed or sworn, by whom to whom; a secret is something revealed to the player that others do not know; an entry that changed is an add under the same kind and name (it replaces the old line); at most ${adds} adds and ${drops} drops, the new and the changed first; nothing already in the ledger unless it changed; names as the story spells them${players.length ? `; the player (${players.join(' / ')}) is never an entry` : ''}`,
         ledger: ledgerLines(Array.isArray(entries) ? entries : []),
         known,
     };
@@ -229,7 +247,7 @@ export function validateCanon(reply, state, { adds = ADDS_PER_RUN, drops = DROPS
                 const kindRaw = String(a.kind || '').toLowerCase().trim();
                 const kind = CANON_KINDS.includes(kindRaw) ? kindRaw : 'fact';
                 const name = clean(a.name, MAX_NAME);
-                const text = clean(a.text, MAX_TEXT);
+                const text = cutText(a.text);
                 if (!name || !text) { errors.push('An add has no name or no text.'); continue; }
                 const k = canonKey(kind, name);
                 if (seen.has(k)) continue;
@@ -305,7 +323,7 @@ export function failCanon(state, { error = '', kind = 'invalid', ranAt = 0 } = {
 /** A line of your own (D110): pinned, so no run rewrites or drops it. The same kind and name replaces. */
 export function addCanonEntry(state, { kind = 'fact', name = '', text = '' } = {}, { at = 0 } = {}) {
     const n = clean(name, MAX_NAME);
-    const t = clean(text, MAX_TEXT);
+    const t = cutText(text);
     if (!n || !t) return { state, entry: null };
     const next = cloneState(state);
     const k = CANON_KINDS.includes(kind) ? kind : 'fact';
@@ -322,7 +340,7 @@ export function editCanonEntry(state, id, { name, text, kind } = {}, { at = 0 } 
     if (i < 0) return { state, entry: null };
     const cur = state.entries[i];
     const n = name !== undefined ? clean(name, MAX_NAME) : cur.name;
-    const t = text !== undefined ? clean(text, MAX_TEXT) : cur.text;
+    const t = text !== undefined ? cutText(text) : cur.text;
     const k = kind !== undefined && CANON_KINDS.includes(kind) ? kind : cur.kind;
     if (!n || !t) return { state, entry: null };
     const next = cloneState(state);
