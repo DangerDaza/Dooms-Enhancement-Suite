@@ -2521,3 +2521,28 @@ unfolded, clocks alone, what waits; the switch and the list under the
 story chooser, off, waiting, on a phone). SillyTavern itself was not
 run, and no model was asked what it would list as a world event: the
 request's wording is untried against a real narrator.
+
+## 75. The overarching plot (2026-12-01, D236)
+
+The End sheet said what happened in the scene, and the next scene was told
+the last two of those records. Nothing said what the story as a whole was
+about or where it was going: older records are cut short (D128), and the
+long arc was carried only by the ledger's facts and the open threads. The
+owner asked for an "Overarching plot" section on the End sheet beside
+"What happened", covering the story's plot and where it is heading, and
+took the defaults offered: the model writes it, carried forward from scene
+to scene, editable on the sheet, told to later scenes, read-only on the
+Scenes list.
+
+| # | Decision | What it means |
+| --- | --- | --- |
+| D236 | A story keeps one overarching plot: its plot so far and where it is heading. The record's request writes it again at every End, from the plot as the last End left it, and the End sheet shows it to be edited | **Held.** **The store**: `entry.plot`, a string on the story's entry (`normalizeWorldEntry`, at most `MAX_PLOT` = 1500), '' for a story without one. **Asked for**: in the same request as the record (`buildRecapPrompt`'s `plot`), with the scene's last part only, as `"plot"` after `"recap"`: at most `PLOT_CHARS` (1000); the plot so far (what the story is about, its main conflict, what the player is after and what stands in the way, the turns that brought it here), then where it is heading (the goals pursued, dangers gathering, promises and questions open, what is at stake). Only directions the story has already set up: no invented twist, new character or outcome, and never what the player will do, since the next narrator is told it as true. The request is given the plot as it stood ("keep what still holds, fold this scene in, drop what no longer matters"), or, for a story with none yet (one begun before this, or adopted from a chat), the records of up to six scenes before, newest first. Read with `readPlot`; a reply with none leaves the plot as it was, and the sheet says so. **The End sheet**: "Overarching plot", under "What happened", prefilled, editable; what is left in the box is kept, an emptied box clears it. An End with no sheet (`/endscene`, a handover) keeps what the record wrote. A stale scene (D123) whose memory is kept does not overwrite the plot, as with the continuity. **Told to**: the scene's brief, "The story so far: …" after the premise (at most `BRIEF_PLOT` = 700 there, cut after the older records and the threads when the brief is too long), and the openings' request ("The story so far (its plot, and where it is heading; a scene may move it on, none has to)"). Not given to the hooks, the gap run or the advancer. **The Scenes list**: folded at the top, "Overarching plot", read-only. **Taken back**: Undo of an End puts the plot back with the rest of the entry; the scene log records it (area "the overarching plot"), so deleting the scene takes it back if nothing changed it since. |
+
+Tests: `tools/hub-test.mjs` (12: the request with and without it, a
+later pass not asked, a story with none made from the records, the
+reading, the store, the brief and its cut, the openings, the log's area).
+`tools/hub-flow-test.mjs` §3 and §6 (4: asked and kept at End; a later
+End told it, a reply with none leaving it; a stale scene not
+overwriting it). SillyTavern itself was not run, and no model was asked
+to write a plot: the request's wording is untried against a real
+narrator.

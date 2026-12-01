@@ -924,5 +924,31 @@ console.log('\n§ a world\'s stories hear of each other: the requests and the wo
     check('a world\'s news is kept with the hub, by the world, made safe', same(Object.keys(hubRaw.news), ['harbourside']) && hubRaw.news.harbourside.share === 'off' && hubRaw.news.harbourside.items.length === 1 && hubRaw.news.harbourside.items[0].text === 'The Kestrel was burned.' && same(H.normalizeHub({}).news, {}));
 }
 
+// ─── The overarching plot (D236) ─────────────────────────────────────────
+{
+    const H = await import('../src/utils/hub.js');
+    const L = await import('../src/utils/sceneLog.js');
+    const plain = H.buildRecapPrompt({ transcript: 't', player: 'Jordan' });
+    check('asked without it, the record is asked for as before: no plot', !plain.system.includes('"plot"') && !plain.user.includes('overarching plot'));
+    const carried = H.buildRecapPrompt({ transcript: 'the scene', player: 'Jordan', plot: { before: 'Jordan hunts the Duke who burned the Kestrel.', earlier: ['ignored'] } });
+    check('asked with the plot as it stood, the record writes it again, carried forward, after the recap', carried.system.includes('{"recap": "<what happened in this scene>", "plot": "<the story\'s plot so far, and where it is heading>"') && carried.system.includes(`at most ${H.PLOT_CHARS} characters`) && carried.system.includes('keep what still holds') && carried.user.includes('The overarching plot as it stood before this scene:\nJordan hunts the Duke who burned the Kestrel.\n') && !carried.user.includes('ignored') && carried.user.indexOf('overarching plot as it stood') < carried.user.indexOf('The scene:'));
+    check('where it is heading is only what the story has set up: no invented twist, never what the player will do', carried.system.includes('Only directions the story has already set up: invent no twist, no new character and no outcome, and never say what Jordan will do.'));
+    const fresh = H.buildRecapPrompt({ transcript: 'the scene', player: 'Jordan', plot: { before: '', earlier: ['Jordan met Marit.', '', 'Jordan arrived.'] } });
+    check('a story with no plot yet has it made from the records of the scenes before, newest first', fresh.user.includes('The records of the scenes before this one, newest first:\n1. Jordan met Marit.\n2. Jordan arrived.\n') && fresh.system.includes('from the records of the scenes before and this one'));
+    check('a pass that is not the last is not asked for the plot', !H.buildRecapPrompt({ transcript: 't', player: 'Jordan', last: false, soFar: 'x', plot: { before: 'P' } }).system.includes('"plot"'));
+    const read = H.parseRecapReply('{"recap":"They went down.","plot":"  Jordan hunts the Duke.  "}');
+    check('the plot is read from the reply, cut to its length; none from prose or a reply without it', H.readPlot(read.reply) === 'Jordan hunts the Duke.' && H.readPlot(null) === '' && H.readPlot({ recap: 'x' }) === '' && H.readPlot({ plot: 'p'.repeat(3000) }).length <= H.PLOT_CHARS);
+    check('a story keeps its plot, made safe; one with none has an empty one', H.normalizeWorldEntry({ plot: '  The Duke.  ' }).plot === 'The Duke.' && H.normalizeWorldEntry({}).plot === '' && H.normalizeWorldEntry({ plot: 'x'.repeat(5000) }).plot.length === H.MAX_PLOT);
+    const brief = H.buildBrief({ world: 'W', plot: 'Jordan hunts the Duke.', lastRecap: 'They came up.' });
+    check('the brief tells the story so far, before where and last time', brief.includes('The story so far: Jordan hunts the Duke.') && brief.indexOf('The story so far') < brief.indexOf('Last time') && !H.buildBrief({ world: 'W' }).includes('story so far'));
+    const tight = H.buildBrief({ world: 'W', place: 'P', plot: 'q'.repeat(1500), cast: [{ name: 'A', description: 'a'.repeat(200) }], seed: 's'.repeat(400), since: Array.from({ length: 12 }, (_, i) => `line ${i} `.repeat(20)), lastRecap: 'l'.repeat(1500), beforeRecap: 'b'.repeat(1500), note: 'n'.repeat(300) });
+    check(`a long plot is cut in the brief, and the brief stays within ${H.MAX_BRIEF}`, tight.length <= H.MAX_BRIEF && !tight.includes('q'.repeat(H.BRIEF_PLOT + 1)));
+    const base = { world: { name: 'W' }, cast: ['A'], player: 'Jordan' };
+    const o = H.buildOpenersPrompt({ ...base, plot: 'Jordan hunts the Duke.' });
+    check('the openings are told the story so far; without one they are asked exactly as before', o.user.includes('The story so far (its plot, and where it is heading; a scene may move it on, none has to):\nJordan hunts the Duke.\n') && JSON.stringify(H.buildOpenersPrompt(base)) === JSON.stringify(H.buildOpenersPrompt({ ...base, plot: '' })));
+    const changes = L.diffEntry({ plot: 'old' }, { plot: 'new' });
+    check('an End that changed the plot logs it, so deleting the scene takes it back', changes.length === 1 && L.areaOf(changes[0].p) === 'plot');
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nall pass');
 process.exit(failures ? 1 : 0);

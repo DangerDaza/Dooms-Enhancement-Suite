@@ -515,7 +515,7 @@ function tabBody({ state, pack, cfg }) {
         const entry = id ? worldEntry(id) : null;
         let front = '';
         try { const cur = currentScene(); if (cur && cur.worldId === id) front = cur.mark.scene; } catch (e) { front = ''; }
-        return atlasSceneListHtml({ scenes: entry ? entry.scenes : [], plan: startPlan, why: whyNoStart(), front, deleting, busy: deletingNow, removal });
+        return atlasSceneListHtml({ scenes: entry ? entry.scenes : [], plan: startPlan, why: whyNoStart(), front, deleting, busy: deletingNow, removal, plot: entry ? entry.plot : '' });
     }
     // Under the hooks, the quests completed in this chat (the old Map window's own panel; the owner kept it, 2026-11-10).
     if (tab === 'hooks') {
@@ -1440,6 +1440,9 @@ async function endSceneGo({ thenContinue = false, thenNext = false } = {}) {
     if (!setup || !setup.end || !setup.prep) return;
     const $p = $(`${root()} .dooms-atlas-setup`);
     const recap = String($p.find('.dooms-atlas-end-recap').val() || '').trim();
+    // The overarching plot as left in its box (D236); with no box on the sheet, what the record wrote.
+    const $plot = $p.find('.dooms-atlas-end-plot');
+    const plot = $plot.length ? String($plot.val() || '').trim() : undefined;
     const skipCanon = $p.find('.dooms-atlas-end-skip-canon').is(':checked');
     const skipWorld = thenContinue || $p.find('.dooms-atlas-end-skip-world').is(':checked');    // going straight on, no time passes: the world is not moved (D181)
     const replaceMemory = $p.find('.dooms-atlas-end-replace').is(':checked');
@@ -1458,10 +1461,10 @@ async function endSceneGo({ thenContinue = false, thenNext = false } = {}) {
     const keep = !!setup.prep.stale && !replaceMemory;
     const steps = setup.prep.steps || {};
     const states = { recap: recap ? 'ok' : 'skipped', canon: steps.canon ? (skipCanon ? 'skipped' : 'waiting') : 'off', world: steps.world ? (keep ? 'kept' : skipWorld ? 'skipped' : 'waiting') : 'off', snapshot: keep ? 'kept' : 'waiting', book: 'waiting' };
-    setup = { ...setup, prep: { ...setup.prep, recap, continuity: continuityShown(setup.prep.continuity, cont), ...(newsPrep ? { news: { ...newsPrep, events: newsPrep.events.map((x, i) => ({ ...x, off: !newsOn.has(i) })), own: newsOwn } } : {}), ...(counted ? { style: { ...setup.prep.style, phrases: counted.map(h => ({ ...h, ticked: chosen.has(h.phrase) })) } } : {}) }, states, error: '' };
+    setup = { ...setup, prep: { ...setup.prep, recap, ...(plot !== undefined ? { plot } : {}), continuity: continuityShown(setup.prep.continuity, cont), ...(newsPrep ? { news: { ...newsPrep, events: newsPrep.events.map((x, i) => ({ ...x, off: !newsOn.has(i) })), own: newsOwn } } : {}), ...(counted ? { style: { ...setup.prep.style, phrases: counted.map(h => ({ ...h, ticked: chosen.has(h.phrase) })) } } : {}) }, states, error: '' };
     renderSetup();
     const onStep = (name, state) => { if (setup && setup.end) { setup = { ...setup, states: { ...setup.states, [name]: state } }; renderSetup(); } };
-    const r = await commitEnd({ recap, skipRecap: !recap, skipCanon, skipWorld, replaceMemory, onStep, bans, continuity: continuityChange(cont), conflicts: Array.isArray(setup.prep.conflicts) ? setup.prep.conflicts : undefined, wrap, news });
+    const r = await commitEnd({ recap, skipRecap: !recap, skipCanon, skipWorld, replaceMemory, onStep, bans, continuity: continuityChange(cont), conflicts: Array.isArray(setup.prep.conflicts) ? setup.prep.conflicts : undefined, wrap, news, plot });
     if (!setup || !setup.end) return;
     if (!r.ok) { setup = { ...setup, states: { ...setup.states, snapshot: 'failed' }, error: describeEndResult(r) }; renderSetup(); return; }
     setup = { ...setup, result: r, states: { ...setup.states, canon: r.canon === 'ok' ? 'ok' : r.canon === 'failed' ? 'failed' : setup.states.canon, world: ['ok', 'failed', 'kept', 'skipped'].includes(r.world) ? r.world : setup.states.world, snapshot: r.snapshot === 'kept' ? 'kept' : 'ok', book: r.book === 'ok' ? 'ok' : r.book === 'failed' ? 'failed' : 'off' }, prep: { ...setup.prep, book: r.bookResult && r.bookResult.name ? r.bookResult.name : setup.prep.book } };
