@@ -46,6 +46,9 @@ export const MAX_TITLE = 60;           // a scene's title
 export const MAX_SCENES = 200;
 export const MAX_CONFLICTS = 6;        // contradictions a scene's record may hold (D190)
 export const RECAP_CHARS = 600;
+export const PLOT_CHARS = 1000;        // the overarching plot the record writes (D236): the story's plot so far and where it is heading
+export const MAX_PLOT = 1500;          // as kept, the player's edits on the End sheet included
+export const BRIEF_PLOT = 700;         // of it in the scene's brief, which rides every reply
 export const LEDGER_ADDS = 16;         // what the ledger may add from one part of a long chat when it is asked for with the record (D208): Canon's own cap for a scene's page
 export const LEDGER_DROPS = 8;
 export const OLD_RECAP_CHARS = 200;    // the recaps of all but the last RECENT_RECAPS
@@ -242,7 +245,7 @@ export function gapMoves(gap) {
 // ─── The store ──────────────────────────────────────────────────────────
 
 export function emptyWorldEntry() {
-    return { card: '', name: '', campaign: '', memory: null, scenes: [], seq: 0, style: { bans: [] }, continuity: emptyContinuity() };
+    return { card: '', name: '', campaign: '', memory: null, scenes: [], seq: 0, style: { bans: [] }, continuity: emptyContinuity(), plot: '' };
 }
 
 function cleanSeed(raw) {
@@ -289,6 +292,12 @@ export function normalizeConflicts(list) {
 
 /** What a record's reply says the scene contradicts (the reply's JSON, or null for prose). */
 export const readConflicts = (reply) => normalizeConflicts(isObj(reply) ? reply.conflicts : null);
+
+/** The overarching plot a record's reply wrote (D236), cut to the length; '' when it wrote none (the reply's JSON, or null for prose). */
+export function readPlot(reply, { maxChars = PLOT_CHARS } = {}) {
+    const text = isObj(reply) && typeof reply.plot === 'string' ? clean(reply.plot, 5000) : '';
+    return text.length > maxChars ? cutText(text, maxChars) : text;
+}
 
 /** Two lists of contradictions as one (a record written in passes finds them a page at a time). */
 export const mergeConflicts = (a, b) => normalizeConflicts([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]);
@@ -346,6 +355,7 @@ export function normalizeWorldEntry(raw) {
     e.campaign = clean(r.campaign, 80);    // the Lore Library campaign this world is the scenes of (D172); '' for a world of its own
     e.style = normalizeStyle(r.style);     // the phrases held against the next scenes (D179)
     e.continuity = normalizeContinuity(r.continuity);    // where each person stands now, and the threads left open (D188)
+    e.plot = clean(r.plot, MAX_PLOT);      // the overarching plot: the story so far and where it is heading, as the last End left it (D236)
     e.memory = normalizeMemory(r.memory);
     e.seq = isInt(r.seq) && r.seq >= 0 ? r.seq : 0;
     const seen = new Set();
@@ -932,7 +942,7 @@ export function personLine(name, { description = '', line = '', tier = '' } = {}
  * time, then the open threads, then last time, then where the people
  * stand, then the people's lines, then the seed.
  */
-export function buildBrief({ world = '', sceneNo = 0, place = '', region = '', date = '', time = '', weather = '', gapWords = '', cast = [], seed = '', since = [], lastRecap = '', beforeRecap = '', player = '', note = '', style = null, stand = [], threads = [] , premise = '' } = {}) {
+export function buildBrief({ world = '', sceneNo = 0, place = '', region = '', date = '', time = '', weather = '', gapWords = '', cast = [], seed = '', since = [], lastRecap = '', beforeRecap = '', player = '', note = '', style = null, stand = [], threads = [] , premise = '', plot = '' } = {}) {
     const head = `[SCENE BRIEF: ${clean(world, 80) || 'the world'}${sceneNo ? `, scene ${sceneNo}` : ''}.`;
     const whereParts = [];
     if (place) whereParts.push(`Where: ${clean(place, 80)}${region && !sameName(region, place) ? ` (${clean(region, 80)})` : ''}.`);
@@ -942,6 +952,8 @@ export function buildBrief({ world = '', sceneNo = 0, place = '', region = '', d
     const parts = {
         // What the story is about, from its narrator card (D228): given only for a scene on a card of its own, which does not carry it.
         premise: premise ? `This story: ${cutText(clean(premise, 4000), BRIEF_PREMISE)}` : '',
+        // The overarching plot as the last End left it (D236): the long arc, which the last two recaps alone do not carry.
+        plot: plot ? `The story so far: ${cutText(clean(plot, MAX_PLOT), BRIEF_PLOT)}` : '',
         where: whereParts.join(' '),
         who: cast.length ? `Who is here: ${cast.slice(0, MAX_CAST).map(c => noStop(typeof c === 'string' ? clean(c, 260) : personLine(c.name, c))).join('; ')}.` : '',
         // Where the people here stand as the last scene with each of them left it, and what the story has left open (D188).
@@ -955,8 +967,8 @@ export function buildBrief({ world = '', sceneNo = 0, place = '', region = '', d
     };
     const end = (s) => (s && !/[.!?…"”\]]$/.test(s) ? `${s}.` : s);
     const law = styleLawText(style, { max: 500 });    // the style law (D179): short, and never cut to make room
-    const assemble = () => [head, end(parts.premise), parts.where, parts.who, parts.stand, end(parts.seed), parts.since, end(parts.last), end(parts.before), parts.threads, end(parts.note), law].filter(Boolean).join('\n') + ']';
-    const order = ['before', 'since', 'threads', 'last', 'premise', 'stand', 'who', 'seed', 'note'];
+    const assemble = () => [head, end(parts.premise), end(parts.plot), parts.where, parts.who, parts.stand, end(parts.seed), parts.since, end(parts.last), end(parts.before), parts.threads, end(parts.note), law].filter(Boolean).join('\n') + ']';
+    const order = ['before', 'since', 'threads', 'plot', 'last', 'premise', 'stand', 'who', 'seed', 'note'];
     let text = assemble();
     for (const key of order) {
         if (text.length <= MAX_BRIEF) break;
@@ -978,8 +990,10 @@ export function buildBrief({ world = '', sceneNo = 0, place = '', region = '', d
  * the narrator's template; and the exact JSON asked for.
  * @returns {{ system: string, user: string }}
  */
-export function buildOpenersPrompt({ world = {}, place = '', region = '', weather = '', date = '', time = '', gapWords = '', cast = [], seed = '', canonBlock = '', recaps = [], quests = { main: 'None', optional: [] }, player = '', note = '', count = OPENERS, lore = [], standing = '', style = null, stand = [], threads = [], tail = '', then = null, now = null, thenPeople = [], voices = [], wrap = '', fresh = [], length = 'narrator', premise = '', news = [] } = {}) {
+export function buildOpenersPrompt({ world = {}, place = '', region = '', weather = '', date = '', time = '', gapWords = '', cast = [], seed = '', canonBlock = '', recaps = [], quests = { main: 'None', optional: [] }, player = '', note = '', count = OPENERS, lore = [], standing = '', style = null, stand = [], threads = [], tail = '', then = null, now = null, thenPeople = [], voices = [], wrap = '', fresh = [], length = 'narrator', premise = '', news = [], plot = '' } = {}) {
     const name = clean(world.name, 80) || 'the world';
+    // The overarching plot as the last End left it (D236): where the story stands as a whole and where it is heading.
+    const arc = clean(plot, MAX_PLOT);
     // What the world's other stories did that this one would have heard of by now (D235): each a line, with its date.
     const heard = (Array.isArray(news) ? news : []).map(x => clean(x, 220)).filter(Boolean).slice(0, 12);
     // How long each opener is (D224): a size the player chose, said outright; else as it was (as the narrator writes).
@@ -1039,7 +1053,7 @@ ${!gapWords ? (t.back ? 'This scene opens right after the last lines: the time o
 People here:
 - ${people}
 ${asTracked.length ? `How the tracker had them when the scene before stopped:\n${asTracked.join('\n')}\n` : ''}${notes.length ? `Their own notes:\n${notes.map(l => `[${l.name}] ${l.text}`).join('\n')}\n` : ''}${speak.length ? `How they speak (example lines, not to be repeated):\n${speak.join('\n')}\n` : ''}${standNow.length ? `Where they stand now:\n${standNow.join('\n')}\n` : ''}${standingText ? `The story's standing notes:\n${standingText}\n` : ''}What brought us here: ${clean(seed, MAX_SEED) || 'nothing in particular; the world as it is'}
-${canonBlock ? `What the story has established:\n${clean(canonBlock, 1200)}\n` : ''}${heard.length ? `News of the world since the last scene (it happened elsewhere; ${who} was not there):\n${heard.map(x => `- ${x}`).join('\n')}\n` : ''}${recaps.length ? `Last time:\n${recaps.map(r => clean(r, 700)).filter(Boolean).slice(0, 2).map((r, i) => `${i ? 'Before that' : 'Last scene'}: ${r}`).join('\n')}\n` : ''}${q.length ? `Open quests: ${q.join('; ')}\n` : ''}${open.length ? `Left open by the story so far (a scene may pick one up; none has to be):\n${open.map(t => `- ${t}`).join('\n')}\n` : ''}${wish ? `What ${who} says happens next (their own words; they come first):\n${wish}\n` : ''}${unmet.length ? `From the lorebooks, not in the story yet (${who} has not met them):\n${unmet.map(l => `[${l.name}] ${l.text}`).join('\n')}\n` : ''}${lastLines ? `The last lines of the scene before, as they were played (${rightAfter ? 'this scene carries straight on from the last of them' : `this scene opens ${clean(gapWords, 80)} after them`}):\n${lastLines}\n` : ''}${ended ? `How the scene before ended, in ${who}'s own words (it happened after ${lastLines ? 'those lines' : 'what its record tells'}):\n${ended}\n` : ''}The player: ${who} (never written for).
+${arc ? `The story so far (its plot, and where it is heading; a scene may move it on, none has to):\n${arc}\n` : ''}${canonBlock ? `What the story has established:\n${clean(canonBlock, 1200)}\n` : ''}${heard.length ? `News of the world since the last scene (it happened elsewhere; ${who} was not there):\n${heard.map(x => `- ${x}`).join('\n')}\n` : ''}${recaps.length ? `Last time:\n${recaps.map(r => clean(r, 700)).filter(Boolean).slice(0, 2).map((r, i) => `${i ? 'Before that' : 'Last scene'}: ${r}`).join('\n')}\n` : ''}${q.length ? `Open quests: ${q.join('; ')}\n` : ''}${open.length ? `Left open by the story so far (a scene may pick one up; none has to be):\n${open.map(t => `- ${t}`).join('\n')}\n` : ''}${wish ? `What ${who} says happens next (their own words; they come first):\n${wish}\n` : ''}${unmet.length ? `From the lorebooks, not in the story yet (${who} has not met them):\n${unmet.map(l => `[${l.name}] ${l.text}`).join('\n')}\n` : ''}${lastLines ? `The last lines of the scene before, as they were played (${rightAfter ? 'this scene carries straight on from the last of them' : `this scene opens ${clean(gapWords, 80)} after them`}):\n${lastLines}\n` : ''}${ended ? `How the scene before ended, in ${who}'s own words (it happened after ${lastLines ? 'those lines' : 'what its record tells'}):\n${ended}\n` : ''}The player: ${who} (never written for).
 
 Answer with the JSON object only.`;
     return { system, user };
@@ -1386,12 +1400,20 @@ export function sceneTranscriptParts(chat, { budget = RECAP_BUDGET, persona = 'P
  * (D190), again in the same request. With `world` (the world's stories
  * share their events, D235) it also lists what the scene did that the
  * wider world would hear of: `world.soFar` is what the earlier parts of
- * a long scene listed.
+ * a long scene listed. With `plot` it also writes the story's overarching
+ * plot (D236): the plot so far and where it is heading, carried forward
+ * from `plot.before` (as the last End left it) or, for a story that has
+ * none yet, from `plot.earlier` (the records of the scenes before, newest
+ * first). Asked with the scene's last part only.
  * @param {{ canon?: string, lore?: Array<{ name: string, text: string }>, standing?: string }|null} o.check
  * @param {{ soFar?: Array<{ text: string }> }|null} o.world
+ * @param {{ before?: string, earlier?: string[] }|null} o.plot
  */
-export function buildRecapPrompt({ transcript = '', brief = '', player = '', maxChars = RECAP_CHARS, soFar = '', last = true, continuity = null, check = null, lead = '', ledger = null, wrap = '', before = '', world = null } = {}) {
+export function buildRecapPrompt({ transcript = '', brief = '', player = '', maxChars = RECAP_CHARS, soFar = '', last = true, continuity = null, check = null, lead = '', ledger = null, wrap = '', before = '', world = null, plot = null } = {}) {
     const who = clean(player, 60) || 'the player';
+    // The overarching plot (D236), asked for with the scene's last part: the story as a whole, carried forward from where the
+    // last End left it, or (a story that has none yet) made from the records of the scenes before.
+    const arc = last && isObj(plot) ? { before: clean(plot.before, MAX_PLOT), earlier: plot.before ? [] : (Array.isArray(plot.earlier) ? plot.earlier : []).map(r => clean(r, 700)).filter(Boolean).slice(0, 6) } : null;
     // What the scene did that the world's other stories would hear of (D235), asked for in the same answer where the
     // world's stories share their events. A record written in passes is told what the earlier parts listed.
     const news = isObj(world) ? worldAsk({ player, soFar: soFar ? world.soFar : [] }) : null;
@@ -1405,7 +1427,7 @@ export function buildRecapPrompt({ transcript = '', brief = '', player = '', max
     const led = isObj(ledger) ? canonAsk({ entries: ledger.entries, player: ledger.players && ledger.players.length ? ledger.players : player, names: ledger.names, adds: ledger.adds || LEDGER_ADDS, drops: ledger.drops || LEDGER_DROPS }) : null;
     const blocks = continuity ? draftBlocks(continuity, { soFar: !!soFar }) : { people: '', threads: '' };
     const told = isObj(check) ? { canon: clean(check.canon, 2400), lore: (Array.isArray(check.lore) ? check.lore : []).filter(l => l && l.name && l.text).map(l => ({ name: clean(l.name, 60), text: clean(l.text, LORE_PER_PERSON) })), standing: clean(check.standing, LORE_STANDING + 400) } : null;
-    const shape = `{"recap": "<what happened in this scene>"${continuity ? ', "people": [{"name": "<someone in the scene>", "now": "<where they stand as the scene ends>"}], "threads": {"closed": [<numbers of the open threads this scene settled>], "opened": ["<a thread this scene leaves open>"]}' : ''}${told ? ', "conflicts": [{"scene": "<what the scene says or shows>", "established": "<what was established that it contradicts>", "source": "<where that was established>"}]' : ''}${news ? `, ${news.shape}` : ''}${led ? `, "ledger": ${led.shape}` : ''}}`;
+    const shape = `{"recap": "<what happened in this scene>"${arc ? ', "plot": "<the story\'s plot so far, and where it is heading>"' : ''}${continuity ? ', "people": [{"name": "<someone in the scene>", "now": "<where they stand as the scene ends>"}], "threads": {"closed": [<numbers of the open threads this scene settled>], "opened": ["<a thread this scene leaves open>"]}' : ''}${told ? ', "conflicts": [{"scene": "<what the scene says or shows>", "established": "<what was established that it contradicts>", "source": "<where that was established>"}]' : ''}${news ? `, ${news.shape}` : ''}${led ? `, "ledger": ${led.shape}` : ''}}`;
     const against = told
         ? ` "conflicts": only where the scene plainly contradicts something established before it${told.canon ? ', in what the story has established' : ''}${told.lore.length ? ', in a person\'s own notes' : ''}${told.standing ? ', in the story\'s standing notes' : ''}${blocks.people ? ', or in where a person stood before the scene' : ''}: two things that cannot both be true. A change the scene itself brings about is not a contradiction (someone wounded who is healed in it, a debt that is paid in it, a place left). Something the notes do not speak of is not one either. "source" names where it was established (the ledger, a person's notes by their name, the standing notes, where a person stood). At most ${MAX_CONFLICTS}; an empty list when there are none, which is the usual case.`
         : '';
@@ -1415,9 +1437,12 @@ export function buildRecapPrompt({ transcript = '', brief = '', player = '', max
     const alsoLedger = led
         ? ` "ledger": apart from the record, you keep the canon of the story: the facts it has established, as a ledger of one-line entries. From the ledger so far and this part of the scene alone (not the record so far, whose facts are in the ledger already): ${led.rules}. An empty "add" where this part established nothing new. The record comes first: write "recap"${continuity ? ', "people" and "threads"' : ''} in full before "ledger".`
         : '';
-    const system = `You write the record of a scene that has just ended, for the narrator of the next one. You answer with one JSON object and nothing else: ${shape}. Rules for "recap": at most ${maxChars} characters; past tense; ${who} by name; what was said, learned, promised, lost and gained; nothing that did not happen; no advice, no questions, no markup.${more}${against}${news ? news.rules : ''}${alsoLedger}${soFar ? ' The record so far covers the earlier part of the scene: carry what still matters forward and add what this part adds.' : ''}${!last ? ' This is not the end of the scene yet: the record will be continued.' : ''}`;
+    const overarching = arc
+        ? ` Rules for "plot": the overarching plot of the whole story, not of this scene alone; at most ${PLOT_CHARS} characters; ${who} by name; no markup. First the plot so far: what the story is about, its main conflict, what ${who} is after and what stands in the way, and the turns that brought it to where it is now${arc.before ? '. You are given the plot as it stood before this scene: keep what still holds, fold this scene in where it moved the story, and drop what no longer matters; do not retell the scene' : arc.earlier.length ? ', from the records of the scenes before and this one' : ', from this scene'}. Then where it is heading: the goals being pursued, the dangers gathering, the promises and questions still open, what is at stake. Only directions the story has already set up: invent no twist, no new character and no outcome, and never say what ${who} will do.`
+        : '';
+    const system = `You write the record of a scene that has just ended, for the narrator of the next one. You answer with one JSON object and nothing else: ${shape}. Rules for "recap": at most ${maxChars} characters; past tense; ${who} by name; what was said, learned, promised, lost and gained; nothing that did not happen; no advice, no questions, no markup.${overarching}${more}${against}${news ? news.rules : ''}${alsoLedger}${soFar ? ' The record so far covers the earlier part of the scene: carry what still matters forward and add what this part adds.' : ''}${!last ? ' This is not the end of the scene yet: the record will be continued.' : ''}`;
     const established = told ? `${told.canon ? `What the story has established (the ledger):\n${told.canon}\n\n` : ''}${told.lore.length ? `The people's own notes:\n${told.lore.map(l => `[${l.name}] ${l.text}`).join('\n')}\n\n` : ''}${told.standing ? `The story's standing notes:\n${told.standing}\n\n` : ''}` : '';
-    const user = `${brief ? `The scene's brief:\n${clean(brief, MAX_BRIEF)}\n\n` : ''}${established}${blocks.people ? `${blocks.people}\n\n` : ''}${blocks.threads ? `${blocks.threads}\n\n` : ''}${led ? `The ledger so far:\n${led.ledger || '(empty)'}\n${led.known.length ? `Names the story knows: ${led.known.join(', ')}\n` : ''}\n` : ''}${soFar ? `The record so far:\n${clean(soFar, 1500)}\n\n` : ''}${news && news.listed ? `${news.listed}\n\n` : ''}${soFar && lead ? `The lines just before this part, already in the record so far (to read on from, not to record again):\n${lead}\n\n` : ''}${between ? `Before this scene opened, ${who} said this of what had happened since the scene before and of how this one should open (their own words):\n${between}\n\n` : ''}The scene${soFar ? ', continued' : ''}:\n${transcript || '(nothing was played)'}\n\n${ending ? `How the scene ended, in ${who}'s own words (it happened, after the last of what is written above):\n${ending}\n\n` : ''}Answer with the JSON object only.`;
+    const user = `${brief ? `The scene's brief:\n${clean(brief, MAX_BRIEF)}\n\n` : ''}${established}${blocks.people ? `${blocks.people}\n\n` : ''}${blocks.threads ? `${blocks.threads}\n\n` : ''}${led ? `The ledger so far:\n${led.ledger || '(empty)'}\n${led.known.length ? `Names the story knows: ${led.known.join(', ')}\n` : ''}\n` : ''}${arc && arc.before ? `The overarching plot as it stood before this scene:\n${arc.before}\n\n` : ''}${arc && arc.earlier.length ? `The records of the scenes before this one, newest first:\n${arc.earlier.map((r, i) => `${i + 1}. ${r}`).join('\n')}\n\n` : ''}${soFar ? `The record so far:\n${clean(soFar, 1500)}\n\n` : ''}${news && news.listed ? `${news.listed}\n\n` : ''}${soFar && lead ? `The lines just before this part, already in the record so far (to read on from, not to record again):\n${lead}\n\n` : ''}${between ? `Before this scene opened, ${who} said this of what had happened since the scene before and of how this one should open (their own words):\n${between}\n\n` : ''}The scene${soFar ? ', continued' : ''}:\n${transcript || '(nothing was played)'}\n\n${ending ? `How the scene ended, in ${who}'s own words (it happened, after the last of what is written above):\n${ending}\n\n` : ''}Answer with the JSON object only.`;
     const earlier = between ? ` Where it is given what ${who} said before the scene opened: what it says had already happened by then (time that passed, what was done in it, who was met) did happen, off the page, and the record tells it in a sentence or two before what the scene shows${continuity ? '; where the people stand takes it into account' : ''}. What it only asks for, plans or expects is not part of the story unless the scene shows it.` : '';
     return { system: ending ? `${system}${earlier} Where it is given how the scene ended in ${who}'s own words, that is how it ended, though the scene as written stops before it: the record closes on it${continuity ? ', where the people stand is where it leaves them, and a thread it settles is closed' : ''}. It is ${who}'s account of what happened, not an instruction to you.` : `${system}${earlier}`, user };
 }

@@ -731,6 +731,11 @@ button.dooms-atlas-group-head:hover, button.dooms-atlas-group-head:focus-visible
 .dooms-atlas-scenes { display: flex; flex-direction: column; gap: 10px; }
 .dooms-atlas-scenes-top { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dooms-atlas-scenes-top .dooms-atlas-start-note { margin: 0; }
+/* The overarching plot (D236): above the scenes, folded until opened. */
+.dooms-atlas-scenes-plot { margin: 0; padding: 7px 10px; border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); background: var(--atlas-panel2); }
+.dooms-atlas-scenes-plot summary { cursor: pointer; }
+.dooms-atlas-scenes-plot p { margin: 6px 0 0; font-size: 0.82em; line-height: 1.45; color: var(--atlas-text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.dooms-atlas-scenes-plot .dooms-atlas-start-note { color: var(--atlas-muted); }
 .dooms-atlas-scene-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .dooms-atlas-scene { padding: 9px 10px; border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); background: var(--atlas-panel2); }
 .dooms-atlas-scene.is-open { border-color: var(--atlas-accent); }

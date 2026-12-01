@@ -112,6 +112,7 @@ export function areaOf(path) {
         return 'when';
     }
     if (a === 'style') return 'style';
+    if (a === 'plot') return 'plot';    // the overarching plot (D236)
     return 'other';
 }
 
@@ -186,6 +187,6 @@ export function undoChanges(entry, ends) {
 
 /** The areas a log touches, in the order a person would say them, for the question asked before a scene is deleted. */
 export function areasInWords(areas) {
-    const words = { when: 'the date and the place', tracker: 'the tracker', people: 'where people stand', threads: 'the open threads', ledger: 'the ledger', inventory: 'the inventory', quests: 'the quests', world: 'the world\'s clocks and who is where', hooks: 'the hooks', map: 'the map', style: 'the phrases held back' };
+    const words = { when: 'the date and the place', tracker: 'the tracker', people: 'where people stand', threads: 'the open threads', ledger: 'the ledger', inventory: 'the inventory', quests: 'the quests', world: 'the world\'s clocks and who is where', hooks: 'the hooks', map: 'the map', style: 'the phrases held back', plot: 'the overarching plot' };
     return Object.keys(words).filter(k => areas && areas[k] && (areas[k].undone + areas[k].kept) > 0).map(k => words[k]);
 }

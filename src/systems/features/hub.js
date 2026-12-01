@@ -37,7 +37,7 @@ import {
     resumeScene as resumePure, endSceneRecord, reopenScene as reopenPure, sceneByChat, markChatGone, reconcileScenesWithChats,
     lastRecaps, hubStatusLine, describeEndResult, RECAP_BUDGET, removeGoneScene as removeGonePure, canDeleteScene, deleteSceneRecord, isStaleScene, markIsOfFile, sceneTranscriptPages, sceneTranscriptParts, sceneMenuModel, sceneTail, TAIL, renameSceneChat,
     adoptScene, ADOPTED_ID, backupFileName, loreEntries, castLore, standingLore, LORE_BOOKS, sceneLength, sceneIsLong, continuationSeed,
-    readConflicts, mergeConflicts, normalizeConflicts, MAX_WRAP, MAX_NOTE, MAX_CAST, MAX_LINE,
+    readConflicts, mergeConflicts, normalizeConflicts, MAX_WRAP, MAX_NOTE, MAX_CAST, MAX_LINE, readPlot, MAX_PLOT,
     openersCount, untouchedLore, loreSample, freshCount, asksForLore, openerLength, replyWarning, wordCount,
     ownWorlds, campaignWorldId, campaignsOf, activeCampaignOf, worldsByCampaign, loreLibraryOn,
     packOf, entryUntouched, storyIdsOf, heldBackBooks, storyBookBase, nextStoryId, storyOfChat, lastStoryOf, storiesOf, storyPlayedAt,
@@ -1417,7 +1417,7 @@ async function prepareSceneRun({ worldId, seed = null, place = null, cast = [], 
         pool = untouchedLore(notesOf.entries, { people: storyPeople, text: storyText, workshop: Object.keys(extensionSettings.characterInjection && typeof extensionSettings.characterInjection === 'object' ? extensionSettings.characterInjection : {}), words: note });
     }
     const fresh = loreSample(pool, { from: 0, count: freshCount(n) });
-    const ask = { wrap: wrapBefore, then, thenPeople, voices, now: movedMemory ? { date: memory.facts.date, time: memory.facts.time } : null, tail: lastLines.text, world: pack, place: label, region, weather, date: memory.facts.date, time: memory.facts.time, gapWords: theGap.words, cast: lines.map(l => l.line), seed: seedText, canonBlock, recaps, quests, player: players[0] || '', note, lore: notesOf.lore, standing: notesOf.standing, style: isStyleLawOn() ? g.entry.style : null, stand, threads, premise: storyPremiseOf(g.id), news: heard };
+    const ask = { wrap: wrapBefore, then, thenPeople, voices, now: movedMemory ? { date: memory.facts.date, time: memory.facts.time } : null, tail: lastLines.text, world: pack, place: label, region, weather, date: memory.facts.date, time: memory.facts.time, gapWords: theGap.words, cast: lines.map(l => l.line), seed: seedText, canonBlock, recaps, quests, player: players[0] || '', note, lore: notesOf.lore, standing: notesOf.standing, style: isStyleLawOn() ? g.entry.style : null, stand, threads, premise: storyPremiseOf(g.id), news: heard, plot: g.entry.plot || '' };
     const prompt = buildOpenersPrompt({ ...ask, count: n, fresh, length: len });
     let openers = [];
     let when = null;
@@ -1771,7 +1771,7 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
     // With the continuity book switched on, SillyTavern's own World Info carries where people stand and the open threads
     // into every reply (D189); the brief says them only when the book is not there to.
     const bookOn = await bookIsLive(p.worldId);
-    const brief = buildBrief({ premise: ownCard ? storyPremiseOf(p.worldId) : '', world: p.pack.name, sceneNo: n, place: p.place.label, region: p.place.region, date: seeded.facts.date, time: seeded.facts.time, weather: seeded.facts.weather, gapWords: p.gap.words, cast: lines.map(l => l.line), seed: p.seed.text || p.seed.label || '', since: p.since, lastRecap: p.recaps[0] || '', beforeRecap: p.recaps[1] || '', player: p.player[0] || '', note: p.note, style: isStyleLawOn() ? g.entry.style : null, stand: bookOn ? [] : (p.stand || []), threads: bookOn ? [] : (p.threads || []) });
+    const brief = buildBrief({ premise: ownCard ? storyPremiseOf(p.worldId) : '', plot: g.entry.plot || '', world: p.pack.name, sceneNo: n, place: p.place.label, region: p.place.region, date: seeded.facts.date, time: seeded.facts.time, weather: seeded.facts.weather, gapWords: p.gap.words, cast: lines.map(l => l.line), seed: p.seed.text || p.seed.label || '', since: p.since, lastRecap: p.recaps[0] || '', beforeRecap: p.recaps[1] || '', player: p.player[0] || '', note: p.note, style: isStyleLawOn() ? g.entry.style : null, stand: bookOn ? [] : (p.stand || []), threads: bookOn ? [] : (p.threads || []) });
     const mark = hubMark({ world: p.worldId, scene: `s${n}`, title, seed: p.seed, place: p.place, cast, gap: p.gap, startedAt: now, startDate: seeded.facts.date, file: fileName, brief });
     // The brief rides DES's own slot every generation (D120): a chat-completion preset may not send the scenario at all.
     const header = sceneHeader({ stores: seeded.stores, mark, scenario: '', worldInfo: '', integrity: b.uuid(), persona: b.userAvatar() });
@@ -1913,12 +1913,18 @@ export async function prepareEnd({ onStep = null, wrap = '' } = {}) {
     // events: asked for in the same request, a record written in passes gathering it a page at a time.
     const share = isNewsShared(g.cur.worldId);
     let events = [];
+    // The story's overarching plot (D236), asked for with the last part: carried forward from where the last End left it,
+    // or, for a story that has none yet, made from the records of the scenes before. Where none comes back, it stands as it was.
+    const story = entryOf(g.cur.worldId);
+    const plotBefore = story.plot || '';
+    const plotAsk = { before: plotBefore, earlier: plotBefore ? [] : lastRecaps(story, 6) };
+    let plot = '';
     try {
         const count = Math.max(1, pages.length);
         for (let i = 0; i < count; i++) {
             // Which request is being asked for, for the sheet's bars (D198).
             try { if (typeof onStep === 'function') onStep({ page: i + 1, pages: count, states: Array.from({ length: count }, (x, k) => (k < i ? 'done' : k === i ? 'run' : 'wait')) }); } catch (e) { /* the sheet is gone */ }
-            const prompt = buildRecapPrompt({ transcript: pages[i] || '', brief, player: players[0] || '', maxChars: cfg().recapChars, soFar: recap, last: i === pages.length - 1, continuity: draft, check, lead: i > 0 ? parts[i].lead : '', wrap, before, world: share ? { soFar: events } : null });
+            const prompt = buildRecapPrompt({ transcript: pages[i] || '', brief, player: players[0] || '', maxChars: cfg().recapChars, soFar: recap, last: i === pages.length - 1, continuity: draft, check, lead: i > 0 ? parts[i].lead : '', wrap, before, world: share ? { soFar: events } : null, plot: plotAsk });
             const r = await request(prompt, { transport: recapTransport, label: 'recap' });
             if (r.busy) { error = 'Another request holds the line.'; break; }
             const p = parseRecapReply(r.text, { maxChars: cfg().recapChars });
@@ -1928,6 +1934,7 @@ export async function prepareEnd({ onStep = null, wrap = '' } = {}) {
             draft = stepDraft(draft, readContinuity(p.reply, draft, { players, known: people.known, text: pages.slice(0, i + 1).join('\n') }));
             conflicts = mergeConflicts(conflicts, readConflicts(p.reply));
             if (share) events = mergeEvents(events, readWorldEvents(p.reply));
+            if (i === count - 1) plot = readPlot(p.reply);
         }
     } catch (e) { error = String(e && e.message || e); }
     if (meta() !== token.meta || (chatId() !== undefined && chatId() !== token.id)) return { ok: false, reason: 'changed' };
@@ -1936,8 +1943,8 @@ export async function prepareEnd({ onStep = null, wrap = '' } = {}) {
     const canonDone = !!(g.cur.mark.end && g.cur.mark.end.canonAt && g.cur.mark.end.canonAt === lastReplyId());
     const continuity = draftChanges(draft);
     // Kept for an End that has no sheet to hand it back (the command, the handover): this chat's, for this last reply.
-    const result = { ok: true, recap, error, scene: g.cur.scene, mark: g.cur.mark, from: g.cur.mark.startDate, to: facts.date, stale, canonDone, steps: { canon: isCanonOn() && !canonDone, world: isLiveWorldOn() && !!getWorldState() }, pages: pages.length, style: isStyleLawOn() ? sceneStyle() : null, continuity, book: continuityBookOf(g.cur.worldId), conflicts, checked: { ledger: !!check.canon, notes: check.lore.map(l => l.name), standing: !!check.standing }, before: !!before, news: share ? { events, to: otherStories(g.cur.worldId) } : null };
-    prepared = { id: token.id, reply: lastReplyId(), change: { people: continuity.people.map(x => ({ name: x.name, now: x.now })), opened: continuity.opened.map(t => t.text), closed: continuity.closed.map(t => t.id) }, conflicts, news: share ? events : null, result, held: false };
+    const result = { ok: true, recap, error, scene: g.cur.scene, mark: g.cur.mark, from: g.cur.mark.startDate, to: facts.date, stale, canonDone, steps: { canon: isCanonOn() && !canonDone, world: isLiveWorldOn() && !!getWorldState() }, pages: pages.length, style: isStyleLawOn() ? sceneStyle() : null, continuity, book: continuityBookOf(g.cur.worldId), conflicts, checked: { ledger: !!check.canon, notes: check.lore.map(l => l.name), standing: !!check.standing }, before: !!before, news: share ? { events, to: otherStories(g.cur.worldId) } : null, plot: plot || plotBefore, plotNew: !!plot, plotBefore };
+    prepared = { id: token.id, reply: lastReplyId(), plot: plot || null, change: { people: continuity.people.map(x => ({ name: x.name, now: x.now })), opened: continuity.opened.map(t => t.text), closed: continuity.closed.map(t => t.id) }, conflicts, news: share ? events : null, result, held: false };
     return result;
 }
 
@@ -1971,7 +1978,7 @@ async function establishedFor(worldId, cast, players) {
  * Each step says how it went; a chat that changes under End stops it
  * before anything of the world is touched.
  */
-export async function commitEnd({ recap = '', skipRecap = false, skipCanon = false, skipWorld = false, replaceMemory = false, onStep = null, bans = null, continuity = undefined, conflicts = undefined, wrap = '', news = undefined } = {}) {
+export async function commitEnd({ recap = '', skipRecap = false, skipCanon = false, skipWorld = false, replaceMemory = false, onStep = null, bans = null, continuity = undefined, conflicts = undefined, wrap = '', news = undefined, plot = undefined } = {}) {
     const step = (name, state) => { if (typeof onStep === 'function') { try { onStep(name, state); } catch (e) { /* the sheet's own */ } } };
     if (ending) return { ok: false, reason: 'running' };
     const g = guardEnd();
@@ -2063,8 +2070,13 @@ export async function commitEnd({ recap = '', skipRecap = false, skipCanon = fal
         } catch (e) { log('the continuity was not updated', String(e && e.message || e)); }
         // The scene's world events (D235): as the End sheet has them, else as the record said when it was written for this chat and this last reply.
         const saidNews = news !== undefined ? news : (prepared && prepared.id === token.id && prepared.reply === replyId ? prepared.news : null);
+        // The story's overarching plot (D236): as the End sheet has it (the player's edits, or emptied), else as the record
+        // wrote it for this chat and this last reply. Like the continuity, a scene the world has moved past does not overwrite it.
+        const saidPlot = plot !== undefined ? String(plot || '').trim() : (prepared && prepared.id === token.id && prepared.reply === replyId ? prepared.plot : null);
+        const arc = typeof saidPlot === 'string' && !keep ? saidPlot.slice(0, MAX_PLOT) : entry.plot;
+        if (arc !== entry.plot) out.plot = arc ? 'kept' : 'cleared';
         prepared = null;
-        putEntry(g.cur.worldId, { ...ended.entry, memory: keep ? entry.memory : memory, style, continuity: cont }, { source: 'end', world: g.cur.worldId });
+        putEntry(g.cur.worldId, { ...ended.entry, memory: keep ? entry.memory : memory, style, continuity: cont, plot: arc }, { source: 'end', world: g.cur.worldId });
         out.snapshot = keep ? 'kept' : 'ok';
         m[HUB_META_KEY] = markEnded(m[HUB_META_KEY] || g.cur.mark, { endedAt: now, endDate: facts.date });
         try { await bridge().saveChat(); } catch (e) { log('the mark could not be saved', String(e && e.message || e)); }

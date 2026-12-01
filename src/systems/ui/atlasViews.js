@@ -12,7 +12,7 @@ import { escapeHtml } from '../../utils/html.js';
 import { kindOf, kindCounts, filterMarkers, ATLAS_KINDS, ATLAS_SCALES, ATLAS_GROUNDS } from '../../utils/atlas.js';
 import { safeImageUrl } from '../../utils/worldBoard.js';
 import { draftRows, draftChain, FILL_COUNTS } from '../../utils/atlasSetup.js';
-import { GAPS, MAX_NOTE, MAX_WRAP, OPENERS, MAX_OPENERS, OPENER_LENGTHS, openerLength, openersCount, countWord, startStepWords, elapsedWords } from '../../utils/hub.js';
+import { GAPS, MAX_NOTE, MAX_WRAP, MAX_PLOT, OPENERS, MAX_OPENERS, OPENER_LENGTHS, openerLength, openersCount, countWord, startStepWords, elapsedWords } from '../../utils/hub.js';
 import { WORLD_SHAPES, WORLD_SIZES, WORLD_REGIONS } from '../../utils/worldGen.js';
 
 export const ATLAS_ID = 'dooms-atlas';
@@ -397,7 +397,7 @@ function sceneFromLine(from) {
  * @param {string} o.deleting  the id of the scene whose Delete was pressed and waits to be confirmed (D197)
  * @param {string} o.busy      the id of the scene being deleted now
  */
-export function atlasSceneListHtml({ scenes = [], plan = { ok: false }, why = '', front = '', deleting = '', busy = '', removal = null } = {}) {
+export function atlasSceneListHtml({ scenes = [], plan = { ok: false }, why = '', front = '', deleting = '', busy = '', removal = null, plot = '' } = {}) {
     const list = Array.isArray(scenes) ? scenes : [];
     const can = !!(plan && plan.ok);
     const top = can
@@ -470,7 +470,11 @@ export function atlasSceneListHtml({ scenes = [], plan = { ok: false }, why = ''
         : `<div class="dooms-atlas-scene-actions">${acts.join('')}</div>`}
         </li>`;
     });
-    return `<div class="dooms-atlas-scenes"><div class="dooms-atlas-scenes-top">${top}</div><ul class="dooms-atlas-scene-list">${items.join('')}</ul></div>`;
+    // The overarching plot as the last End left it (D236): read here, edited on the End sheet.
+    const arc = String(plot || '').trim()
+        ? `<details class="dooms-atlas-scenes-plot"><summary class="dooms-atlas-card-label">Overarching plot</summary><p>${e(plot)}</p><p class="dooms-atlas-start-note">Written when a scene ends, and edited on the End sheet. Every scene is told it.</p></details>`
+        : '';
+    return `<div class="dooms-atlas-scenes"><div class="dooms-atlas-scenes-top">${top}</div>${arc}<ul class="dooms-atlas-scene-list">${items.join('')}</ul></div>`;
 }
 
 /**
@@ -622,6 +626,20 @@ export function conflictsHtml(list, { done = false, checked = null } = {}) {
                 ? 'These are kept with the scene. If one is a slip, Undo puts the End back, all of it: put it right in the chat or on the sheet and end again. If the story has moved on, change the lorebook entry or the ledger to match.'
                 : 'What was played stands unless you change it. If one is a slip: Keep playing and put it right in the chat, or correct the record or a line above. If the story has moved on: end the scene, and change the lorebook entry or the ledger to match. Ending keeps this list with the scene, and one Undo puts the End back.'}${against.length ? ` Checked against ${against.join(', ')}.` : ''}</p>
         </fieldset>`;
+}
+
+/**
+ * The overarching plot on the End sheet (D236): the story's plot so far and
+ * where it is heading, as the record wrote it from the plot the last End
+ * left. Edited here, what is left in the box is what the story keeps.
+ */
+function plotFieldHtml(prep, { busy = false, done = false } = {}) {
+    if (!prep) return '';
+    const text = typeof prep.plot === 'string' ? prep.plot : '';
+    const kept = !busy && !prep.plotNew && !!text;    // the record wrote none: the box holds the plot as it stood
+    return `<label class="dooms-atlas-field dooms-atlas-end-plot-field"><span class="dooms-atlas-card-label">Overarching plot${busy ? ' (being written…)' : ''}</span>
+            <textarea class="dooms-atlas-input dooms-atlas-setup-notes dooms-atlas-end-plot" maxlength="${MAX_PLOT}" rows="5" placeholder="${busy ? 'The plot of the story is being written…' : 'The plot of the whole story so far, and where it is heading. Every scene after this one is told it.'}"${done || busy ? ' readonly' : ''}>${busy ? '' : e(text)}</textarea></label>
+        ${kept && !done ? '<p class="dooms-atlas-start-note dooms-atlas-end-plot-note">The record did not write the plot again this time: this is how it stood after the last scene.</p>' : ''}`;
 }
 
 /**
@@ -782,6 +800,7 @@ export function atlasEndSceneHtml({ prep = null, busy = false, states = {}, resu
         ${wrapField}
         <label class="dooms-atlas-field"><span class="dooms-atlas-card-label">What happened${busy ? ' (being written…)' : ''}</span>
             <textarea class="dooms-atlas-input dooms-atlas-setup-notes dooms-atlas-end-recap" maxlength="1500" placeholder="${busy ? 'The record of the scene is being written…' : 'What happened in this scene, in a few lines. The next scene is told this.'}"${done || busy ? ' readonly' : ''}>${prep && prep.recap ? e(prep.recap) : ''}</textarea></label>
+        ${plotFieldHtml(prep, { busy, done })}
         ${prep && prep.before && !busy ? '<p class="dooms-atlas-start-note dooms-atlas-end-before"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Written knowing what you said had happened before this scene opened. The ledger is told it too.</p>' : ''}
         ${busy && Array.isArray(passes) && passes.length ? atlasPassesHtml(passes) : ''}
         ${prep && prep.error ? `<p class="dooms-atlas-setup-error" role="alert">The record could not be written (${e(prep.error)}). Write it yourself, or end without one.</p>` : ''}
