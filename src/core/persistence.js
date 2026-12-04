@@ -2,7 +2,8 @@
  * Core Persistence Module
  * Handles saving/loading extension settings and chat data
  */
-import { saveSettingsDebounced, chat_metadata, saveChatDebounced, saveChatConditional } from '../../../../../../script.js';
+import { saveSettingsDebounced, chat_metadata } from '../../../../../../script.js';
+import { saveChatDebounced, saveChatConditional } from './chatSave.js';
 import { getContext } from '../../../../../extensions.js';
 import { migrateImageGenSettings } from '../utils/imageGen.js';
 import {

@@ -320,6 +320,7 @@ export function normalizeScene(raw, seq = 0) {
         ...(r.ownCard === true ? { ownCard: true } : {}),    // its card was made for it (D209) and goes when it does; absent for a scene on the world's narrator card or on the player's own
         ...(r.log ? { log: clean(r.log, 160) } : {}),    // the file that holds what its End changed in the world (D206); absent for a scene ended before that was kept
         ...(conflicts.length ? { conflicts } : {}),    // what the scene's record found against what was established (D190); absent when it found nothing
+        ...(Number.isFinite(r.messages) && r.messages > 0 ? { messages: Math.floor(r.messages) } : {}),    // how many messages its chat held when last seen whole (D237); absent before that
     };
 }
 
