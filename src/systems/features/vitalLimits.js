@@ -30,7 +30,8 @@
  * No UI module is imported; index.js wires the events.
  */
 import { getContext } from '../../../../../../extensions.js';
-import { chat, saveChatDebounced } from '../../../../../../../script.js';
+import { chat } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 import { extensionSettings, committedTrackerData } from '../../core/state.js';
 import { vitalsOn, vitalDefs, playerVitalDefs, limitsCrossed, setVitalValue, getPlayedNames } from '../../utils/vitals.js';
 import { settleLimit, limitVerdicts, limitLine, limitMath, limitOutcome } from '../../utils/vitalLimits.js';

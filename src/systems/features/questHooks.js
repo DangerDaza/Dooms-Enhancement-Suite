@@ -10,7 +10,8 @@
  */
 import { getStoryPremise } from '../../utils/storyPremise.js';
 import { getContext } from '../../../../../../extensions.js';
-import { chat, chat_metadata, saveChatDebounced, saveChatConditional } from '../../../../../../../script.js';
+import { chat, chat_metadata } from '../../../../../../../script.js';
+import { saveChatDebounced, saveChatConditional } from '../../core/chatSave.js';
 import { extensionSettings, lastGeneratedData, committedTrackerData, addDebugLog } from '../../core/state.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, waitForIdleLine } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';

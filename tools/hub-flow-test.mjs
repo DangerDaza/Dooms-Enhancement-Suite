@@ -3477,5 +3477,55 @@ console.log('\n§38 a world\'s stories hear of each other: what a scene sends ou
     hub.__setRecapTransport(null);
 }
 
+console.log('\n§39 a scene chat that did not load (D237)');
+{
+    // A scene of the store whose chat is a file under a card SillyTavern lists.
+    let pick = null;
+    for (const [wid, e] of Object.entries(extensionSettings.hub.worlds)) {
+        for (const s of e.scenes) {
+            const card = s.card || e.card;
+            const index = ctxTarget.characters.findIndex(c => c && c.avatar === card);
+            if (!s.gone && s.chat && files.has(s.chat) && index >= 0 && files.get(s.chat).messages.length >= 2) { pick = { wid, s, index }; break; }
+        }
+        if (pick) break;
+    }
+    check('a scene with a played chat is there to try it on', !!pick);
+    if (pick) {
+        const rec = () => extensionSettings.hub.worlds[pick.wid].scenes.find(x => x.id === pick.s.id);
+        ctxTarget.characterId = pick.index;
+        const header = files.get(pick.s.chat).header;
+        header.chat_metadata = { ...header.chat_metadata, integrity: header.chat_metadata.integrity || 'loaded-whole' };    // SillyTavern gives every chat it loads one
+        await openFile(pick.s.chat);
+        const n = chat.filter(m => typeof m.mes === 'string').length;
+        check('a whole load keeps how many messages the scene\'s chat holds on its record', meta.integrity && rec().messages === n, JSON.stringify([n, rec().messages]));
+
+        // SillyTavern's load failed: the chat emptied, the metadata {} with no integrity, the chat announced.
+        const reloads = [];
+        const reloadWas = ctxTarget.reloadCurrentChat;
+        ctxTarget.reloadCurrentChat = async () => { reloads.push(ctxTarget.chatId); };
+        const shown = [];
+        globalThis.toastr = { warning: (m) => shown.push(['warning', m]), error: (m) => shown.push(['error', m]), info: () => {}, success: () => {} };
+        const immediateBefore = saves.immediate;
+        resetMeta();
+        chat.length = 0;
+        await loaders();
+        await wait(5);
+        check('the scene that came up empty is loaded again once, and the player told', reloads.length === 1 && reloads[0] === pick.s.chat && shown.length === 1 && shown[0][0] === 'warning');
+        check('its record keeps the count, and the hub does not save the empty chat', rec().messages === n && saves.immediate === immediateBefore && files.get(pick.s.chat).messages.length === n);
+        resetMeta();
+        chat.length = 0;
+        await loaders();
+        await wait(5);
+        check('empty again: no second reload, a lasting warning that names the backups', reloads.length === 1 && shown.length === 2 && shown[1][0] === 'error' && /backups/.test(shown[1][1]));
+
+        // A whole load again: the scene is as it was.
+        await openFile(pick.s.chat);
+        check('loaded whole again, the chat is as it was and the count the same', !!meta.integrity && chat.length === files.get(pick.s.chat).messages.length && rec().messages === n);
+        ctxTarget.reloadCurrentChat = reloadWas;
+        globalThis.toastr = anything;
+        ctxTarget.characterId = 0;
+    }
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nall pass');
 process.exit(failures ? 1 : 0);

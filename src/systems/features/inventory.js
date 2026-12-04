@@ -22,7 +22,8 @@
  * It imports no UI module. The shelf listens for INVENTORY_CHANGED_EVENT.
  */
 import { getContext } from '../../../../../../extensions.js';
-import { chat, chat_metadata, saveChatDebounced } from '../../../../../../../script.js';
+import { chat, chat_metadata } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 import { extensionSettings } from '../../core/state.js';
 import { escapeHtml } from '../../utils/html.js';
 import { resolvePersonaName, findLastUserMessage } from './diceRolls.js';

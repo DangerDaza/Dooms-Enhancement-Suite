@@ -1,5 +1,6 @@
 import { getContext, renderExtensionTemplateAsync, extension_settings as st_extension_settings } from '../../../extensions.js';
-import { eventSource, event_types, substituteParams, chat, saveSettingsDebounced, chat_metadata, saveChatDebounced, user_avatar, getThumbnailUrl, characters, this_chid, extension_prompt_types, extension_prompt_roles, setExtensionPrompt, reloadCurrentChat, Generate, getRequestHeaders, messageFormatting } from '../../../../script.js';
+import { eventSource, event_types, substituteParams, chat, saveSettingsDebounced, chat_metadata, user_avatar, getThumbnailUrl, characters, this_chid, extension_prompt_types, extension_prompt_roles, setExtensionPrompt, reloadCurrentChat, Generate, getRequestHeaders, messageFormatting } from '../../../../script.js';
+import { saveChatDebounced, installChatSaveGuard } from './src/core/chatSave.js';
 import { selected_group, getGroupMembers } from '../../../group-chats.js';
 import { power_user } from '../../../power-user.js';
 import { callGenericPopup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
@@ -4518,6 +4519,9 @@ jQuery(async () => {
         } catch (error) {
             console.error('[Dooms Tracker] Settings load failed, continuing with defaults:', error);
         }
+        // The scene chat save guard (D237), before SillyTavern opens the last chat: an empty save of a scene's chat
+        // after a failed load is refused before it reaches the server.
+        try { installChatSaveGuard(); } catch (error) { console.error('[Dooms Tracker] The chat save guard could not be installed:', error); }
         // Check if migration to v3 JSON format is needed
         try {
             if (extensionSettings.settingsVersion < 3) {

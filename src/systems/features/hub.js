@@ -10,7 +10,9 @@
  * parts are src/utils/hub.js; the window is the Atlas (src/systems/ui/atlas.js).
  */
 import { getContext } from '../../../../../../extensions.js';
-import { chat, chat_metadata, getRequestHeaders, saveChatConditional, setExtensionPrompt, extension_prompt_types, extension_prompt_roles, user_avatar } from '../../../../../../../script.js';
+import { chat, chat_metadata, getRequestHeaders, setExtensionPrompt, extension_prompt_types, extension_prompt_roles, user_avatar } from '../../../../../../../script.js';
+import { saveChatConditional, chatSaveUnsafe, noteChatLoaded } from '../../core/chatSave.js';
+import { sceneForChat, loadedWhole, countMessages } from '../../utils/chatSaveGuard.js';
 import * as ST from '../../../../../../../script.js';    // is_send_press read by name: a build without it reads undefined, not a link error
 import { getMessageTimeStamp } from '../../../../../../RossAscends-mods.js';
 import { SlashCommandParser } from '../../../../../../../scripts/slash-commands/SlashCommandParser.js';
@@ -495,7 +497,12 @@ function defaultBridge() {
         },
         unshallowCharacter: async (i) => { try { if (typeof ctx().unshallowCharacter === 'function') await ctx().unshallowCharacter(i); } catch (e) { /* an older build */ } },
         getCharacters: async () => { try { if (typeof ctx().getCharacters === 'function') await ctx().getCharacters(); } catch (e) { /* an older build */ } },
-        saveChat: async () => { try { if (typeof ctx().saveChat === 'function') return await ctx().saveChat(); } catch (e) { /* fall through */ } return saveChatConditional(); },
+        // Not while the chat in front has no messages and did not finish loading: that writes an empty chat over the file (D237).
+        saveChat: async () => {
+            if (chatSaveUnsafe()) { log('a save was skipped: the chat in front has no messages and did not finish loading'); return; }
+            try { if (typeof ctx().saveChat === 'function') return await ctx().saveChat(); } catch (e) { /* fall through */ }
+            return saveChatConditional();
+        },
         listChats: async (avatar, { metadata = false } = {}) => {
             const res = await post('/api/characters/chats', { avatar_url: avatar, metadata, simple: !metadata });
             const data = await res.json();
@@ -714,8 +721,85 @@ export function currentScene() {
     return { worldId: mark.world, mark, scene: record ? JSON.parse(JSON.stringify(record)) : null, ended: !!mark.endedAt };
 }
 
+// ─── A scene's chat that did not load (D237) ────────────────────────────
+
+/** The card in front's avatar ('' for a group or no card). */
+function avatarInFront() {
+    try {
+        const b = bridge();
+        if (b.groupId()) return '';
+        const card = b.characters()[b.characterId()];
+        return card && card.avatar ? String(card.avatar) : '';
+    } catch (e) { return ''; }
+}
+
+/** The hub's record of the chat in front, found by its card and file (the mark may be what was lost): { worldId, scene } or null. */
+function sceneRecordInFront() {
+    const id = chatId();
+    if (id === undefined) return null;
+    return sceneForChat(store(), avatarInFront(), id);
+}
+
+/**
+ * How many messages a scene's chat holds, kept on its record while the
+ * chat is whole (D237): what the save guard and the empty-scene check
+ * compare against. Written with the settings, not announced.
+ */
+function recordSceneCount() {
+    try {
+        if (!loadedWhole(meta())) return;
+        const found = sceneRecordInFront();
+        if (!found) return;
+        const n = countMessages(chatArray());
+        if (found.scene.messages === n || (!found.scene.messages && n === 0)) return;
+        if (n > 0) found.scene.messages = n; else delete found.scene.messages;
+        saveSettings();
+    } catch (e) { log('the scene\'s message count could not be kept', String(e && e.message || e)); }
+}
+
+const reloadTried = new Set();    // the scene chats a failed load was retried for, this session
+
+/**
+ * A scene's chat that came up empty because SillyTavern's load of it
+ * failed: no `integrity`, no messages, and the hub knows the file as a
+ * scene's. The save guard keeps the file on disk as it was; the chat is
+ * read again once, and if it fails again the player is told, before
+ * anything is written or generated into the empty chat.
+ * @returns {boolean} true when the chat in front is such a chat
+ */
+function checkFailedSceneLoad() {
+    if (loadedWhole(meta()) || countMessages(chatArray()) > 0) return false;
+    const found = sceneRecordInFront();
+    if (!found) return false;
+    const id = String(chatId());
+    const title = found.scene.title || id;
+    const had = found.scene.messages ? `${found.scene.messages} messages` : 'its messages';
+    console.warn(`[Dooms Tracker] The scene chat "${id}" came up empty: SillyTavern's load of it failed (the browser console line before this may say why). Its file on disk still holds ${had}.`);
+    log(`scene ${found.scene.id}: its chat "${id}" came up empty, a failed load`, { world: found.worldId, known: found.scene.messages || 0, retried: reloadTried.has(id) });
+    if (!reloadTried.has(id)) {
+        reloadTried.add(id);
+        try { toastr.warning(`The scene "${title}" came up empty because its chat did not load. Loading it again.`, 'Scene', { timeOut: 8000 }); } catch (e) { /* no toastr */ }
+        setTimeout(() => {
+            try {
+                const c = getContext();
+                if (String(c.chatId) !== id || ST.is_send_press === true || typeof c.reloadCurrentChat !== 'function') return;
+                Promise.resolve(c.reloadCurrentChat()).catch(err => log('the scene\'s chat could not be loaded again', String(err && err.message || err)));
+            } catch (e) { /* no context */ }
+        }, 0);
+    } else {
+        const card = avatarInFront().replace(/\.png$/i, '').toLowerCase();
+        try {
+            toastr.error(`The scene "${title}" still came up empty: its chat did not load again. Do not play on in it. Reload the page; if it is still empty, its backups are in data/default-user/backups (chat_${card}_*.jsonl).`, 'Scene chat did not load', { timeOut: 0, extendedTimeOut: 0, closeButton: true, preventDuplicates: true });
+        } catch (e) { /* no toastr */ }
+    }
+    return true;
+}
+
 /** CHAT_CHANGED: the chat in front, a scene or not. */
 export function onHubChatChanged() {
+    noteChatLoaded();
+    try { checkFailedSceneLoad(); } catch (e) { log('the empty-scene check failed', String(e && e.message || e)); }
+    recordSceneCount();
     pending = null;
     stripNote = '';
     if (lastEnd && chatId() !== lastEnd.chat) lastEnd = null;    // the last End is put back from its own scene's chat only (D190)
@@ -3113,6 +3197,7 @@ function seededTracker() {
  */
 export function onHubMessageReceived(messageId, type) {
     if (!extensionSettings.enabled) return;
+    recordSceneCount();
     try { mountStrip(); } catch (e) { /* no DOM */ }    // the scene is a reply longer: its count, and the nudge when it is due (D181)
     const list = chatArray();
     const m = list && list.length ? list[list.length - 1] : null;
@@ -3136,6 +3221,7 @@ export function onHubMessageReceived(messageId, type) {
  * header's seed comes back, so the first reply still knows the scene.
  */
 export function onHubMessageDeleted() {
+    if (extensionSettings.enabled) recordSceneCount();
     if (!extensionSettings.enabled || !currentScene()) return;
     try { mountStrip(); } catch (e) { /* no DOM */ }
     const list = chatArray() || [];

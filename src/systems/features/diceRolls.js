@@ -20,7 +20,8 @@
  * shelf listen for DICE_CHANGED_EVENT instead.
  */
 import { getContext } from '../../../../../../extensions.js';
-import { chat, saveChatDebounced, deleteLastMessage } from '../../../../../../../script.js';
+import { chat, deleteLastMessage } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 import { callGenericPopup, POPUP_TYPE, POPUP_RESULT } from '../../../../../../popup.js';
 import { extensionSettings, committedTrackerData, lastGeneratedData } from '../../core/state.js';
 import { parseTrackerJson } from '../../utils/trackerParse.js';

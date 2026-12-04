@@ -2521,3 +2521,48 @@ unfolded, clocks alone, what waits; the switch and the list under the
 story chooser, off, waiting, on a phone). SillyTavern itself was not
 run, and no model was asked what it would list as a world event: the
 request's wording is untried against a real narrator.
+
+## 75. A scene's chat is not saved empty (2026-12-04, D237)
+
+Twice the open scene's chat (1 to 4 MB) was replaced by a header with no
+messages on the first SillyTavern start after settings.json was edited:
+`{"chat_metadata":{},"user_name":"unused","character_name":"unused"}`.
+That header has no `integrity` and none of DES's keys. Every DES save
+writes one of its own keys first, and SillyTavern sets `integrity` on
+every chat it loads; the one path that writes this header is
+SillyTavern's own: `getChat()` fails partway, its catch finds the chat
+empty, and `getChatResult()` saves it at once (a narrator card has no
+greeting to put in it). The server takes a header with no slug over any
+file. Why the load failed is not known yet (the browser console from
+page load would say); DES opens no chat and reads no character list at
+start. So the file is protected whatever the cause:
+
+- **The save request is watched** (`installChatSaveGuard`, installed
+  right after the settings load, before SillyTavern opens the last
+  chat). A save of a scene's chat (found by card and file in the hub's
+  record, not by the mark, which is what was lost) that carries no
+  `integrity` is refused when it holds one message or none, or fewer
+  than the scene was last seen with; once a whole load has been seen
+  this session, any save of a scene's chat without `integrity` is.
+  It is answered as saved, so SillyTavern shows no error of its own and
+  does not reload; a toast says what happened and where the backups are.
+  DES's own direct writes (`force`) and every other chat pass.
+- **DES's own saves go through one helper** (`src/core/chatSave.js`):
+  `saveChatConditional` and `saveChatDebounced` there skip a save while
+  the chat in front has no messages and no `integrity` (being opened, or
+  failed), and an immediate save asked for one chat is skipped once
+  another is in front. The hub bridge's `saveChat` follows the same rule.
+- **The scene record keeps its count** (`messages`), written while the
+  chat is whole: on a chat change, a reply, a delete.
+- **A scene that comes up empty** (no `integrity`, no messages, and the
+  hub knows the file) is read again once with a warning; empty again,
+  a lasting warning says not to play on and names
+  `data/default-user/backups/chat_<card>_*.jsonl`.
+
+Tests: `tools/chat-save-guard-test.mjs` (29: the rules, the report's
+67-byte save refused, the DES helper, the watched request in the
+sandbox). `tools/hub-flow-test.mjs` §39 (6: the count kept, the empty
+scene loaded again once, then the lasting warning, nothing saved).
+`atlas-flow-test` and `live-world-flow-test` now give their chat an
+`integrity`, as SillyTavern does. SillyTavern itself was not run: the
+failing start was not reproduced.

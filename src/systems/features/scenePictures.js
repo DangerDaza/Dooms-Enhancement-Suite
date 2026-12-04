@@ -21,7 +21,8 @@
  *     prompt (D71: neither the picture nor its caption reaches the AI);
  *   - /scene runs one now; the settings page reads getSceneStatus().
  */
-import { chat, chat_metadata, saveChatConditional, eventSource, event_types, addOneMessage, default_avatar, deleteLastMessage } from '../../../../../../../script.js';
+import { chat, chat_metadata, eventSource, event_types, addOneMessage, default_avatar, deleteLastMessage } from '../../../../../../../script.js';
+import { saveChatConditional } from '../../core/chatSave.js';
 import * as ST from '../../../../../../../script.js';    // is_send_press read by name: a build without it reads undefined, not a link error
 import { getContext } from '../../../../../../extensions.js';
 import { saveBase64AsFile } from '../../../../../../utils.js';

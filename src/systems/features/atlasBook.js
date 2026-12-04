@@ -9,7 +9,8 @@
  * it, the player approves each proposal. Loaded with the Atlas, on first
  * open.
  */
-import { chat_metadata, saveChatDebounced } from '../../../../../../../script.js';
+import { chat_metadata } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 import * as ST from '../../../../../../../script.js';    // is_send_press read by name: a build without it reads undefined, not a link error
 import { extensionSettings, addDebugLog } from '../../core/state.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, backgroundHolder } from '../generation/apiClient.js';
