@@ -144,9 +144,6 @@ function isActive() {
     return extensionSettings.enabled !== false && !!getGlintSettings().enabled && !!matcher;
 }
 
-export function isGlintActive() {
-    return isActive();
-}
 
 // ─── Building spans ─────────────────────────────────────────────────────────
 

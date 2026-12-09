@@ -240,14 +240,3 @@ export function updateSettingsPopupTheme(settingsModal) {
         settingsModal.updateTheme();
     }
 }
-/**
- * Applies custom theme colors to the settings popup.
- * Backwards compatible wrapper for SettingsModal class.
- * @deprecated Use settingsModal.updateTheme() instead
- * @param {Object} settingsModal - The SettingsModal instance (passed as parameter to avoid circular dependency)
- */
-export function applyCustomThemeToSettingsPopup(settingsModal) {
-    if (settingsModal) {
-        settingsModal._applyCustomTheme();
-    }
-}

@@ -37,8 +37,6 @@ import { i18n } from '../../core/i18n.js';
 import { isSyntheticTrackerMessage } from '../../utils/messageGuards.js';
 import { markRecovered } from './trackerRecovery.js';
 import { generateAutoPortraitsForCharacters, isAutoPortraitModeEnabled } from '../features/avatarGenerator.js';
-// Store the original preset name to restore after tracker generation
-let originalPresetName = null;
 /**
  * Generates tracker data using an external OpenAI-compatible API.
  * Used when generationMode is 'external'.

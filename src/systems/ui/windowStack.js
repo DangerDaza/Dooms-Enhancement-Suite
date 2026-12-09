@@ -22,9 +22,6 @@ export function isTopmost(name) {
     return stack.length > 0 && stack[stack.length - 1] === String(name);
 }
 
-export function topWindow() {
-    return stack.length ? stack[stack.length - 1] : '';
-}
 
 /**
  * Whether an Escape keydown is this window's to answer: the key, the

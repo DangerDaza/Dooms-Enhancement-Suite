@@ -240,15 +240,6 @@ export async function deleteWorld(name) {
 
 // ─── Utilities ──────────────────────────────────────────────────────────────
 
-/**
- * Counts the number of entries in a WI data object
- * @param {Object} data - WI data object
- * @returns {number}
- */
-export function getEntryCount(data) {
-    if (!data || !data.entries) return 0;
-    return Object.keys(data.entries).length;
-}
 
 /**
  * Rough token estimate for a WI data object (all entry content combined)

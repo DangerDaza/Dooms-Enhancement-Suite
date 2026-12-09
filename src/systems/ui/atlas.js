@@ -2567,6 +2567,3 @@ export function closeAtlas() {
     $(`${root()} .dooms-atlas-tool[data-act="roads"]`).removeClass('is-on');
 }
 
-export function isAtlasOpen() {
-    return isOpen;
-}

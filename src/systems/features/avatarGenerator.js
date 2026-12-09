@@ -187,13 +187,6 @@ export function isGenerating(characterName) {
     return pendingGenerations.has(characterName);
 }
 /**
- * Checks if any avatars are currently being generated
- * @returns {boolean} True if any generation is in progress
- */
-export function isAnyGenerating() {
-    return pendingGenerations.size > 0;
-}
-/**
  * Gets all characters currently pending generation
  * @returns {string[]} Array of character names
  */
@@ -224,14 +217,6 @@ function portraitOf(characterName) {
     return typeof avatar === 'string' ? avatar : '';
 }
 
-/**
- * Checks if a character already has an avatar (custom NPC avatar or from character card)
- * @param {string} characterName - Name of character to check
- * @returns {boolean} True if character has an avatar
- */
-export function hasExistingAvatar(characterName) {
-    return !!portraitOf(characterName) || hasCardAvatar(characterName);
-}
 
 /** Does a SillyTavern card (a group member, a character, the chat's own) already give this name a face? */
 export function hasCardAvatar(characterName) {
@@ -722,20 +707,4 @@ async function generateSingleAvatar(characterName, prompt = null, { isUser = fal
         console.error(`[RPG Avatar] Generation failed for ${characterName}:`, error);
         return null;
     }
-}
-/**
- * Clears all pending generations and resets state
- */
-export function clearPendingGenerations() {
-    pendingGenerations.clear();
-}
-/**
- * Gets the current generation status for display
- * @returns {{pending: number, names: string[]}}
- */
-export function getGenerationStatus() {
-    return {
-        pending: pendingGenerations.size,
-        names: [...pendingGenerations]
-    };
 }

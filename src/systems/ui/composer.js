@@ -375,7 +375,3 @@ export function syncComposer(setup, enabled) {
     else unmountComposer();
 }
 
-/** @returns {boolean} */
-export function isComposerMounted() {
-    return mounted;
-}

@@ -565,9 +565,6 @@ export async function openWorldBuilder({ id = '', fromChat = false } = {}) {
     $(`#${POPUP_ID}`).css('display', 'flex');
 }
 
-export function closeWorldBuilder() {
-    close();
-}
 
 function close() {
     if (!isOpen) return;

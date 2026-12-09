@@ -8,19 +8,6 @@ import { saveSettings } from '../../core/persistence.js';
 import { repairJSON } from '../../utils/jsonRepair.js';
 // NOTE: FEATURE_FLAGS, extractInventory, separateEmojiFromText imports removed — userStats system archived
 /**
- * Extracts the base name (before parentheses) and converts to snake_case for use as JSON key.
- * Example: "Conditions (up to 5 traits)" -> "conditions"
- * @param {string} name - Field name, possibly with parenthetical description
- * @returns {string} snake_case key from the base name only
- */
-function toFieldKey(name) {
-    const baseName = name.replace(/\s*\(.*\)\s*$/, '').trim();
-    return baseName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
-        .replace(/^_+|_+$/g, '');
-}
-/**
  * Helper to strip enclosing brackets from text and remove placeholder brackets
  * Removes [], {}, and () from the entire text if it's wrapped, plus removes
  * placeholder content like [Location], [Mood Emoji], etc.
@@ -398,37 +385,3 @@ export function parseQuests(questsText) {
     }
 }
 // NOTE: parseUserStats() has been removed (see git history)
-/**
- * Helper: Extract code blocks from text
- * @param {string} text - Text containing markdown code blocks
- * @returns {Array<string>} Array of code block contents
- */
-export function extractCodeBlocks(text) {
-    const codeBlockRegex = /```([^`]+)```/g;
-    const matches = [...text.matchAll(codeBlockRegex)];
-    return matches.map(match => match[1].trim());
-}
-/**
- * Helper: Parse stats section from code block content
- * @param {string} content - Code block content
- * @returns {boolean} True if this is a stats section
- */
-export function isStatsSection(content) {
-    return content.match(/Stats\s*\n\s*---/i) !== null;
-}
-/**
- * Helper: Parse info box section from code block content
- * @param {string} content - Code block content
- * @returns {boolean} True if this is an info box section
- */
-export function isInfoBoxSection(content) {
-    return content.match(/Info Box\s*\n\s*---/i) !== null;
-}
-/**
- * Helper: Parse character thoughts section from code block content
- * @param {string} content - Code block content
- * @returns {boolean} True if this is a character thoughts section
- */
-export function isCharacterThoughtsSection(content) {
-    return content.match(/Present Characters\s*\n\s*---/i) !== null || content.includes(" | ");
-}

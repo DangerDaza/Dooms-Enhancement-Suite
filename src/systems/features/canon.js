@@ -339,10 +339,6 @@ export function getCanon() {
     return state ? JSON.parse(JSON.stringify(state)) : null;
 }
 
-/** The block as it would ride now. */
-export function buildCanonBlockNow() {
-    return ready() ? buildCanonBlock(state, { maxChars: cfg().maxChars }) : '';
-}
 
 export function addCanonLine({ kind, name, text } = {}) {
     if (!ready()) return null;

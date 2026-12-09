@@ -205,10 +205,6 @@ function saveStore(detail) {
     notify(detail);
 }
 
-/** A copy of the store. */
-export function getHubStore() {
-    return JSON.parse(JSON.stringify(store()));
-}
 
 /** A world's entry, made when missing (never saved by itself). */
 function entryOf(worldId) {
@@ -1817,13 +1813,6 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
     return { ok: true, scene: opened.scene, file: fileName, title };
 }
 
-/** Prepare and commit in one go with the first opener (the command path and the tests). */
-export async function startScene(args, pick = { choice: 0 }) {
-    const p = await prepareScene(args);
-    if (!p.ok) return p;
-    if (!p.openers.length && pick.choice !== 'own' && pick.choice !== 'none') pick = { choice: 'none' };
-    return commitScene(p.token, pick);
-}
 
 // ─── End (D122) ─────────────────────────────────────────────────────────
 
@@ -2118,9 +2107,6 @@ export async function endScene(opts = {}) {
     return commitEnd({ recap: p.recap, ...opts });
 }
 
-export function isEnding() {
-    return ending;
-}
 
 // ─── One Undo of the last End (D190) ────────────────────────────────────
 
@@ -2402,9 +2388,6 @@ export function dropAdoptRead() {
     adoptStop = false;
 }
 
-export function isAdopting() {
-    return adopting;
-}
 
 /** The Lore Library campaign that is switched on, or null (plain data: the lorebook cluster is not loaded for it). */
 function activeCampaign() {

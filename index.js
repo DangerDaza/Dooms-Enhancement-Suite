@@ -60,7 +60,6 @@ import {
     toggleCustomColors,
     toggleAnimations,
     updateSettingsPopupTheme,
-    applyCustomThemeToSettingsPopup,
     applyUiSetup
 } from './src/systems/ui/theme.js';
 import {
@@ -111,7 +110,7 @@ import {
 // Lorebook Manager modules
 // Feature modules
 import { ensureHtmlCleaningRegex, detectConflictingRegexScripts, ensureTrackerCleaningRegex } from './src/systems/features/htmlCleaning.js';
-import { ensureJsonCleaningRegex, removeJsonCleaningRegex } from './src/systems/features/jsonCleaning.js';
+import { ensureJsonCleaningRegex } from './src/systems/features/jsonCleaning.js';
 import { DEFAULT_HTML_PROMPT } from './src/systems/generation/promptBuilder.js';
 // Scene headers (inline chat rendering)
 import { updateChatSceneHeaders, applySceneTrackerSettings, resetSceneHeaderCache } from './src/systems/rendering/sceneHeaders.js';

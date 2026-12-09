@@ -563,15 +563,6 @@ export function getCampaignsInOrder() {
     return result;
 }
 
-/**
- * Updates the campaign display order
- * @param {string[]} newOrder - Array of campaign IDs in desired order
- */
-export function reorderCampaigns(newOrder) {
-    ensureLorebook();
-    extensionSettings.lorebook.campaignOrder = newOrder;
-    saveSettings();
-}
 
 // ─── UI State ───────────────────────────────────────────────────────────────
 
@@ -602,32 +593,7 @@ export function toggleCampaignCollapsed(id) {
     saveSettings();
 }
 
-/**
- * Checks if a book spine is expanded in the UI
- * @param {string} worldName - WI filename
- * @returns {boolean}
- */
-export function isBookExpanded(worldName) {
-    return (extensionSettings.lorebook?.expandedBooks || []).includes(worldName);
-}
 
-/**
- * Toggles a book spine's expanded state
- * @param {string} worldName - WI filename
- */
-export function toggleBookExpanded(worldName) {
-    ensureLorebook();
-    if (!extensionSettings.lorebook.expandedBooks) {
-        extensionSettings.lorebook.expandedBooks = [];
-    }
-    const idx = extensionSettings.lorebook.expandedBooks.indexOf(worldName);
-    if (idx !== -1) {
-        extensionSettings.lorebook.expandedBooks.splice(idx, 1);
-    } else {
-        extensionSettings.lorebook.expandedBooks.push(worldName);
-    }
-    saveSettings();
-}
 
 /**
  * Sets the last active tab

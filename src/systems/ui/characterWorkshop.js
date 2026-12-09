@@ -1072,15 +1072,6 @@ function setStagePortrait(src) {
     img.decode().then(swap).catch(swap);
 }
 
-/**
- * Is this character currently mid-inject (post-click, pre-AI-reply)?
- * Case-insensitive. Used by portraitBar to decide whether to show the
- * INJECTING overlay + Cancel Injection context-menu item.
- */
-export function isInjectPending(name) {
-    if (!name) return false;
-    return pendingInjects.has(String(name).toLowerCase());
-}
 
 /**
  * Cancel a pending inject for this character:
