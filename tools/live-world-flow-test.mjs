@@ -667,10 +667,9 @@ console.log('\n§13 the template\'s id is its file\'s name: a chat seeded from i
     check('a world of your own under the old id is yours, not the template, and both are listed', lw.addCustomPack(copy).ok && (await lw.loadPack('harbourside')).pack.name === 'Harbourside, mine' && JSON.stringify(lw.listPackIds()) === '["example","harbourside"]');
     const bare = { id: 'example', name: 'Example', version: 1, places: [], clocks: [], cast: [] };
     check('the template\'s own id is refused for a world of yours, pasted or saved', !lw.addCustomPack(JSON.stringify(bare)).ok && lw.addCustomPack(JSON.stringify(bare)).errors[0].includes("template's own id") && !(await lw.saveWorld(bare)).ok && !('example' in extensionSettings.liveWorld.customPacks));
-    extensionSettings.liveWorld.pack = 'harbourside';
     const renamed = await lw.saveWorld({ ...JSON.parse(copy), id: 'harbour-mine', name: 'Harbour, mine' }, { previousId: 'harbourside' });
-    check('renaming the world under the old id carries the new-chats setting with it', renamed.ok && extensionSettings.liveWorld.pack === 'harbour-mine' && !('harbourside' in extensionSettings.liveWorld.customPacks), extensionSettings.liveWorld.pack);
-    check('...and deleting it sends the setting to the blank world', (await lw.deleteWorld('harbour-mine')) === true && extensionSettings.liveWorld.pack === 'blank', extensionSettings.liveWorld.pack);
+    check('renaming the world under the old id moves it to the new id', renamed.ok && 'harbour-mine' in extensionSettings.liveWorld.customPacks && !('harbourside' in extensionSettings.liveWorld.customPacks));
+    check('...and deleting it removes it', (await lw.deleteWorld('harbour-mine')) === true && !('harbour-mine' in extensionSettings.liveWorld.customPacks));
     check('with no world of yours under it, the old id is the template again', (await lw.loadPack('harbourside')).pack.id === 'example');
     globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
 }

@@ -33,7 +33,7 @@ const blank = blankPack('Mara Vane');
 check('a blank world: its id, the chat\'s name, nothing in it', blank.id === BLANK_PACK_ID && blank.name === 'Mara Vane' && blank.places.length === 0 && blank.clocks.length === 0 && blank.cast.length === 0);
 check('a pack may have no places; nothing at all still fails on its id', normalizePack({ name: 'Nowhere' }).ok && !normalizePack(null).ok);
 check('the builder warns about what is missing instead', packWarnings(blank).some(w => w.startsWith('No places yet')) && packWarnings(blank).some(w => w.startsWith('No clocks')) && packWarnings(harbour).length === 1 && packWarnings(harbour)[0].includes('"The dock fever" names 4 of its 5'));
-check('a new chat seeds the blank world by default', defaultLiveWorldConfig().pack === 'blank');
+check('no "world for new chats" setting: a new chat begins in the blank world (D216)', !('pack' in defaultLiveWorldConfig()));
 check('the summary line', worldSummary(blank) === '0 places · 0 clocks · 0 people' && worldSummary(harbour) === '8 places · 2 clocks · 3 people');
 
 console.log('\n§2 a world that grows from play');
