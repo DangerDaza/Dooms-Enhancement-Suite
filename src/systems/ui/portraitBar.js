@@ -28,7 +28,7 @@
  * roster actions; portrait upload + dialogue color editing live in the
  * Workshop now.
  */
-import { extensionSettings, lastGeneratedData, committedTrackerData, FALLBACK_AVATAR_DATA_URI, getSyncedExpressionLabel, addDebugLog } from '../../core/state.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData, FALLBACK_AVATAR_DATA_URI, getSyncedExpressionLabel } from '../../core/state.js';
 import { extensionFolderPath, staleScriptsAdvice } from '../../core/config.js';
 import { saveSettings, getActiveKnownCharacters, getActiveRemovedCharacters, getActiveCharacterColors, saveCharacterRosterChange } from '../../core/persistence.js';
 import { callGenericPopup, POPUP_TYPE } from '../../../../../../popup.js';
@@ -61,12 +61,6 @@ import { isInventoryOn, INVENTORY_CHANGED_EVENT } from '../features/inventory.js
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 10;
 
-/** Logs to the debug panel only when debugMode is on — getCharacterList runs on every render. */
-function debugLog(message, data = null) {
-    if (extensionSettings.debugMode) {
-        addDebugLog(message, data);
-    }
-}
 
 /** Supported image extensions to probe for, in priority order */
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
@@ -1561,7 +1555,6 @@ export function getCharacterList() {
                     // Filter out characters whose thoughts indicate they're off-scene
                     // (shared with the voices so the panel and TTS agree).
                     if (isOffScene(c.thoughts)) {
-                        debugLog(`[Dooms Portrait Bar] Filtered off-scene: ${c.name}`);
                         return false;
                     }
                     return true;
@@ -1594,7 +1587,6 @@ export function getCharacterList() {
     // on settle and the card appears then.
     presentChars = presentChars.filter(c => {
         if (hasPendingAliasDecision(c.name)) {
-            debugLog(`[Dooms Portrait Bar] Holding pending duplicate-decision name: ${c.name}`);
             return false;
         }
         return true;
@@ -1607,13 +1599,11 @@ export function getCharacterList() {
     const beforeRemoval = presentChars.length;
     presentChars = presentChars.filter(c => {
         if (removedLower.has(c.name.toLowerCase())) {
-            debugLog(`[Dooms Portrait Bar] Filtered removed character: ${c.name}`);
             return false;
         }
         return true;
     });
     if (beforeRemoval !== presentChars.length) {
-        debugLog(`[Dooms Portrait Bar] removedCharacters list:`, removed);
     }
 
     // Update the persistent known-characters roster

@@ -231,30 +231,6 @@ export function toggleAnimations() {
     }
 }
 /**
- * Updates visibility of feature toggles in main panel based on settings
- */
-export function updateFeatureTogglesVisibility() {
-    const $featuresRow = $('#rpg-features-row');
-    const $htmlToggle = $('#rpg-html-toggle-wrapper');
-    const $dialogueColoringToggle = $('#rpg-dialogue-coloring-toggle-wrapper');
-    const $dynamicWeatherToggle = $('#rpg-dynamic-weather-toggle-wrapper');
-    const $narratorToggle = $('#rpg-narrator-toggle-wrapper');
-    const $autoAvatarsToggle = $('#rpg-auto-avatars-toggle-wrapper');
-    // Show/hide individual toggles
-    $htmlToggle.toggle(extensionSettings.showHtmlToggle);
-    $dialogueColoringToggle.toggle(extensionSettings.showDialogueColoringToggle);
-    $dynamicWeatherToggle.toggle(extensionSettings.showDynamicWeatherToggle);
-    $narratorToggle.toggle(extensionSettings.showNarratorMode);
-    $autoAvatarsToggle.toggle(extensionSettings.showAutoAvatars);
-    // Hide entire row if all toggles are hidden
-    const anyVisible = extensionSettings.showHtmlToggle ||
-                      extensionSettings.showDialogueColoringToggle ||
-                      extensionSettings.showDynamicWeatherToggle ||
-                      extensionSettings.showNarratorMode ||
-                      extensionSettings.showAutoAvatars;
-    $featuresRow.toggle(anyVisible);
-}
-/**
  * Updates the settings popup theme in real-time.
  * Backwards compatible wrapper for SettingsModal class.
  * @param {Object} settingsModal - The SettingsModal instance (passed as parameter to avoid circular dependency)

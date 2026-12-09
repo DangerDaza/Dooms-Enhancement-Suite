@@ -29,38 +29,13 @@ import { saveSettings } from '../../core/persistence.js';
 import { deletePortraitsIfUnreferenced, isDataUrl, persistPortrait, stashCurrentPortraitToHistory } from '../../utils/avatars.js';
 import { BASE_VERSION, getActiveCampaignId, hasProfile, portraitRefCount, readVersion, writeVersion } from '../lorebook/campaignProfiles.js';
 import { generateAvatarPromptGenerationPrompt, generateAutoPortraitPromptGenerationPrompt, generateDescriptionPortraitPrompt } from '../generation/promptBuilder.js';
-import { getCurrentPresetName, switchToPreset, generateWithExternalAPI } from '../generation/apiClient.js';
+import { generateWithExternalAPI } from '../generation/apiClient.js';
 import { hasPendingAliasDecision } from './characterAliases.js';
 // Generation state - tracks characters currently being generated
 const pendingGenerations = new Set();
 const AUTO_PORTRAIT_SOURCE = 'des.autoPortrait';
 let saidSo = false;             // D77: the first automatic run in a session says so, once
 let warnedSource = false;       // the "cannot draw" warning, once a session
-
-/**
- * Flattens a portrait prompt to a single clean line before it goes into
- * `/sd`, and neutralizes every character that detonates somewhere in the
- * delivery chain (verified against ST's stable-diffusion extension source):
- *
- * - newlines: broke ComfyUI workflow-JSON substitution on older ST builds
- *   (plain string replace into JSON; current builds JSON.stringify), and
- *   /sd free-mode prompts bypass ST's own processReply() sanitizer entirely.
- * - `|`: STscript's command separator — a pipe in an LLM-written prompt
- *   truncates the /sd command and executes the remainder as STscript.
- * - `{{` `}}`: macro syntax — substituteParams() runs on free-mode prompts,
- *   so stray braces get macro-expanded into who-knows-what.
- * - `"`: unescaped quotes broke the older workflow-JSON substitution too.
- */
-export function sanitizePortraitPrompt(prompt) {
-    return String(prompt || '')
-        .replace(/\s*[\r\n]+\s*/g, ', ')    // newlines → comma-space
-        .replace(/\|/g, ', ')               // STscript pipe → separator
-        .replace(/\{\{|\}\}/g, ' ')         // defuse {{macro}} syntax
-        .replace(/["“”]/g, '\'')            // quotes → apostrophes
-        .replace(/(?:\s*,\s*)+/g, ', ')     // collapse comma runs (",,", ", ,")
-        .replace(/\s+/g, ' ')               // collapse whitespace
-        .replace(/^[,\s]+|[,\s]+$/g, '');   // no leading/trailing commas
-}
 
 /**
  * Can the chosen image source draw right now? (Settings → Image Generation:
@@ -514,7 +489,6 @@ async function generateSingleAutoPortrait(characterName, prompt, stateHash) {
 /**
  * Regenerates avatar for a specific character
  * Clears existing avatar and prompt, then generates new ones
- * Handles preset switching if useSeparatePreset is enabled
  *
  * @param {string} characterName - Name of character to regenerate
  * @param {{ isUser?: boolean }} [opts] isUser: the player's card — its own
