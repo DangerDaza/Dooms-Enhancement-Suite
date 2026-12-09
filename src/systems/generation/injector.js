@@ -16,7 +16,7 @@ import {
 import { getActiveCharacterColors } from '../../core/persistence.js';
 import { evaluateSuppression } from './suppression.js';
 import { parseQuests } from './parser.js';
-import { getPendingTwist, isPendingTwistAKnife, getPendingKnifeCharacter, clearPendingTwist, buildDoomTensionInstruction, DOOM_TWIST_SLOT, DOOM_TENSION_SLOT } from './doomCounter.js';
+import { getPendingTwist, isPendingTwistAKnife, getPendingKnifeCharacter, clearPendingTwist, DOOM_TWIST_SLOT } from './doomCounter.js';
 import {
     generateTrackerExample,
     generateTrackerInstructions,

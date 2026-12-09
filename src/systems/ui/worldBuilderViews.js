@@ -49,10 +49,10 @@ export function builderShellHtml() {
  * @param {string} o.note        the last result line
  * @param {string} o.busy        'draft' while a draft is being written
  * @param {boolean} o.adoptOnSave  Save makes it the open chat's world (D96)
- * @param {{ pack?: string, chatPack?: string, chatOpen?: boolean }} o.where  the world for new chats, the open chat's world id, whether a chat is open
+ * @param {{ chatPack?: string, chatOpen?: boolean }} o.where  the open chat's world id, whether a chat is open
  */
 export function builderHtml({ worlds = [], selectedId = '', draft = null, dirty = false, tab = 'world', note = '', busy = '', adoptOnSave = false, where = {}, mapPicked = '', mapBusy = '' } = {}) {
-    const w = { pack: '', chatPack: '', chatOpen: false, ...where };
+    const w = { chatPack: '', chatOpen: false, ...where };
     const hasTemplate = worlds.some(x => x && x.template);
     const left = `<aside class="dooms-wb-list" aria-label="Your worlds">
         <div class="dooms-wb-new">
@@ -90,7 +90,7 @@ function emptyEditorHtml(worlds) {
     const any = worlds.some(x => x && x.custom);
     return `<div class="dooms-wb-hint dooms-wb-welcome">
         <p>${any ? 'Pick a world on the left, or make one.' : 'Make a world: New world, Draft from this chat, Start from Harbourside, or Import a file.'}</p>
-        <p>A world is its <strong>places</strong> (a tree: a region, its districts, the rooms the story uses), its <strong>clocks</strong> (what builds between scenes, with what anyone could see at each step) and its <strong>cast</strong> (who lives there, and where). A chat keeps the world it starts in; new chats start in the one chosen in Settings → Live World, the blank world unless you choose another. The blank world grows from play: the places the story names, the people who speak; Make this a world in the Map window keeps what grew.</p>
+        <p>A world is its <strong>places</strong> (a tree: a region, its districts, the rooms the story uses), its <strong>clocks</strong> (what builds between scenes, with what anyone could see at each step) and its <strong>cast</strong> (who lives there, and where). A chat keeps the world it starts in; a new chat starts in the blank world. The blank world grows from play: the places the story names, the people who speak; Make this a world in the Map window keeps what grew.</p>
     </div>`;
 }
 

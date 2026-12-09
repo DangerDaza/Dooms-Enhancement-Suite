@@ -64,7 +64,6 @@ export const ATLAS_UNITS = Object.freeze({ mi: 1, km: 1.609344, league: 1 / 3 })
 export const DEFAULT_PACE_MILES = 24;     // a day on foot
 export const TRAVEL_HOURS_A_DAY = 8;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-const DIRS = new Set(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']);
 
 // Word lists a kind or a terrain is guessed from (the first that matches wins).
 const KIND_WORDS = [
@@ -130,21 +129,11 @@ export function normalizeAtlas(raw, placeIds = null) {
             spots[id] = { x: round4(s.x), y: round4(s.y), by: s.by === 'user' ? 'user' : 'layout' };
         }
     }
-    const links = [];
-    for (const l of Array.isArray(r.links) ? r.links : []) {
-        if (!l || typeof l !== 'object' || !has(l.a) || !has(l.b) || l.a === l.b) continue;
-        const days = finite(l.days) && l.days > 0 && l.days <= 365 ? round4(l.days) : 0;
-        const dir = typeof l.dir === 'string' && DIRS.has(l.dir.trim().toLowerCase()) ? l.dir.trim().toLowerCase() : '';
-        if (!days && !dir) continue;
-        links.push({ a: l.a, b: l.b, days, dir });
-        if (links.length >= 400) break;
-    }
     return {
         scale: typeof r.scale === 'string' && ATLAS_SCALES[r.scale] ? r.scale : '',
         unit: typeof r.unit === 'string' && ATLAS_UNITS[r.unit] ? r.unit : 'mi',
         pace: finite(r.pace) && r.pace > 0 && r.pace <= 10000 ? round4(r.pace) : 0,
         spots,
-        links,
         notes: typeof r.notes === 'string' ? r.notes.replace(/\r\n?/g, '\n').trim().slice(0, 4000) : '',
         locked: r.locked === true,
     };
@@ -158,7 +147,6 @@ export function atlasToRaw(atlas) {
     if (a.unit !== 'mi') out.unit = a.unit;
     if (a.pace) out.pace = a.pace;
     if (Object.keys(a.spots).length) out.spots = a.spots;
-    if (a.links.length) out.links = a.links;
     if (a.notes) out.notes = a.notes;
     if (a.locked) out.locked = true;
     return Object.keys(out).length ? out : null;

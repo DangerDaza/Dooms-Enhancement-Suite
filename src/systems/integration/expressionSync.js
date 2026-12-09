@@ -617,16 +617,6 @@ function syncNativeExpressionDisplayVisibility() {
 // ─────────────────────────────────────────────
 
 /**
- * Triggers re-classification for a single character.
- * Called when a specific character speaks.
- */
-export function queueExpressionCaptureForSpeaker(speakerName) {
-    if (!isExpressionSpritesModeEnabled()) return;
-    // The orchestrator handles all characters at once, so this is a no-op
-    // in the new system. Classification happens in onMessageReceived.
-}
-
-/**
  * Syncs expression from latest message (manual trigger).
  */
 export function syncExpressionFromLatestMessage() {

@@ -124,7 +124,6 @@ export function stripSceneNoise(text) {
 
 const CONFIG_DEFAULTS = Object.freeze({
     enabled: false,
-    pack: 'blank',             // the world a new chat is seeded with: the blank one grows from play (D93)
     every: 6,                  // the advancer runs every N new replies
     maxStep: 1,                // a clock moves by at most this per run (a clock's own step wins)
     spoilerFree: false,        // the blurb is street-level common knowledge only
@@ -169,7 +168,6 @@ export function liveWorldConfig(settings) {
     const customPacks = c.customPacks && typeof c.customPacks === 'object' && !Array.isArray(c.customPacks) ? c.customPacks : {};
     return {
         enabled: c.enabled === true,
-        pack: typeof c.pack === 'string' && c.pack.trim() ? packKey(c.pack, customPacks) : CONFIG_DEFAULTS.pack,
         every: int(c.every, 1, 50, CONFIG_DEFAULTS.every),
         maxStep: int(c.maxStep, 1, 6, CONFIG_DEFAULTS.maxStep),
         spoilerFree: c.spoilerFree === true,

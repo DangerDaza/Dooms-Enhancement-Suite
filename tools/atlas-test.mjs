@@ -54,10 +54,10 @@ const realm = (extra = []) => normalizePack({
 console.log('\n§1 the record');
 {
     const empty = normalizeAtlas(null);
-    check('nothing: the defaults', same(empty, { scale: '', unit: 'mi', pace: 0, spots: {}, links: [], notes: '', locked: false }));
+    check('nothing: the defaults', same(empty, { scale: '', unit: 'mi', pace: 0, spots: {}, notes: '', locked: false }));
     const a = normalizeAtlas({ scale: 'world', unit: 'km', pace: 30, spots: { a: { x: 1.23456, y: -2, by: 'user' }, b: { x: 'no', y: 1 }, gone: { x: 0, y: 0 }, c: { x: 1, y: 2 } }, links: [{ a: 'a', b: 'c', days: 2, dir: 'N' }, { a: 'a', b: 'a', days: 1 }, { a: 'a', b: 'gone', days: 1 }, { a: 'a', b: 'c' }], notes: ' the sea matters \r\n most ', locked: true }, ['a', 'b', 'c']);
     check('a spot: four decimals, who set it; a broken one and an unknown place dropped', same(a.spots, { a: { x: 1.2346, y: -2, by: 'user' }, c: { x: 1, y: 2, by: 'layout' } }));
-    check('a link: both ends known and apart, days or a direction', same(a.links, [{ a: 'a', b: 'c', days: 2, dir: 'n' }]));
+    check('links (never read) are not kept', !('links' in a));
     check('the scale, the unit, the pace, the notes, the lock', a.scale === 'world' && a.unit === 'km' && a.pace === 30 && a.notes === 'the sea matters \n most' && a.locked === true);
     check('a strange scale or unit falls back', normalizeAtlas({ scale: 'galaxy', unit: 'parsec', pace: -4 }).scale === '' && normalizeAtlas({ unit: 'parsec' }).unit === 'mi' && normalizeAtlas({ pace: -4 }).pace === 0);
     check('the file carries nothing for an atlas that says nothing', atlasToRaw(empty) === null && same(atlasToRaw({ scale: 'town' }), { scale: 'town' }));

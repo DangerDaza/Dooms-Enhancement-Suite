@@ -92,7 +92,6 @@ let newPlace = '';           // a place the latest scene reached for the first t
 let missingWorld = '';       // the id of a world this chat was seeded with that cannot be loaded (docs/world-builder-plan.md D97); '' when its world is here
 let drafting = false;        // a world being drafted from the chat (D95)
 let draftTransport = null;   // test hook: ({ system, user }) => Promise<string>
-const DRAW_RETRY_MS = 3000;
 const DRAW_RETRIES = 5;
 const packCache = new Map();
 const PENDING_FALLBACK_MS = 20000;
@@ -314,10 +313,8 @@ export async function saveWorld(raw, { previousId = '' } = {}) {
     const old = String(previousId || '').trim();
     const renamed = old && old !== id && old in packs;
     if (renamed) {
-        const chosen = cfg().pack === old;    // read while the old key is still the user's own: gone, an old id of the template's reads as the template
         forgetPack(old);
         delete packs[old];
-        if (chosen) extensionSettings.liveWorld.pack = id;
     }
     persist();
     const mine = !!state && (state.pack === id || (renamed && state.pack === old));
@@ -329,12 +326,10 @@ export async function saveWorld(raw, { previousId = '' } = {}) {
     return { ok: true, errors: [], pack: n.pack };
 }
 
-/** Removes one of your worlds. The setting falls back to the blank world; a chat using it goes on in the blank world (D97). */
+/** Removes one of your worlds. A chat using it goes on in the blank world (D97). */
 export async function deleteWorld(id) {
     const key = String(id || '').trim();
-    const chosen = cfg().pack === key;    // read before the removal, for the reason saveWorld gives
     if (!removeCustomPack(key)) return false;
-    if (chosen) extensionSettings.liveWorld.pack = BLANK_PACK_ID;
     persist();
     if (state && state.pack === key) await onWorldChatChanged();
     else notify({ source: 'world' });

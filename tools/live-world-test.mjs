@@ -190,11 +190,11 @@ console.log('\n§9 the dashboard\'s reading');
 console.log('\n§10 the rules and the recent scenes');
 {
     const d = defaultLiveWorldConfig();
-    check('defaults: off, the blank world (D93), every 6, step 1, inject at depth 2 as system, 12 recent, no spoilers clamp, no debug', same(d, { enabled: false, pack: 'blank', every: 6, maxStep: 1, spoilerFree: false, inject: true, depth: 2, role: 'system', recentMessages: 12, debug: false, customPacks: {} }), JSON.stringify(d));
+    check('defaults: off, every 6, step 1, inject at depth 2 as system, 12 recent, no spoilers clamp, no debug', same(d, { enabled: false, every: 6, maxStep: 1, spoilerFree: false, inject: true, depth: 2, role: 'system', recentMessages: 12, debug: false, customPacks: {} }), JSON.stringify(d));
     check('no settings → defaults', same(liveWorldConfig(null), d) && same(liveWorldConfig({ liveWorld: 'x' }), d));
     const c = liveWorldConfig({ liveWorld: { enabled: true, pack: ' mine ', every: 0, maxStep: 99, depth: -3, role: 'wizard', recentMessages: 1000, customPacks: { a: '{}' }, spoilerFree: 1, inject: false, debug: true } });
-    check('clamps and fallbacks', c.enabled && c.pack === 'mine' && c.every === 1 && c.maxStep === 6 && c.depth === 0 && c.role === 'system' && c.recentMessages === 40 && same(c.customPacks, { a: '{}' }) && !c.spoilerFree && !c.inject && c.debug);
-    check('the id the template\'s file once carried ("harbourside") reads as the template, unless a world of your own holds it', liveWorldConfig({ liveWorld: { pack: 'harbourside' } }).pack === 'example' && liveWorldConfig({ liveWorld: { pack: 'harbourside', customPacks: { harbourside: '{}' } } }).pack === 'harbourside' && packKey(' harbourside ') === 'example' && packKey('harbourside', { harbourside: '{}' }) === 'harbourside' && packKey('mine') === 'mine' && packKey('') === '' && packKey(null) === '');
+    check('clamps and fallbacks; the old pack setting is not kept', c.enabled && !('pack' in c) && c.every === 1 && c.maxStep === 6 && c.depth === 0 && c.role === 'system' && c.recentMessages === 40 && same(c.customPacks, { a: '{}' }) && !c.spoilerFree && !c.inject && c.debug);
+    check('the id the template\'s file once carried ("harbourside") reads as the template, unless a world of your own holds it', packKey(' harbourside ') === 'example' && packKey('harbourside', { harbourside: '{}' }) === 'harbourside' && packKey('mine') === 'mine' && packKey('') === '' && packKey(null) === '');
     const chat = [
         { is_user: true, name: 'Jordan', mes: 'I run for the Anchor.' },
         { is_system: true, mes: 'hidden' },

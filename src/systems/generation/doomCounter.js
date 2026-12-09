@@ -36,9 +36,6 @@ function debugLog(message, data = null) {
 /** Prompt slot ID for twist injection */
 export const DOOM_TWIST_SLOT = 'dooms-doom-counter-twist';
 
-/** Prompt slot ID for tension scale injection */
-export const DOOM_TENSION_SLOT = 'dooms-doom-counter-tension';
-
 // ─── Tension Evaluation ───────────────────────────────────────────────────────
 
 /**
@@ -869,19 +866,6 @@ export function clearPendingTwist() {
     state.pendingTwistIsKnife = false;
     state.pendingKnifeCharacter = null;
     setDoomCounterState(state);
-}
-
-// ─── Tension Prompt Injection ─────────────────────────────────────────────────
-
-/**
- * Builds the JSON instruction fragment for the doomTension field.
- * This gets appended to the tracker instructions so the AI generates
- * a numeric tension value alongside its normal tracker data.
- *
- * @returns {string} JSON instruction fragment for doomTension
- */
-export function buildDoomTensionInstruction() {
-    return '  "doomTension": <number 1-10 rating the current scene tension. 1=completely calm/peaceful/boring, 5=moderate tension/anticipation, 10=extreme danger/conflict/crisis>';
 }
 
 // ─── UI Updates ───────────────────────────────────────────────────────────────
