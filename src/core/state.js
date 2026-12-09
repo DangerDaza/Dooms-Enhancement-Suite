@@ -167,29 +167,6 @@ export let extensionSettings = {
     mobileQuickJumpEnabled: true, // Mobile-only floating button to jump back to your last sent message
     whatsNewSeenVersion: '', // Last extension version whose What's New screen was shown
     whatsNewOptOut: false, // Permanent opt-out of the What's New screen (Display-settings toggle only)
-    mobileFabPosition: {
-        top: 'calc(var(--topBarBlockSize) + 60px)',
-        right: '12px'
-    }, // Saved position for mobile FAB button
-    // Mobile FAB widget display options (8-position system around the button)
-    mobileFabWidgets: {
-        enabled: true, // Master toggle for FAB widgets
-        weatherIcon: { enabled: true, position: 0 },      // Weather emoji (☀️, 🌧️, etc.)
-        weatherDesc: { enabled: true, position: 1 },      // Weather description text
-        clock: { enabled: true, position: 2 },            // Current time display
-        date: { enabled: true, position: 3 },             // Date display
-        location: { enabled: true, position: 4 }          // Location name
-        // NOTE: stats and attributes FAB widgets removed (see git history)
-    },
-    // Desktop strip widget display options (shown in collapsed panel strip)
-    desktopStripWidgets: {
-        enabled: true, // Master toggle for strip widgets (enabled by default)
-        weatherIcon: { enabled: true },      // Weather emoji (☀️, 🌧️, etc.)
-        clock: { enabled: true },            // Current time display
-        date: { enabled: true },             // Date display
-        location: { enabled: true }          // Location name
-        // NOTE: stats and attributes strip widgets removed (see git history)
-    },
     // NOTE: userStats JSON, statNames, and trackerConfig.userStats have been removed (see git history)
     // Tracker customization configuration
     trackerConfig: {
@@ -675,8 +652,6 @@ export let $infoBoxContainer = null;
 export let $thoughtsContainer = null;
 export let $questsContainer = null;
 // NOTE: $userStatsContainer, $inventoryContainer removed (see git history)
-export let $musicPlayerContainer = null;
-export let isPlotProgression = false;
 // NOTE: pendingDiceRoll removed (see git history)
 /**
  * State setters - provide controlled mutation of state variables
@@ -722,5 +697,3 @@ export function setQuestsContainer($element) {
     $questsContainer = $element;
 }
 // NOTE: setUserStatsContainer, setInventoryContainer, setPendingDiceRoll, getPendingDiceRoll archived
-export function setMusicPlayerContainer($element) { $musicPlayerContainer = $element; }
-export function setIsPlotProgression(value) { isPlotProgression = value; }

@@ -135,19 +135,8 @@ export function loadSettings() {
                 extensionSettings.settingsVersion = 3;
                 settingsChanged = true;
             }
-            // Migration to version 4: Enable FAB widgets by default
+            // Migration to version 4: used to enable the old mobile FAB widgets (removed); keep the version bump
             if (currentVersion < 4) {
-                if (!extensionSettings.mobileFabWidgets) {
-                    extensionSettings.mobileFabWidgets = {};
-                }
-                extensionSettings.mobileFabWidgets.enabled = true;
-                extensionSettings.mobileFabWidgets.weatherIcon = { enabled: true };
-                extensionSettings.mobileFabWidgets.weatherDesc = { enabled: true };
-                extensionSettings.mobileFabWidgets.clock = { enabled: true };
-                extensionSettings.mobileFabWidgets.date = { enabled: true };
-                extensionSettings.mobileFabWidgets.location = { enabled: true };
-                extensionSettings.mobileFabWidgets.stats = { enabled: true };
-                extensionSettings.mobileFabWidgets.attributes = { enabled: true };
                 extensionSettings.settingsVersion = 4;
                 settingsChanged = true;
             }

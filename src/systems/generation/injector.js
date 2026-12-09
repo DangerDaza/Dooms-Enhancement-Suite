@@ -45,8 +45,6 @@ let currentSuppressionState = false;
 // AFTER_COMMANDS fires once the slash queue drains but before the prompt
 // builds, giving us a second window to clear extension prompts.
 let lastGenerationArgs = null;
-// Type imports
-/** @typedef {import('../../types/inventory.js').InventoryV2} InventoryV2 */
 // Track last chat length we committed at to prevent duplicate commits from streaming
 let lastCommittedChatLength = -1;
 // Store context map for prompt injection (used by event handlers)
