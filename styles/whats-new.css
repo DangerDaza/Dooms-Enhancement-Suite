@@ -136,8 +136,6 @@
     color: inherit;
 }
 
-.dooms-wn-btn-ghost { opacity: 0.75; }
-.dooms-wn-btn-ghost:hover { opacity: 1; }
 
 .dooms-wn-btn-primary {
     background: var(--rpg-highlight, #e94560);
