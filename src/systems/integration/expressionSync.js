@@ -21,7 +21,6 @@ import {
 } from '../../core/state.js';
 import { getActiveCharacterColors, saveChatData } from '../../core/persistence.js';
 import { hasPendingAliasDecision } from '../features/characterAliases.js';
-import { renderThoughts } from '../rendering/thoughts.js';
 import { updatePortraitBar, resolveActiveUserName } from '../ui/portraitBar.js';
 
 // ─────────────────────────────────────────────
@@ -524,7 +523,6 @@ function refreshExpressionConsumers() {
     if (_refreshRAF) cancelAnimationFrame(_refreshRAF);
     _refreshRAF = requestAnimationFrame(() => {
         _refreshRAF = 0;
-        renderThoughts({ preserveScroll: true });
         updatePortraitBar();
         // Dynamic import to avoid circular dependency
         import('../rendering/chatBubbles.js').then(m => m.refreshBubbleAvatars()).catch(() => {});

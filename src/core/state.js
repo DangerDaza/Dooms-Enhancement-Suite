@@ -647,10 +647,6 @@ export const FALLBACK_AVATAR_DATA_URI = 'data:image/svg+xml;base64,PHN2ZyB4bWxuc
 /**
  * UI Element References (jQuery objects)
  */
-export let $panelContainer = null;
-export let $infoBoxContainer = null;
-export let $thoughtsContainer = null;
-export let $questsContainer = null;
 // NOTE: $userStatsContainer, $inventoryContainer removed (see git history)
 // NOTE: pendingDiceRoll removed (see git history)
 /**
@@ -683,17 +679,5 @@ export function setIsGenerating(value) {
 }
 export function setIsAwaitingNewMessage(value) {
     isAwaitingNewMessage = value;
-}
-export function setPanelContainer($element) {
-    $panelContainer = $element;
-}
-export function setInfoBoxContainer($element) {
-    $infoBoxContainer = $element;
-}
-export function setThoughtsContainer($element) {
-    $thoughtsContainer = $element;
-}
-export function setQuestsContainer($element) {
-    $questsContainer = $element;
 }
 // NOTE: setUserStatsContainer, setInventoryContainer, setPendingDiceRoll, getPendingDiceRoll archived

@@ -17,9 +17,7 @@ import { SlashCommandParser } from '../../../../../../../scripts/slash-commands/
 import { SlashCommand } from '../../../../../../../scripts/slash-commands/SlashCommand.js';
 import { extensionSettings, lastGeneratedData, committedTrackerData, addDebugLog, setLastGeneratedData, setCommittedTrackerData } from '../../core/state.js';
 import { generateTrackerExample } from '../generation/promptBuilder.js';
-import { renderInfoBox } from '../rendering/infoBox.js';
-import { renderThoughts } from '../rendering/thoughts.js';
-import { renderQuests } from '../rendering/quests.js';
+import { notifyQuestsChanged } from '../rendering/quests.js';
 import { saveSettings, saveChatData } from '../../core/persistence.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, waitForBackground, backgroundHolder } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
@@ -3144,9 +3142,7 @@ export function onHubMessageDeleted() {
     if (!seed) return;
     setLastGeneratedData({ ...lastGeneratedData, ...seed });
     setCommittedTrackerData({ ...committedTrackerData, ...seed });
-    try { renderInfoBox(); } catch (e) { /* no DOM */ }
-    try { renderThoughts(); } catch (e) { /* no DOM */ }
-    try { renderQuests(); } catch (e) { /* no DOM */ }
+    try { notifyQuestsChanged(); } catch (e) { /* no window */ }
     try { saveChatData({ immediate: true }); } catch (e) { /* saved later */ }
 }
 
