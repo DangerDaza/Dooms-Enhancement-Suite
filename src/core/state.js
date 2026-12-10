@@ -347,23 +347,6 @@ export let extensionSettings = {
         maxTokens: 8192,       // Maximum tokens for generation
         temperature: 0.7       // Temperature setting for generation
     },
-    // Lock state for tracker items (v3 JSON format feature)
-    lockedItems: {
-        // NOTE: stats, skills, inventory lock arrays removed (see git history)
-        quests: {
-            main: false,        // Boolean for main quest lock
-            optional: []        // Array of locked optional quest indices (e.g., [0, 2])
-        },
-        infoBox: {
-            date: false,        // Boolean for date widget lock
-            weather: false,     // Boolean for weather widget lock
-            temperature: false, // Boolean for temperature widget lock
-            time: false,        // Boolean for time widget lock
-            location: false,    // Boolean for location widget lock
-            recentEvents: false // Boolean for recent events widget lock
-        },
-        characters: {}          // Object mapping character names to their locked fields (e.g., {"Sarah": {relationship: true, thoughts: false}})
-    },
     // Lorebook Manager - campaign grouping for World Info lorebooks
     lorebook: {
         enabled: false, // (off in the new-player profile)

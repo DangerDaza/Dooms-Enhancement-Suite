@@ -161,28 +161,6 @@ export function setupSettingsPopup() {
             characters: []
         };
         // NOTE: classicStats reset removed — system archived
-        // Clear all locked items
-        extensionSettings.lockedItems = {
-            stats: [],
-            skills: [],
-            inventory: {
-                onPerson: [],
-                clothing: [],
-                stored: {},
-                assets: []
-            },
-            quests: {
-                main: false,
-                optional: []
-            },
-            infoBox: {
-                date: false,
-                time: false,
-                location: false,
-                recentEvents: false
-            },
-            characters: {}
-        };
         // Save everything
         saveChatData();
         saveSettings();
