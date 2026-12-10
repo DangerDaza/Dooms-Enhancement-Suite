@@ -1039,6 +1039,8 @@ export function initMobileLorebookEventDelegation() {
 
     // ── Mobile add-entry (uses .rpg-lb-lore-entries container) ──────────────
     $modal.on('click', '.rpg-lb-btn-add-entry', async function () {
+        // Only the phone list's button; the desktop New Entry is lorebook.js's.
+        if (!$(this).closest('.rpg-lb-lore-entries').length) return;
         const worldName = $(this).data('world');
         const data = await lorebookAPI.loadWorldData(worldName);
         if (!data) return;

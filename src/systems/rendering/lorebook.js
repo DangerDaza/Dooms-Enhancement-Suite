@@ -1443,6 +1443,10 @@ export function initLorebookEventDelegation() {
 
     // ── Add entry ────────────────────────────────────────────────────────────
     $modal.on('click', '.rpg-lb-btn-add-entry', async function () {
+        // The phone layout's Add Entry (inside .rpg-lb-lore-entries) shares this
+        // class and has its own handler in lorebookMobile.js. Both used to run,
+        // so one click made two entries (audit #2).
+        if ($(this).closest('.rpg-lb-lore-entries').length) return;
         const worldName = $(this).data('world');
         const data = await lorebookAPI.loadWorldData(worldName);
         if (!data) return;
