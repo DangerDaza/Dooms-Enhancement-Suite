@@ -55,19 +55,11 @@ export let extensionSettings = {
     customTwistGeneratorRulesPrompt: '', // Custom twist generator rules prompt (empty = use default)
     // NOTE: enableDeceptionSystem, enableOmniscienceFilter, enableCYOA, enableSpotifyMusic
     // and their custom prompt fields have been removed (see git history)
-    bunnyMoIntegration: true, // DEPRECATED in v1.11 — Bunny Mo integration is always on. Field kept for back-compat with any code paths that still read it; default flipped to true so stale reads return the right answer.
     heroPositions: {},         // Per-character hero art positioning { characterName: { x, y } }
     enableDynamicWeather: false, // Enable dynamic weather effects based on Info Box weather field
     weatherBackground: true, // Show weather effects in background (behind chat)
     weatherForeground: false, // Show weather effects in foreground (on top of chat)
     dismissedHolidayPromo: false, // User dismissed the holiday promotion banner
-    showHtmlToggle: true, // Show Immersive HTML toggle in main panel
-    showDialogueColoringToggle: true, // Show Dialogue Coloring toggle in main panel (enabled by default)
-    // NOTE: showDeceptionToggle, showOmniscienceToggle, showCYOAToggle, showSpotifyToggle
-    // have been removed (see git history)
-    showDynamicWeatherToggle: true, // Show Dynamic Weather Effects toggle in main panel
-    showNarratorMode: true, // Show Narrator Mode toggle in main panel
-    showAutoAvatars: true, // Show Auto-generate Avatars toggle in main panel
     skipInjectionsForGuided: 'none', // skip injections for instruct injections and quiet prompts (GuidedGenerations compatibility)
     enableRandomizedPlot: false, // Show randomized plot progression button above chat input
     enableNaturalPlot: false, // Show natural plot progression button above chat input
@@ -333,23 +325,6 @@ export let extensionSettings = {
         hideStAvatar: false,              // Hide SillyTavern's default character avatar when bubbles active
     },
     infoPanelSettings: {
-        bgColor: '#e94560',
-        bgOpacity: 8,
-        borderColor: '#e94560',
-        borderOpacity: 15,
-        accentColor: '#e94560',
-        labelColor: '#888888',
-        textColor: '#d0d0d0',
-        fontSize: 82,
-        borderRadius: 8,
-        showTime: true,
-        showDate: true,
-        showLocation: true,
-        showCharacters: true,
-        showQuest: true,
-        showRecentEvents: true,
-        hudWidth: 220,                    // HUD panel width in px
-        hudOpacity: 85,                   // HUD background opacity (0-100)
         hudPosition: null,                // Saved drag position { left, top } in px, null = default top-right
     },
     // Portrait auto-import: match NPC names to SillyTavern character card avatars
@@ -414,7 +389,6 @@ export let extensionSettings = {
         lastActiveTab: 'all',   // last selected campaign tab
         lastFilter: 'all',      // 'all', 'active', 'inactive'
         lastSearch: '',          // last search query
-        viewMode: 'list',       // 'list' | 'graph' (v2 view mode)
         // Campaigns as an active mode (campaignManager.setActiveCampaign):
         activeCampaignId: null, // campaign whose books + character versions are live, or null
         globalBooks: [],        // WI filenames exempt from campaign switching (BunnyMo-style packs)

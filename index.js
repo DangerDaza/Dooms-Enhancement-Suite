@@ -6,7 +6,6 @@ import { callGenericPopup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
 // Core modules
 import { extensionName, extensionFolderPath, getExtensionVersion, checkCodeVersion, staleScriptsAdvice } from './src/core/config.js';
 import { i18n } from './src/core/i18n.js';
-import { migrateToV3JSON } from './src/utils/jsonMigration.js';
 import {
     extensionSettings,
     lastGeneratedData,
@@ -15,7 +14,6 @@ import {
     isGenerating,
     FALLBACK_AVATAR_DATA_URI,
     setExtensionSettings,
-    updateExtensionSettings,
     setLastGeneratedData,
     updateLastGeneratedData,
     setCommittedTrackerData,
@@ -59,7 +57,6 @@ import {
     applyCustomTheme,
     toggleCustomColors,
     toggleAnimations,
-    updateFeatureTogglesVisibility,
     updateSettingsPopupTheme,
     applyUiSetup
 } from './src/systems/ui/theme.js';
@@ -1293,12 +1290,6 @@ function bindSettingsUI() {
         if (!$popup.length || $popup.prop('hidden')) return;
         $popup.prop('hidden', true);
         $('#rpg-expressions-info-btn').attr('aria-expanded', 'false');
-    });
-    $('#rpg-pb-per-chat-tracking').on('change', function () {
-        extensionSettings.perChatCharacterTracking = $(this).prop('checked');
-        saveSettings();
-        loadChatData();
-        updatePortraitBar();
     });
 
     // Card size sliders
@@ -2789,7 +2780,6 @@ function bindSettingsUI() {
         extensionSettings.perChatCharacterTracking = true;
         try { saveSettings(); } catch (e) {}
     }
-    $('#rpg-pb-per-chat-tracking').prop('checked', true);
     $('#rpg-pb-card-width').val(pb.cardWidth ?? 110);
     $('#rpg-pb-card-width-value').text((pb.cardWidth ?? 110) + 'px');
     $('#rpg-pb-card-height').val(pb.cardHeight ?? 150);
@@ -3679,17 +3669,6 @@ jQuery(async () => {
             console.log('[Dooms Tracker] Settings loaded OK. enabled =', extensionSettings.enabled);
         } catch (error) {
             console.error('[Dooms Tracker] Settings load failed, continuing with defaults:', error);
-        }
-        // Check if migration to v3 JSON format is needed
-        try {
-            if (extensionSettings.settingsVersion < 3) {
-                await migrateToV3JSON();
-                updateExtensionSettings({ settingsVersion: 3 });
-                await saveSettings();
-            }
-        } catch (error) {
-            console.error('[Dooms Tracker] Migration to v3 failed:', error);
-            // Non-critical - extension can still work with v2 format
         }
         // Initialize i18n early for the settings panel
         await i18n.init();

@@ -15,19 +15,13 @@
  *   tension 5+  → resets streak entirely (story is tense enough)
  */
 import { getContext } from '../../../../../../extensions.js';
-import { extensionSettings, lastGeneratedData, committedTrackerData, addDebugLog } from '../../core/state.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData } from '../../core/state.js';
 import { getDoomCounterState, setDoomCounterState, isDoomKnivesEnabled, saveSettings } from '../../core/persistence.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
 import { DEFAULT_TWIST_GENERATOR_RULES_PROMPT, DEFAULT_KNIFE_GENERATOR_RULES_PROMPT } from './defaultPrompts.js';
 import { escapeHtml } from '../../utils/html.js';
 import { repairJSON } from '../../utils/jsonRepair.js';
 
-/** Logs to the debug panel only when debugMode is on — parts of this module run per AI message. */
-function debugLog(message, data = null) {
-    if (extensionSettings.debugMode) {
-        addDebugLog(message, data);
-    }
-}
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -147,20 +141,17 @@ export function onResponseReceived() {
     if (!state.countdownActive && state.lowStreakCount >= (dc.lowTensionThreshold || 5)) {
         state.countdownActive = true;
         state.countdownCount = dc.countdownLength || 3;
-        debugLog(`[Doom Counter] Countdown activated! ${state.countdownCount} messages remaining.`);
     }
 
     // Phase 2: countdown ticks
     if (state.countdownActive) {
         const decrement = getCountdownSpeed(tension);
         state.countdownCount = Math.max(0, state.countdownCount - decrement);
-        debugLog(`[Doom Counter] Countdown: ${state.countdownCount} (tension ${tension}, decrement ${decrement})`);
 
         if (state.countdownCount <= 0) {
             // DOOM TRIGGERED
             state.triggered = true;
             state.totalTwistsTriggered = (state.totalTwistsTriggered || 0) + 1;
-            debugLog(`[Doom Counter] ☠️ TRIGGERED! Total triggers: ${state.totalTwistsTriggered}`);
         }
     }
 
@@ -565,7 +556,6 @@ export async function triggerDoomCounter() {
 
     // Prevent concurrent triggers (e.g. rapid clicks or re-trigger on next message)
     if (_triggerInProgress) {
-        debugLog('[Doom Counter] Trigger already in progress, skipping.');
         return;
     }
     _triggerInProgress = true;
@@ -586,16 +576,13 @@ export async function triggerDoomCounter() {
                 chosenText = knife.text;
                 isKnife = true;
                 knifeCharacter = owner.characterName;
-                debugLog(`[Doom Counter] Trap mode: one of ${owner.characterName}'s knives was silently drawn.`);
             } else {
-                debugLog('[Doom Counter] Trap mode triggered — generating silent twist...');
                 const twists = await generateTwistOptions(1);
                 if (!twists || twists.length === 0) {
                     console.warn('[Doom Counter] Trap mode: no twists generated.');
                     return;
                 }
                 chosenText = twists[0].description;
-                debugLog(`[Doom Counter] Trap mode twist silently injected: "${twists[0].title}"`);
             }
 
             const state = getDoomCounterState();
@@ -705,7 +692,6 @@ export async function triggerDoomCounter() {
         let currentCards;
         if (candidates.length > 0) {
             const owner = candidates[Math.floor(Math.random() * candidates.length)];
-            debugLog(`[Doom Counter] ${owner.characterName} drew their knives (${owner.knives.length} armed, ${candidates.length} candidate characters).`);
             currentCards = owner.knives.map(k => ({
                 emoji: '🔪',
                 title: knifeCardTitle(k.text),
@@ -716,7 +702,6 @@ export async function triggerDoomCounter() {
             }));
             renderCards(currentCards, 'knives', owner.characterName);
         } else {
-            debugLog('[Doom Counter] Generating twist options...');
             currentCards = await generateTwistOptions(dc.twistChoiceCount || 3);
             renderCards(currentCards, 'twists');
         }
@@ -761,7 +746,6 @@ export async function triggerDoomCounter() {
                 if (generating) return;
                 generating = true;
                 try {
-                    debugLog('[Doom Counter] Generating twist options...');
                     renderLoading();
                     currentCards = await generateTwistOptions(dc.twistChoiceCount || 3);
                     renderCards(currentCards, 'twists');
@@ -778,7 +762,6 @@ export async function triggerDoomCounter() {
 
         // ── Cancelled: dismiss without a twist and reset the counter ────────
         if (chosen === null) {
-            debugLog('[Doom Counter] Twist selection cancelled by user.');
             resetCounters();
             updateDoomCounterUI();
             return;
@@ -800,7 +783,6 @@ export async function triggerDoomCounter() {
         state.countdownCount = dc.countdownLength || 3;
         setDoomCounterState(state);
 
-        debugLog(`[Doom Counter] ${chosen.knifeId ? 'Knife' : 'Twist'} chosen: "${chosen.description}"`);
 
         // Update the settings panel display
         updateDoomCounterUI();

@@ -19,7 +19,6 @@ import {
     setSyncedExpressionLabels,
     clearSyncedExpressionLabels,
 } from './state.js';
-import { migrateToV3JSON } from '../utils/jsonMigration.js';
 import { scheduleAvatarMigration, retireAvatarBackupIfComplete, hasPendingPortraitDataUrls } from '../utils/avatarMigration.js';
 import { parseQuests } from '../systems/generation/parser.js';
 import { applyCharacterAliases } from '../systems/features/characterAliases.js';
@@ -128,9 +127,8 @@ export function loadSettings() {
                 extensionSettings.settingsVersion = 2;
                 settingsChanged = true;
             }
-            // Migration to version 3: Convert text trackers to JSON format
+            // Migration to version 3: used to convert pre-DES text trackers to JSON (removed); keep the version bump
             if (currentVersion < 3) {
-                migrateToV3JSON();
                 extensionSettings.settingsVersion = 3;
                 settingsChanged = true;
             }

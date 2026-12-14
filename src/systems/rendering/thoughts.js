@@ -439,8 +439,6 @@ export function updateCharacterField(characterName, field, value) {
  * Creates floating thought bubbles positioned near character avatars.
  */
 export function updateChatThoughts() {
-    const _debug = extensionSettings.debugMode;
-    if (_debug) console.log('[Dooms Tracker] ======== updateChatThoughts called ========');
     // Remove any existing inline thought dropdowns from previous renders,
     // remembering which ones the user had expanded so a re-insert (e.g. the
     // post-decoration refresh after each message) doesn't collapse them.
@@ -452,20 +450,14 @@ export function updateChatThoughts() {
     $('.dooms-inline-thought').remove();
     // If extension is disabled, thoughts in chat are disabled, or no thoughts, just return
     if (!extensionSettings.enabled || !extensionSettings.showThoughtsInChat || !lastGeneratedData.characterThoughts) {
-        if (_debug) console.log('[Dooms Tracker] Inline thoughts skipped - enabled:', extensionSettings.enabled, 'showThoughtsInChat:', extensionSettings.showThoughtsInChat, 'hasData:', !!lastGeneratedData.characterThoughts);
         return;
     }
     // Parse the Present Characters data to get thoughts. Names with an open
     // duplicate-decision popup are held back (same rule as the PCP/panel) —
     // covers both the JSON and legacy-text parse paths in one place.
     const thoughtsArray = parseThoughtsArray().filter(t => !hasPendingAliasDecision(t.name));
-    if (_debug) {
-        console.log('[Dooms Tracker] Parsed thoughts array:', thoughtsArray.length, 'thoughts');
-        thoughtsArray.forEach(t => console.log('[Dooms Tracker]   -', t.name, ':', t.thought?.substring(0, 50) + '...'));
-    }
     // If no thoughts parsed, return
     if (thoughtsArray.length === 0) {
-        if (_debug) console.log('[Dooms Tracker] No thoughts parsed, returning');
         return;
     }
     // The chat's last reply, not its last non-user message: a system message
@@ -495,10 +487,8 @@ export function updateChatThoughts() {
         }
     }
     if (!$targetMessage) {
-        if (_debug) console.log('[Dooms Tracker] No target message found for inline thoughts');
         return;
     }
-    if (_debug) console.log('[Dooms Tracker] Target message found, inserting inline thought dropdowns...');
     // Insert inline thought dropdowns into the message
     insertInlineThoughts($targetMessage, thoughtsArray, openThoughtCharacters);
 }
@@ -523,10 +513,8 @@ function parseThoughtsArray() {
                     emoji: char.emoji || '👤',
                     thought: char.thoughts.content
                 }));
-            if (extensionSettings.debugMode) console.log('[Dooms Tracker] Parsed JSON format thoughts:', thoughtsArray.length);
         }
     } catch (e) {
-        if (extensionSettings.debugMode) console.log('[Dooms Tracker] Not JSON format, falling back to text parsing');
     }
     // If JSON parsing failed or returned empty, try text format
     if (thoughtsArray.length === 0 && lastGeneratedData.characterThoughts) {
@@ -582,19 +570,15 @@ function parseThoughtsArray() {
  * @param {Set<string>} [openCharacters] - Lowercased character names whose dropdowns should start expanded
  */
 function insertInlineThoughts($message, thoughtsArray, openCharacters) {
-    const _debug = extensionSettings.debugMode;
     const $mesText = $message.find('.mes_text');
     if (!$mesText.length) {
-        if (_debug) console.log('[Dooms Tracker] No .mes_text found in target message');
         return;
     }
-    if (_debug) console.log('[Dooms Tracker] .mes_text found, HTML length:', $mesText.html().length);
     // Build a map of character name (lowercase) -> thought data
     const thoughtsMap = {};
     for (const t of thoughtsArray) {
         thoughtsMap[t.name.toLowerCase()] = t;
     }
-    if (_debug) console.log('[Dooms Tracker] Thoughts map keys:', Object.keys(thoughtsMap));
     // Append all character thought dropdowns at the bottom of the message
     let insertedCount = 0;
     for (const [nameLower, thoughtData] of Object.entries(thoughtsMap)) {
@@ -605,7 +589,6 @@ function insertInlineThoughts($message, thoughtsArray, openCharacters) {
         $mesText.append($dropdown);
         insertedCount++;
     }
-    if (_debug) console.log('[Dooms Tracker] Inserted', insertedCount, 'inline thought dropdowns at end of message');
 }
 /**
  * Creates a single inline thought dropdown element.

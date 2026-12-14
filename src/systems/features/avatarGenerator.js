@@ -19,7 +19,7 @@ import { migrateAvatarsToFiles } from '../../utils/avatarMigration.js';
 import { deletePortraitsIfUnreferenced, isDataUrl, persistPortrait, stashCurrentPortraitToHistory } from '../../utils/avatars.js';
 import { BASE_VERSION, getActiveCampaignId, hasProfile, portraitRefCount, readVersion, writeVersion } from '../lorebook/campaignProfiles.js';
 import { generateAvatarPromptGenerationPrompt, generateAutoPortraitPromptGenerationPrompt, generateDescriptionPortraitPrompt } from '../generation/promptBuilder.js';
-import { getCurrentPresetName, switchToPreset, generateWithExternalAPI } from '../generation/apiClient.js';
+import { generateWithExternalAPI } from '../generation/apiClient.js';
 import { hasPendingAliasDecision } from './characterAliases.js';
 // Generation state - tracks characters currently being generated
 const pendingGenerations = new Set();
@@ -508,7 +508,6 @@ export async function generateAvatarsForCharacters(characterNames, onStarted = n
 /**
  * Regenerates avatar for a specific character
  * Clears existing avatar and prompt, then generates new ones
- * Handles preset switching if useSeparatePreset is enabled
  *
  * @param {string} characterName - Name of character to regenerate
  * @returns {Promise<string|null>} New avatar URL or null if failed
