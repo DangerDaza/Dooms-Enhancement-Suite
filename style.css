@@ -12708,7 +12708,7 @@ body.dooms-hide-st-topbar .openDrawer {
    removing the blur is visually negligible.
    ═══════════════════════════════════════════════════════════════════════════════ */@media (max-width: 1000px) {
     /* ── Kill backdrop-filter on mobile / tablet ──
-       Breakpoint matches the mobile toggle threshold used in mobile.js */.rpg-settings-popup::before,
+       Breakpoint matches DES's mobile width (1000px) */.rpg-settings-popup::before,
 .rpg-panel-header,
 .rpg-thoughts-popout-container,
 .rpg-thoughts-popout-header,

@@ -20,7 +20,7 @@
  * automatically when the soft keyboard opens or the layout shifts.
  *
  * Mobile only — uses the same `window.innerWidth <= 1000` breakpoint as
- * the rest of DES's mobile UI (see src/systems/ui/mobile.js).
+ * the rest of DES's mobile UI.
  *
  * Gated by the `mobileQuickJumpEnabled` setting (Display settings toggle).
  */
