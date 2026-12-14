@@ -81,12 +81,6 @@ export function resetLorebookViewState() {
     expandedEditor = false;
 }
 
-/** Sets the selected book and entry */
-export function setSelectedBookAndEntry(bookName, uid) {
-    selectedBook = bookName;
-    selectedEntry = uid != null ? { world: bookName, uid: Number(uid) } : null;
-    expandedEditor = false;
-}
 
 // ─── Panel-specific Data Cache ───────────────────────────────────────────────
 

@@ -400,9 +400,3 @@ function restoreAllToDefaults() {
     refreshTrackerPromptStatus();
     saveSettings();
 }
-/**
- * Get default prompts (for export/other modules)
- */
-export function getDefaultPrompts() {
-    return { ...DEFAULT_PROMPTS };
-}

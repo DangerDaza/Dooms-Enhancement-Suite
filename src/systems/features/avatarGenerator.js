@@ -185,13 +185,6 @@ export function isGenerating(characterName) {
     return pendingGenerations.has(characterName);
 }
 /**
- * Checks if any avatars are currently being generated
- * @returns {boolean} True if any generation is in progress
- */
-export function isAnyGenerating() {
-    return pendingGenerations.size > 0;
-}
-/**
  * Gets all characters currently pending generation
  * @returns {string[]} Array of character names
  */
@@ -742,20 +735,4 @@ function extractImageUrl(result) {
         }
     }
     return null;
-}
-/**
- * Clears all pending generations and resets state
- */
-export function clearPendingGenerations() {
-    pendingGenerations.clear();
-}
-/**
- * Gets the current generation status for display
- * @returns {{pending: number, names: string[]}}
- */
-export function getGenerationStatus() {
-    return {
-        pending: pendingGenerations.size,
-        names: [...pendingGenerations]
-    };
 }
