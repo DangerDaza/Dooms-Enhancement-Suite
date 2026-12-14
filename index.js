@@ -126,7 +126,6 @@ import {
 } from './src/systems/integration/sillytavern.js';
 import {
     initExpressionSync,
-    queueExpressionCaptureForSpeaker,
     syncExpressionFromLatestMessage,
     onExpressionSyncSettingChanged,
     onHideDefaultExpressionDisplaySettingChanged,
@@ -4048,7 +4047,6 @@ jQuery(async () => {
                 }
                 const renderedMessage = chat[messageId];
                 if (renderedMessage && !renderedMessage.is_user && !renderedMessage.is_system) {
-                    queueExpressionCaptureForSpeaker(renderedMessage.name);
                     // Add fullsheet import button if message contains fullsheet data
                     injectFullSheetButtonForMessage(messageId);
                     // Inline Tracker Data dropdown (optional, default off)
@@ -4161,10 +4159,6 @@ jQuery(async () => {
                 // Re-insert inline character thoughts (editing replaces .mes_text
                 // contents, destroying any previously appended thought elements)
                 setTimeout(() => updateChatThoughts(), 100);
-                const updatedMessage = chat[messageId];
-                if (updatedMessage && !updatedMessage.is_user && !updatedMessage.is_system) {
-                    queueExpressionCaptureForSpeaker(updatedMessage.name);
-                }
                 // A sheet pasted in via edit needs an import button too —
                 // CHARACTER_MESSAGE_RENDERED doesn't fire for edits.
                 injectFullSheetButtonForMessage(messageId);
@@ -4195,10 +4189,6 @@ jQuery(async () => {
             // We wait 800ms because colored-dialogues recolors on swipe with a 600ms
             // debounce, and we need the <font color> tags in place before parsing.
             const onMessageSwipedBubbles = (messageIndex) => {
-                const swipedMessage = chat[messageIndex];
-                if (swipedMessage && !swipedMessage.is_user && !swipedMessage.is_system) {
-                    queueExpressionCaptureForSpeaker(swipedMessage.name);
-                }
                 if (!extensionSettings.enabled) return;
                 // onMessageSwiped re-inserts inline thoughts immediately, but the
                 // ~600ms recolor pass rewrites .mes_text after that and destroys
