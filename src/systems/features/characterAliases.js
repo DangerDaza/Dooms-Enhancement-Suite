@@ -247,8 +247,7 @@ async function repaintAliasSurfaces() {
         const { clearPortraitCache, updatePortraitBar } = await import('../ui/portraitBar.js');
         clearPortraitCache();
         updatePortraitBar();
-        const { renderThoughts, updateChatThoughts } = await import('../rendering/thoughts.js');
-        renderThoughts();
+        const { updateChatThoughts } = await import('../rendering/thoughts.js');
         try {
             const mode = extensionSettings.chatBubbleMode;
             if (typeof document !== 'undefined' && mode && mode !== 'off') {

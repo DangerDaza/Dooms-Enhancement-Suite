@@ -27,12 +27,11 @@ import {
 import { parseResponse, parseQuests } from './parser.js';
 import { harvestNewSpeakerColors } from '../rendering/chatBubbles.js';
 import { recordSeparateTrackerPrompt } from './inspector.js';
-import { renderInfoBox } from '../rendering/infoBox.js';
 import { removeLocks } from './lockManager.js';
 import { applyCharacterAliases } from '../features/characterAliases.js';
 import { vitalsOn, playerVitalsOn, vitalDefs, applyVitalsToCharacters, applyVitalsToPlayer } from '../../utils/vitals.js';
-import { renderThoughts, updateChatThoughts } from '../rendering/thoughts.js';
-import { renderQuests } from '../rendering/quests.js';
+import { updateChatThoughts } from '../rendering/thoughts.js';
+import { notifyQuestsChanged } from '../rendering/quests.js';
 import { i18n } from '../../core/i18n.js';
 import { isSyntheticTrackerMessage } from '../../utils/messageGuards.js';
 import { markRecovered } from './trackerRecovery.js';
@@ -343,14 +342,12 @@ export function waitForBackground() {
  * block). Makes a dedicated API call to generate tracker data, then stores
  * it in the last assistant message's swipe data.
  *
- * @param {Function} renderInfoBox - UI function to render info box
- * @param {Function} renderThoughts - UI function to render character thoughts
  * @param {object} [options]
  * @param {boolean} [options.force] - run in together mode too
  * @param {boolean} [options.recovery] - mark the stored swipe as fetched
  *   separately, so the next generation still reminds the model
  */
-export async function updateRPGData(renderInfoBox, renderThoughts, { force = false, recovery = false } = {}) {
+export async function updateRPGData({ force = false, recovery = false } = {}) {
     if (isGenerating) {
         // The tracker's own request, or the main generation of together mode: one at a time.
         // Live World's advancer is the exception: the tracker waits for it rather than losing the turn.
@@ -509,10 +506,8 @@ export async function updateRPGData(renderInfoBox, renderThoughts, { force = fal
                     committedTrackerData.characterThoughts = parsedData.characterThoughts;
                     committedTrackerData.player = parsedData.player;
                 }
-                // Render the updated data
-                renderInfoBox();
-                renderThoughts();
-                renderQuests();
+                // Tell the portrait bar about quest changes
+                notifyQuestsChanged();
                 // Insert inline thought dropdowns into the chat message
                 updateChatThoughts();
                 // Save to chat metadata (immediate: generation-end commit point)
@@ -520,10 +515,7 @@ export async function updateRPGData(renderInfoBox, renderThoughts, { force = fal
                 if (isAutoPortraitModeEnabled()) {
                     const charactersForPortraits = parseCharacterEntriesFromThoughts(parsedData.characterThoughts);
                     if (charactersForPortraits.length > 0) {
-                        generateAutoPortraitsForCharacters(charactersForPortraits, lastMessage?.mes || '', () => {
-                            renderThoughts();
-                        })
-                            .then(() => renderThoughts())
+                        generateAutoPortraitsForCharacters(charactersForPortraits, lastMessage?.mes || '')
                             .catch(err => console.error('[DES] Auto Portrait generation failed:', err));
                     }
                 }
@@ -532,13 +524,7 @@ export async function updateRPGData(renderInfoBox, renderThoughts, { force = fal
                 if (extensionSettings.autoGenerateAvatars && !isAutoPortraitModeEnabled()) {
                     const charactersNeedingAvatars = parseCharactersFromThoughts(parsedData.characterThoughts);
                     if (charactersNeedingAvatars.length > 0) {
-                        // Generate avatars - this awaits completion
-                        await generateAvatarsForCharacters(charactersNeedingAvatars, (names) => {
-                            // Callback when generation starts - re-render to show loading spinners
-                            renderThoughts();
-                        });
-                        // Re-render once all avatars are generated
-                        renderThoughts();
+                        await generateAvatarsForCharacters(charactersNeedingAvatars);
                     }
                 }
             }

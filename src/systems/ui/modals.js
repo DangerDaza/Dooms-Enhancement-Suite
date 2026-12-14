@@ -7,14 +7,10 @@ import {
     extensionSettings,
     lastGeneratedData,
     committedTrackerData,
-    $infoBoxContainer,
-    $thoughtsContainer,
     clearSessionAvatarPrompts
 } from '../../core/state.js';
 import { saveSettings, saveChatData } from '../../core/persistence.js';
-import { renderInfoBox } from '../rendering/infoBox.js';
-import { renderThoughts, updateChatThoughts } from '../rendering/thoughts.js';
-import { renderQuests } from '../rendering/quests.js';
+import { updateChatThoughts } from '../rendering/thoughts.js';
 // NOTE: DiceModal imports removed — dice system removed (see git history)
 import { i18n } from '../../core/i18n.js';
 import { applySettingsLayout } from './settingsRail.js';
@@ -151,13 +147,6 @@ export function setupSettingsPopup() {
                 }
             }
         }
-        // Clear the UI
-        if ($infoBoxContainer) {
-            $infoBoxContainer.empty();
-        }
-        if ($thoughtsContainer) {
-            $thoughtsContainer.empty();
-        }
         // NOTE: userStats reset removed — system archived
         // Reset quests to defaults
         extensionSettings.quests = {
@@ -203,9 +192,6 @@ export function setupSettingsPopup() {
         // Save everything
         saveChatData();
         saveSettings();
-        // Re-render all panels - they will show "not generated yet" messages since data is null
-        renderInfoBox();
-        renderThoughts();
         // NOTE: updateDiceDisplayCore() call removed — dice system archived
         updateChatThoughts();
     });
@@ -276,8 +262,6 @@ export function setupSettingsPopup() {
             extensionSettings.characterThoughts = parsed;
             saveChatData();
             saveSettings();
-            // Re-render the thoughts panel
-            renderThoughts();
             updateChatThoughts();
             closeCharDataEditor();
             if (typeof toastr !== 'undefined') toastr.success('Character data saved successfully.');

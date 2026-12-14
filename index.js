@@ -14,9 +14,6 @@ import {
     lastActionWasSwipe,
     isGenerating,
     FALLBACK_AVATAR_DATA_URI,
-    $infoBoxContainer,
-    $thoughtsContainer,
-    $questsContainer,
     setExtensionSettings,
     updateExtensionSettings,
     setLastGeneratedData,
@@ -25,9 +22,6 @@ import {
     updateCommittedTrackerData,
     setLastActionWasSwipe,
     setIsGenerating,
-    setInfoBoxContainer,
-    setThoughtsContainer,
-    setQuestsContainer,
     clearSessionAvatarPrompts,
     applyNewPlayerProfile
 } from './src/core/state.js';
@@ -55,16 +49,10 @@ import { onGenerationStarted, refreshDiceInjection } from './src/systems/generat
 // Rendering modules
 import { getSafeThumbnailUrl } from './src/utils/avatars.js';
 import { isSyntheticTrackerMessage } from './src/utils/messageGuards.js';
-import { renderInfoBox, updateInfoBoxField, initInfoBoxEventDelegation } from './src/systems/rendering/infoBox.js';
 import {
-    renderThoughts,
-    updateCharacterField,
-    removeCharacter,
-    updateChatThoughts,
-    createThoughtPanel,
-    initThoughtsEventDelegation
+    updateChatThoughts
 } from './src/systems/rendering/thoughts.js';
-import { renderQuests, initQuestEventDelegation } from './src/systems/rendering/quests.js';
+import { notifyQuestsChanged } from './src/systems/rendering/quests.js';
 // UI Systems modules
 import {
     applyTheme,
@@ -84,9 +72,6 @@ import {
 import {
     initPromptsEditor
 } from './src/systems/ui/promptsEditor.js';
-import {
-    updateSectionVisibility
-} from './src/systems/ui/layout.js';
 import {
     initPortraitBar,
     updatePortraitBar,
@@ -950,14 +935,6 @@ async function loadSettingsTemplate() {
         _settingsTemplateAppended = true;
         console.log('[Dooms Tracker] Template appended to body');
     }
-    // Cache UI elements using state setters
-    setInfoBoxContainer($('#rpg-info-box'));
-    setThoughtsContainer($('#rpg-thoughts'));
-    setQuestsContainer($('#rpg-quests'));
-    // Register delegated event handlers ONCE (instead of re-attaching on every render)
-    initInfoBoxEventDelegation();
-    initThoughtsEventDelegation();
-    initQuestEventDelegation();
     // The modal-only modules (lorebook cluster, character sheet/workshop/
     // roster, tracker editor — ~9,000 lines) are dynamic imports so their
     // code never downloads or parses unless a DES modal is opened.
@@ -1037,7 +1014,7 @@ function bindSettingsUI() {
         const originalHtml = $btn.html();
         $btn.html('<i class="fa-solid fa-spinner fa-spin"></i> Generating...').prop('disabled', true);
         try {
-            await updateRPGData(renderInfoBox, renderThoughts, { force: true });
+            await updateRPGData({ force: true });
             updateChatSceneHeaders();
             updatePortraitBar();
             updateChatThoughts();
@@ -1486,7 +1463,7 @@ function bindSettingsUI() {
         syncRelationshipConfig(pc);
         try { saveSettings(); } catch (e) { console.warn('[Dooms Tracker] relationship save failed', e); }
         try { renderWorkshopRelationshipPreview(); } catch (e) { /* non-fatal */ }
-        try { renderThoughts(); clearPortraitCache(); updatePortraitBar(); } catch (e) {}
+        try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
     };
     $(document).on('change', '#rpg-ws-relationships-enabled', function () {
         const pc = getRelationshipConfig();
@@ -1555,7 +1532,7 @@ function bindSettingsUI() {
     const _saveVitals = ({ rerender = true } = {}) => {
         try { saveSettings(); } catch (e) { console.warn('[Dooms Tracker] vitals save failed', e); }
         if (rerender) renderVitalsSettings();
-        try { renderThoughts(); updatePortraitBar(); } catch (e) { /* non-fatal */ }
+        try { updatePortraitBar(); } catch (e) { /* non-fatal */ }
     };
     const _vitalFromRow = (el) => {
         const cs = getVitalsSheet();
@@ -3302,7 +3279,6 @@ async function initUI() {
     if (extensionSettings.chatBubbleSettings?.hideStAvatar) {
         document.body.classList.add('dooms-hide-st-avatar');
     }
-    updateSectionVisibility();
     // Early builds of this branch offered the UI setups as themes; move such
     // a saved value onto the setup axis so the colour theme stays valid.
     if (['grimoire', 'console', 'lumen', 'arcade', 'inked'].includes(extensionSettings.theme)) {
@@ -3315,9 +3291,7 @@ async function initUI() {
     toggleAnimations();
     // Render initial data if available (still needed to populate state for scene headers)
     console.log('[Dooms Tracker] About to render initial data...');
-    try { renderInfoBox(); console.log('[Dooms Tracker] renderInfoBox() OK'); } catch (e) { console.error('[Dooms Tracker] renderInfoBox() FAILED:', e); }
-    try { renderThoughts(); console.log('[Dooms Tracker] renderThoughts() OK'); } catch (e) { console.error('[Dooms Tracker] renderThoughts() FAILED:', e); }
-    try { renderQuests(); console.log('[Dooms Tracker] renderQuests() OK'); } catch (e) { console.error('[Dooms Tracker] renderQuests() FAILED:', e); }
+    try { notifyQuestsChanged(); } catch (e) { console.error('[Dooms Tracker] notifyQuestsChanged() FAILED:', e); }
     try { updateChatSceneHeaders(); console.log('[Dooms Tracker] updateChatSceneHeaders() OK'); } catch (e) { console.error('[Dooms Tracker] updateChatSceneHeaders() FAILED:', e); }
     // Info panel is now a scene tracker layout mode — no separate updateInfoPanel() needed
     try { initPortraitBar(); console.log('[Dooms Tracker] initPortraitBar() OK'); } catch (e) { console.error('[Dooms Tracker] initPortraitBar() FAILED:', e); }
@@ -3822,9 +3796,7 @@ jQuery(async () => {
         try {
             loadChatData();
             // Re-render sidebar panels immediately (don't depend on #chat DOM)
-            try { renderInfoBox(); } catch (e) { console.error('[Dooms Tracker] Post-load renderInfoBox() FAILED:', e); }
-            try { renderThoughts(); } catch (e) { console.error('[Dooms Tracker] Post-load renderThoughts() FAILED:', e); }
-            try { renderQuests(); } catch (e) { console.error('[Dooms Tracker] Post-load renderQuests() FAILED:', e); }
+            try { notifyQuestsChanged(); } catch (e) { console.error('[Dooms Tracker] Post-load notifyQuestsChanged() FAILED:', e); }
             try { updatePortraitBar(); } catch (e) { console.error('[Dooms Tracker] Post-load updatePortraitBar() FAILED:', e); }
             console.log('[Dooms Tracker] Post-loadChatData sidebar re-render complete');
             // Note: DOM-dependent renders (scene headers, info panel, thoughts in chat)

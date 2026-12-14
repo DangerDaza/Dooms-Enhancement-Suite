@@ -44,7 +44,6 @@ import { callGenericPopup, POPUP_TYPE } from '../../../../../../popup.js';
 import { getBase64Async } from '../../../../../../utils.js';
 import { getSafeThumbnailUrl, deletePortraitsIfUnreferenced, takePortraitHistoryValues } from '../../utils/avatars.js';
 import { migrateAvatarsToFiles } from '../../utils/avatarMigration.js';
-import { renderThoughts } from '../rendering/thoughts.js';
 import { generateKnifeSuggestions } from '../generation/doomCounter.js';
 // Attribute scores (Project Short Fuse, Phase 2): one sheet per name, not
 // per version, kept in extensionSettings.characterAttributes.
@@ -274,7 +273,6 @@ export function setCharacterBanished(name, banished) {
         saveOrWarn(saveSettings, 'settings');
         refreshBanPrompt();
         try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-        try { renderThoughts(); } catch (e) {}
     } else if (!banished && isCurrentlyBanned) {
         for (let i = banned.length - 1; i >= 0; i--) {
             if (typeof banned[i] === 'string' && banned[i].toLowerCase() === lower) {
@@ -1269,7 +1267,6 @@ export function ejectFromScene(name) {
     }
 
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
     try {
         if (window.toastr) {
             window.toastr.info(
@@ -1333,7 +1330,6 @@ export function clearAllInjects() {
     // already triggered a re-render, run one final pass so the panel +
     // thoughts surface settle on a clean state regardless of order.
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
 
     try {
         if (window.toastr) {
@@ -3945,7 +3941,6 @@ function markCharacterPresentNow(name) {
 
     saveOrWarn(saveChatData, 'chat data');
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
     return true;
 }
 
@@ -3993,7 +3988,6 @@ function unmarkCharacterPresentNow(name) {
     try { updateLastGeneratedData({ characterThoughts: serialized }); } catch (e) {}
     saveOrWarn(saveChatData, 'chat data');
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
 }
 
 /**

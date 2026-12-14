@@ -2,7 +2,7 @@
  * Theme Management Module
  * Handles theme application, custom colors, and animations
  */
-import { extensionSettings, $panelContainer } from '../../core/state.js';
+import { extensionSettings } from '../../core/state.js';
 import { ensureCss } from '../../core/cssLoader.js';
 import { resolveThemeCss } from './themePalettes.js';
 import { syncComposer } from './composer.js';
@@ -107,7 +107,7 @@ export function applyTheme() {
     // re-reads the palette here so a theme change recolours it.
     try { applyUiSetup(); } catch (e) { console.error('[Dooms Tracker] applyUiSetup failed:', e); }
     // Find the panel element — use cached ref if available, otherwise query DOM
-    const $panel = $panelContainer || $('.rpg-panel');
+    const $panel = $('.rpg-panel');
     if (!$panel || !$panel.length) return;
     // Remove all theme attributes first
     $panel.removeAttr('data-theme');
@@ -130,29 +130,13 @@ export function applyTheme() {
     }
     // For 'default', we do nothing - it will use the CSS variables from .rpg-panel class
     // which fall back to SillyTavern's theme variables
-    // Apply theme to mobile toggle and thought elements as well
+    // Apply theme to the mobile toggle as well
     const $mobileToggle = $('#rpg-mobile-toggle');
-    const $thoughtIcon = $('#rpg-thought-icon');
-    const $thoughtPanel = $('#rpg-thought-panel');
     if ($mobileToggle.length) {
         if (theme === 'default') {
             $mobileToggle.removeAttr('data-theme');
         } else {
             $mobileToggle.attr('data-theme', theme);
-        }
-    }
-    if ($thoughtIcon.length) {
-        if (theme === 'default') {
-            $thoughtIcon.removeAttr('data-theme');
-        } else {
-            $thoughtIcon.attr('data-theme', theme);
-        }
-    }
-    if ($thoughtPanel.length) {
-        if (theme === 'default') {
-            $thoughtPanel.removeAttr('data-theme');
-        } else {
-            $thoughtPanel.attr('data-theme', theme);
         }
     }
     const $fab = $('#dooms-settings-fab');
@@ -190,7 +174,7 @@ export function applyTheme() {
  * Applies custom colors when custom theme is selected.
  */
 export function applyCustomTheme() {
-    const $panel = $panelContainer || $('.rpg-panel');
+    const $panel = $('.rpg-panel');
     if (!$panel || !$panel.length) return;
     const colors = extensionSettings.customColors;
     // Convert hex colors with opacity to rgba
@@ -209,7 +193,7 @@ export function applyCustomTheme() {
         '--rpg-border': highlightColor,
         '--rpg-shadow': shadowColor
     });
-    // Apply custom colors to mobile toggle and thought elements
+    // Apply custom colors to the mobile toggle
     const customStyles = {
         '--rpg-bg': bgColor,
         '--rpg-accent': accentColor,
@@ -219,16 +203,8 @@ export function applyCustomTheme() {
         '--rpg-shadow': shadowColor
     };
     const $mobileToggle = $('#rpg-mobile-toggle');
-    const $thoughtIcon = $('#rpg-thought-icon');
-    const $thoughtPanel = $('#rpg-thought-panel');
     if ($mobileToggle.length) {
         $mobileToggle.attr('data-theme', 'custom').css(customStyles);
-    }
-    if ($thoughtIcon.length) {
-        $thoughtIcon.attr('data-theme', 'custom').css(customStyles);
-    }
-    if ($thoughtPanel.length) {
-        $thoughtPanel.attr('data-theme', 'custom').css(customStyles);
     }
     const $fab = $('#dooms-settings-fab');
     if ($fab.length) {
@@ -246,7 +222,7 @@ export function toggleCustomColors() {
  * Toggles animations on/off by adding/removing a class to the panel.
  */
 export function toggleAnimations() {
-    const $panel = $panelContainer || $('.rpg-panel');
+    const $panel = $('.rpg-panel');
     if (!$panel || !$panel.length) return;
     if (extensionSettings.enableAnimations) {
         $panel.addClass('rpg-animations-enabled');

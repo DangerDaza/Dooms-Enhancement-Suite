@@ -28,8 +28,6 @@ import {
     exportPresets,
     importPresets
 } from '../../core/persistence.js';
-import { renderInfoBox } from '../rendering/infoBox.js';
-import { renderThoughts } from '../rendering/thoughts.js';
 import { applySceneTrackerSettings, updateChatSceneHeaders } from '../rendering/sceneHeaders.js';
 // Info Box widget key → Scene Tracker show-flag. Both express "is this field
 // on"; the editor edits the widget half and syncs the show-flag half on Save.
@@ -330,8 +328,6 @@ function applyTrackerConfig() {
         window.dispatchEvent(new CustomEvent('dooms:tracker-config-saved'));
     } catch (e) { /* non-fatal */ }
     // Re-render all trackers with new config, scene headers included.
-    renderInfoBox();
-    renderThoughts();
     applySceneTrackerSettings();
     updateChatSceneHeaders();
 }

@@ -409,8 +409,7 @@ export async function repaintAfterCampaignSwitch() {
         updatePortraitBar();
     } catch (e) { /* portrait bar may not be initialised */ }
     try {
-        const { renderThoughts, updateChatThoughts } = await import('../rendering/thoughts.js');
-        renderThoughts();
+        const { updateChatThoughts } = await import('../rendering/thoughts.js');
         setTimeout(() => { try { updateChatThoughts(); } catch (e) {} }, 250);
     } catch (e) {}
     try {
