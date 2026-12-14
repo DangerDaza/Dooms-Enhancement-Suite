@@ -185,13 +185,6 @@ export function isGenerating(characterName) {
     return pendingGenerations.has(characterName);
 }
 /**
- * Gets all characters currently pending generation
- * @returns {string[]} Array of character names
- */
-export function getPendingGenerations() {
-    return [...pendingGenerations];
-}
-/**
  * Helper to check if two character names match (case-insensitive, handles partial matches)
  * @param {string} cardName - Name from character card
  * @param {string} aiName - Name from AI response

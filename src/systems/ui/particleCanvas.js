@@ -469,11 +469,3 @@ export function getParticleEngine() {
 }
 
 
-/**
- * Independent engine instance for features that need their own stacking
- * context (e.g. the decorative snowflakes overlay, which can be active at the
- * same time as a weather effect).
- */
-export function createParticleEngine() {
-    return new ParticleEngine();
-}

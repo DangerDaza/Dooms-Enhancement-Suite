@@ -265,15 +265,6 @@ export function setupSettingsPopup() {
     return settingsModal;
 }
 /**
- * Opens the settings popup.
- * Backwards compatible wrapper for SettingsModal class.
- */
-export function openSettingsPopup() {
-    if (settingsModal) {
-        settingsModal.open();
-    }
-}
-/**
  * Closes the settings popup.
  * Backwards compatible wrapper for SettingsModal class.
  */

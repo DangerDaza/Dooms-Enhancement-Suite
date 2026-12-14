@@ -59,10 +59,7 @@ export let extensionSettings = {
     enableDynamicWeather: false, // Enable dynamic weather effects based on Info Box weather field
     weatherBackground: true, // Show weather effects in background (behind chat)
     weatherForeground: false, // Show weather effects in foreground (on top of chat)
-    dismissedHolidayPromo: false, // User dismissed the holiday promotion banner
     skipInjectionsForGuided: 'none', // skip injections for instruct injections and quiet prompts (GuidedGenerations compatibility)
-    enableRandomizedPlot: false, // Show randomized plot progression button above chat input
-    enableNaturalPlot: false, // Show natural plot progression button above chat input
     // Character Aliases — alternative names that resolve to an existing
     // character card instead of creating a duplicate (Workshop → Identity)
     characterAliases: {},             // { [canonicalName]: string[] }
@@ -127,7 +124,6 @@ export let extensionSettings = {
         enabled: false,                    // Master toggle
         style: 'cinematic',               // 'cinematic' | 'minimal' | 'hybrid'
     },
-    panelPosition: 'right', // 'left', 'right', or 'top'
     theme: 'default', // Theme: default, sci-fi, fantasy, cyberpunk, custom
     customColors: {
         bg: '#1a1a2e',
@@ -146,10 +142,6 @@ export let extensionSettings = {
     mobileQuickJumpEnabled: true, // Mobile-only floating button to jump back to your last sent message
     whatsNewSeenVersion: '', // Last extension version whose What's New screen was shown
     whatsNewOptOut: false, // Permanent opt-out of the What's New screen (Display-settings toggle only)
-    mobileFabPosition: {
-        top: 'calc(var(--topBarBlockSize) + 60px)',
-        right: '12px'
-    }, // Saved position for mobile FAB button
     // Mobile FAB widget display options (8-position system around the button)
     mobileFabWidgets: {
         enabled: true, // Master toggle for FAB widgets
@@ -159,15 +151,6 @@ export let extensionSettings = {
         date: { enabled: true, position: 3 },             // Date display
         location: { enabled: true, position: 4 }          // Location name
         // NOTE: stats and attributes FAB widgets removed (see git history)
-    },
-    // Desktop strip widget display options (shown in collapsed panel strip)
-    desktopStripWidgets: {
-        enabled: true, // Master toggle for strip widgets (enabled by default)
-        weatherIcon: { enabled: true },      // Weather emoji (☀️, 🌧️, etc.)
-        clock: { enabled: true },            // Current time display
-        date: { enabled: true },             // Date display
-        location: { enabled: true }          // Location name
-        // NOTE: stats and attributes strip widgets removed (see git history)
     },
     // NOTE: userStats JSON, statNames, and trackerConfig.userStats have been removed (see git history)
     // Tracker customization configuration
@@ -303,7 +286,6 @@ export let extensionSettings = {
         showScrollArrows: true,      // Show left/right scroll arrows on hover
     },
     chatBubbleMode: 'discord', // Chat bubble display mode: 'off', 'discord', or 'cards' (discord in the new-player profile)
-    infoPanelMode: 'off', // Info panel rendering in chat: 'off', 'banner', 'hud', 'ticker'
     chatBubbleSettings: {
         // Colors
         narratorTextColor: '#999999',     // Narrator text color
@@ -526,9 +508,6 @@ export let sessionAvatarPrompts = {};
 export function setSessionAvatarPrompt(characterName, prompt) {
     sessionAvatarPrompts[characterName] = prompt;
 }
-export function getSessionAvatarPrompt(characterName) {
-    return sessionAvatarPrompts[characterName] || null;
-}
 export function clearSessionAvatarPrompts() {
     sessionAvatarPrompts = {};
 }
@@ -541,10 +520,6 @@ export let syncedExpressionPortraits = {};
 export function setSyncedExpressionPortrait(characterName, src) {
     if (!characterName || !src) return;
     syncedExpressionPortraits[characterName] = src;
-}
-export function removeSyncedExpressionPortrait(characterName) {
-    if (!characterName) return;
-    delete syncedExpressionPortraits[characterName];
 }
 export function setSyncedExpressionPortraits(portraits) {
     syncedExpressionPortraits = portraits && typeof portraits === 'object' ? { ...portraits } : {};
@@ -611,35 +586,12 @@ export let mainGenerationStartedAt = 0;
  * (as opposed to loading chat history)
  */
 export let isAwaitingNewMessage = false;
-/**
- * Debug logs array for troubleshooting
- */
-export let debugLogs = [];
-/**
- * Add a debug log entry
- * @param {string} message - The log message
- * @param {any} data - Optional data to log
- */
-export function addDebugLog(message, data = null) {
-    const timestamp = new Date().toISOString();
-    debugLogs.push({ timestamp, message, data });
-    // Keep only last 100 logs
-    if (debugLogs.length > 100) {
-        debugLogs.shift();
-    }
-}
 // NOTE: FEATURE_FLAGS.useNewInventory removed (see git history)
 /**
  * Fallback avatar image (base64-encoded SVG with "?" icon)
  * Using base64 to avoid quote-encoding issues in HTML attributes
  */
 export const FALLBACK_AVATAR_DATA_URI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2NjY2NjYyIgb3BhY2l0eT0iMC4zIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIiBmaWxsPSIjNjY2IiBmb250LXNpemU9IjQwIj4/PC90ZXh0Pjwvc3ZnPg==';
-/**
- * UI Element References (jQuery objects)
- */
-// NOTE: $userStatsContainer, $inventoryContainer removed (see git history)
-export let $musicPlayerContainer = null;
-export let isPlotProgression = false;
 // NOTE: pendingDiceRoll removed (see git history)
 /**
  * State setters - provide controlled mutation of state variables
@@ -672,6 +624,3 @@ export function setIsGenerating(value) {
 export function setIsAwaitingNewMessage(value) {
     isAwaitingNewMessage = value;
 }
-// NOTE: setUserStatsContainer, setInventoryContainer, setPendingDiceRoll, getPendingDiceRoll archived
-export function setMusicPlayerContainer($element) { $musicPlayerContainer = $element; }
-export function setIsPlotProgression(value) { isPlotProgression = value; }
