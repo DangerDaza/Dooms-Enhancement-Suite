@@ -794,10 +794,10 @@ function confirmAndDelete(name) {
         if (extra > 0) versionsNote = `, and its ${extra} campaign version${extra === 1 ? '' : 's'}`;
     } catch (e) {}
     const ok = window.confirm(
-        `Delete "${name}" from this chat's roster?\n\n` +
+        `Delete "${name}" from every chat and campaign?\n\n` +
         `Removes the portrait, dialogue color, relationship/hero position, ` +
-        `known-character entry, and any Workshop injection extras (description / lorebook)${versionsNote}. ` +
-        `Sheet data is kept.`
+        `known-character entry, attribute sheet and any Workshop injection extras (description / lorebook)${versionsNote}. ` +
+        `This cannot be undone.`
     );
     if (!ok) return;
     purgeCharacter(name);

@@ -4,11 +4,10 @@
  */
 import { extensionSettings } from '../../core/state.js';
 import { saveSettings } from '../../core/persistence.js';
-import { DEFAULT_HTML_PROMPT, DEFAULT_DIALOGUE_COLORING_PROMPT, DEFAULT_NARRATOR_PROMPT, DEFAULT_CONTEXT_INSTRUCTIONS_PROMPT, DEFAULT_AUTO_PORTRAIT_PROMPT, getAssembledTrackerPrompt, getTrackerPromptKeyWarnings } from '../generation/promptBuilder.js';
+import { DEFAULT_HTML_PROMPT, DEFAULT_DIALOGUE_COLORING_PROMPT, DEFAULT_NARRATOR_PROMPT, DEFAULT_CONTEXT_INSTRUCTIONS_PROMPT, DEFAULT_AUTO_PORTRAIT_PROMPT, getAssembledTrackerPrompt, getTrackerPromptKeyWarnings, defaultTrackerInstructions, defaultTrackerContinuation } from '../generation/promptBuilder.js';
 import { escapeHtml } from '../../utils/html.js';
 import { getWeatherKeywordsAsPromptString } from '../ui/weatherEffects.js';
 let $editorModal = null;
-let tempPrompts = null; // Temporary prompts for cancel functionality
 
 // Default prompt template constants live in generation/defaultPrompts.js
 // (import-free module) so generation code doesn't depend on this UI module.
@@ -45,8 +44,10 @@ const DEFAULT_PROMPTS = {
     knifeGeneratorRules: DEFAULT_KNIFE_GENERATOR_RULES_PROMPT,
     newFieldsBoost: DEFAULT_NEW_FIELDS_BOOST_PROMPT,
     twistGeneratorRules: DEFAULT_TWIST_GENERATOR_RULES_PROMPT,
-    trackerInstructions: 'Replace X with actual numbers (e.g., 69) and replace all placeholders with concrete in-world details that {userName} perceives about the current scene and the present characters. For example: "Location" becomes Forest Clearing, "Mood Emoji" becomes "\u{1F60A}". DO NOT include {userName} in the characters section, only NPCs. Include every NPC present in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop a character only when they have left; any rule about how many characters the story features per reply does not limit this list. Consider the last trackers in the conversation (if they exist). Manage them accordingly and realistically; raise, lower, change, or keep the values unchanged based on the user\'s actions, the passage of time, and logical consequences (0% if the time progressed only by a few minutes, 1-5% normally, and above 5% only if a major time-skip/event occurs).',
-    trackerContinuation: 'After updating the trackers, continue directly from where the last message in the chat history left off. Ensure the trackers you provide naturally reflect and influence the narrative. Character behavior, dialogue, and story events should acknowledge these conditions when relevant, such as fatigue affecting the protagonist\'s performance, low hygiene influencing their social interactions, environmental factors shaping the scene, a character\'s emotional state coloring their responses, and so on. Remember, all placeholders (e.g., "Location", "Mood Emoji") MUST be replaced with actual content.',
+    // What DES really sends (same source as the prompt builder), so an
+    // untouched box saves nothing (audit #4).
+    get trackerInstructions() { return defaultTrackerInstructions(extensionSettings.compactPrompts !== false); },
+    get trackerContinuation() { return defaultTrackerContinuation(extensionSettings.compactPrompts !== false); },
     characterThoughts: "Internal Monologue (in first person from character's POV, up to three sentences long)",
     autoPortrait: DEFAULT_AUTO_PORTRAIT_PROMPT,
     get weather() { return getDefaultWeatherPrompt(); },
@@ -142,24 +143,6 @@ function refreshTrackerPromptStatus() {
  * Open the prompts editor modal
  */
 function openPromptsEditor() {
-    // Create temporary copy for cancel functionality
-    tempPrompts = {
-        html: extensionSettings.customHtmlPrompt || '',
-        dialogueColoring: extensionSettings.customDialogueColoringPrompt || '',
-        narrator: extensionSettings.customNarratorPrompt || '',
-        contextInstructions: extensionSettings.customContextInstructionsPrompt || '',
-        plotTwistTemplate: extensionSettings.customPlotTwistTemplatePrompt || '',
-        knifeTemplate: extensionSettings.customKnifeTemplatePrompt || '',
-        knifeGeneratorRules: extensionSettings.customKnifeGeneratorRulesPrompt || '',
-        newFieldsBoost: extensionSettings.customNewFieldsBoostPrompt || '',
-        twistGeneratorRules: extensionSettings.customTwistGeneratorRulesPrompt || '',
-        trackerInstructions: extensionSettings.customTrackerInstructionsPrompt || '',
-        trackerContinuation: extensionSettings.customTrackerContinuationPrompt || '',
-        trackerFull: extensionSettings.customTrackerPrompt || '',
-        weather: extensionSettings.customWeatherPrompt || '',
-        characterThoughts: extensionSettings.customCharacterThoughtsPrompt || '',
-        autoPortrait: extensionSettings.customAutoPortraitPrompt || '',
-    };
     // Load current values or defaults
     $('#rpg-prompt-html').val(extensionSettings.customHtmlPrompt || DEFAULT_PROMPTS.html);
     $('#rpg-prompt-dialogue-coloring').val(extensionSettings.customDialogueColoringPrompt || DEFAULT_PROMPTS.dialogueColoring);
@@ -216,10 +199,6 @@ function openPromptsEditor() {
  * Close the prompts editor modal
  */
 function closePromptsEditor() {
-    // Restore from temp if canceling
-    if (tempPrompts) {
-        tempPrompts = null;
-    }
     $editorModal.removeClass('is-open').addClass('is-closing');
     setTimeout(() => {
         $editorModal.removeClass('is-closing').hide();
@@ -252,7 +231,10 @@ function savePrompts() {
     extensionSettings.customKnifeGeneratorRulesPrompt = $('#rpg-prompt-knife-generator-rules').val().trim();
     extensionSettings.customNewFieldsBoostPrompt = $('#rpg-prompt-new-fields-boost').val().trim();
     extensionSettings.customTwistGeneratorRulesPrompt = $('#rpg-prompt-twist-generator-rules').val().trim();
-    extensionSettings.customTrackerInstructionsPrompt = $('#rpg-prompt-tracker-instructions').val().trim();
+    // Instructions and continuation: an override only when the text differs
+    // from the built-in one, so Compact Prompts keeps working (audit #4).
+    const ownText = (sel, def) => { const t = String($(sel).val() || '').trim(); return t && t !== def.trim() ? t : ''; };
+    extensionSettings.customTrackerInstructionsPrompt = ownText('#rpg-prompt-tracker-instructions', DEFAULT_PROMPTS.trackerInstructions);
     // Tracker Prompt: store an override ONLY when the text actually differs
     // from what DES would generate. Saving the prefilled text verbatim would
     // freeze the prompt, silently detaching it from the tracker field settings
@@ -262,7 +244,7 @@ function savePrompts() {
         extensionSettings.customTrackerPrompt =
             (typed && typed !== generatedTrackerPrompt) ? typed : '';
     }
-    extensionSettings.customTrackerContinuationPrompt = $('#rpg-prompt-tracker-continuation').val().trim();
+    extensionSettings.customTrackerContinuationPrompt = ownText('#rpg-prompt-tracker-continuation', DEFAULT_PROMPTS.trackerContinuation);
     extensionSettings.customWeatherPrompt = $('#rpg-prompt-weather').val().trim();
     extensionSettings.customCharacterThoughtsPrompt = $('#rpg-prompt-character-thoughts').val().trim();
     extensionSettings.customAutoPortraitPrompt = $('#rpg-prompt-auto-portrait').val().trim();

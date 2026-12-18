@@ -2817,12 +2817,12 @@ function bindStaticListeners() {
         const ok = window.confirm(versions.length
             ? t(
                 'characterWorkshop.confirmDeleteVersions',
-                `Delete "{name}" everywhere?\n\nThis removes the portrait, dialogue color, known-character entry AND {count} campaign version(s) of this character ({campaigns}). Sheet data is kept.`,
+                `Delete "{name}" everywhere?\n\nThis removes the portrait, dialogue color, known-character entry, attribute sheet AND {count} campaign version(s) of this character ({campaigns}). This cannot be undone.`,
                 { name, count: String(versions.length), campaigns: versions.map(versionLabel).join(', ') },
             )
             : t(
                 'characterWorkshop.confirmDelete',
-                `Delete "{name}" from this chat's roster?\n\nThis removes the portrait, dialogue color, and known-character entry. Sheet data is kept.`,
+                `Delete "{name}" from every chat and campaign?\n\nThis removes the portrait, dialogue color, known-character entry and attribute sheet. This cannot be undone.`,
                 { name },
             ));
         if (!ok) return;

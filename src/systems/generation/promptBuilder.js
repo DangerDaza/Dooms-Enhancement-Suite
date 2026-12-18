@@ -176,14 +176,28 @@ export function generateTrackerExample() {
     return example.trim();
 }
 /**
- * Generates the instruction portion - format specifications and guidelines.
- * NOW USES JSON FORMAT (v3) instead of text format
- *
- * @param {boolean} includeHtmlPrompt - Whether to include the HTML prompt (true for main generation, false for separate tracker generation)
- * @param {boolean} includeContinuation - Whether to include "After updating the trackers, continue..." instruction
- * @param {boolean} includeAttributes - Whether to include RPG attributes (false for separate tracker generation)
- * @returns {string} Formatted instruction text for the AI
+ * The built-in Tracker Instructions text, with {userName} still in it. The
+ * Prompts window shows this, so what it prefills is what DES really sends
+ * (audit #4: it used to prefill an older text, and Save stored that).
+ * @param {boolean} compact - the Compact Tracker Prompt setting
  */
+export function defaultTrackerInstructions(compact) {
+    if (compact) {
+        return 'Replace every placeholder with concrete in-world details {userName} perceives (e.g. "Location" -> "Forest Clearing"); numbers replace X. Exclude {userName} from "characters" — NPCs only. List every NPC in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop one only when they leave; a rule about how many characters the story features per reply does not cap this list. Carry the previous trackers forward, changing values realistically per the user\'s actions, time passing, and consequences.';
+    }
+    return 'Replace X with actual numbers (e.g., 69) and replace all placeholders with concrete in-world details that {userName} perceives about the current scene and the present characters. For example: "Location" becomes "Forest Clearing", "Mood Emoji" becomes "😊". DO NOT include {userName} in the characters section, only NPCs. Include every NPC present in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop a character only when they have left; any rule about how many characters the story features per reply does not limit this list. '
+        + 'Consider the last trackers in the conversation (if they exist). Manage them accordingly and realistically; raise, lower, change, or keep the values unchanged based on the user\'s actions, the passage of time, and logical consequences.';
+}
+/**
+ * The built-in continuation text (what follows the tracker block).
+ * @param {boolean} compact - the Compact Tracker Prompt setting
+ */
+export function defaultTrackerContinuation(compact) {
+    if (compact) {
+        return 'Then continue the story directly from the last message, letting the tracker state (environment, moods, conditions) naturally shape the narrative. Replace every bracketed placeholder with real content — no brackets in the output.';
+    }
+    return 'After updating the trackers, continue directly from where the last message in the chat history left off. Ensure the trackers you provide naturally reflect and influence the narrative. Character behavior, dialogue, and story events should acknowledge these conditions when relevant, such as environmental factors shaping the scene, a character\'s emotional state coloring their responses, and so on. Remember, all bracketed placeholders (e.g., [Location], [Mood Emoji]) MUST be replaced with actual content without the square brackets.';
+}
 /**
  * Builds the tracker block exactly as the AI receives it: the universal
  * header, the instruction portion, the lock rules, and the generated FORMAT
@@ -204,14 +218,7 @@ export function buildTrackerPromptBlock(userName, compact) {
     // Instruction portion (separately editable, and included here so the
     // Tracker Prompt editor shows the assembled result rather than a stub).
     const customPrompt = extensionSettings.customTrackerInstructionsPrompt;
-    if (customPrompt) {
-        out += customPrompt.replace(/{userName}/g, userName);
-    } else if (compact) {
-        out += `Replace every placeholder with concrete in-world details ${userName} perceives (e.g. "Location" -> "Forest Clearing"); numbers replace X. Exclude ${userName} from "characters" — NPCs only. List every NPC in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop one only when they leave; a rule about how many characters the story features per reply does not cap this list. Carry the previous trackers forward, changing values realistically per the user's actions, time passing, and consequences.`;
-    } else {
-        out += `Replace X with actual numbers (e.g., 69) and replace all placeholders with concrete in-world details that ${userName} perceives about the current scene and the present characters. For example: "Location" becomes "Forest Clearing", "Mood Emoji" becomes "😊". DO NOT include ${userName} in the characters section, only NPCs. Include every NPC present in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop a character only when they have left; any rule about how many characters the story features per reply does not limit this list. `;
-        out += `Consider the last trackers in the conversation (if they exist). Manage them accordingly and realistically; raise, lower, change, or keep the values unchanged based on the user's actions, the passage of time, and logical consequences.`;
-    }
+    out += (customPrompt || defaultTrackerInstructions(compact)).replace(/{userName}/g, userName);
     out += addLockInstruction('');
     // Format specification — one unified JSON object across enabled sections.
     const enabledTrackers = [];
@@ -321,6 +328,15 @@ export function getTrackerPromptKeyWarnings(promptText) {
     return missing;
 }
 
+/**
+ * Generates the instruction portion - format specifications and guidelines.
+ * NOW USES JSON FORMAT (v3) instead of text format
+ *
+ * @param {boolean} includeHtmlPrompt - Whether to include the HTML prompt (true for main generation, false for separate tracker generation)
+ * @param {boolean} includeContinuation - Whether to include "After updating the trackers, continue..." instruction
+ * @param {boolean} includeAttributes - Whether to include RPG attributes (false for separate tracker generation)
+ * @returns {string} Formatted instruction text for the AI
+ */
 export function generateTrackerInstructions(includeHtmlPrompt = true, includeContinuation = true) {
     const userName = getContext().name1;
     let instructions = '';
@@ -348,13 +364,7 @@ export function generateTrackerInstructions(includeHtmlPrompt = true, includeCon
         // Only add continuation instruction if includeContinuation is true
         if (includeContinuation) {
             const customPrompt = extensionSettings.customTrackerContinuationPrompt;
-            if (customPrompt) {
-                instructions += '\n\n' + customPrompt + '\n\n';
-            } else if (compact) {
-                instructions += '\n\nThen continue the story directly from the last message, letting the tracker state (environment, moods, conditions) naturally shape the narrative. Replace every bracketed placeholder with real content — no brackets in the output.\n\n';
-            } else {
-                instructions += `\n\nAfter updating the trackers, continue directly from where the last message in the chat history left off. Ensure the trackers you provide naturally reflect and influence the narrative. Character behavior, dialogue, and story events should acknowledge these conditions when relevant, such as environmental factors shaping the scene, a character's emotional state coloring their responses, and so on. Remember, all bracketed placeholders (e.g., [Location], [Mood Emoji]) MUST be replaced with actual content without the square brackets.\n\n`;
-            }
+            instructions += '\n\n' + (customPrompt || defaultTrackerContinuation(compact)) + '\n\n';
         }
     } else {
         // No tracker on at all: the attributes line can still be worth sending.
