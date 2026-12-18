@@ -15,7 +15,6 @@ import {
     addLockInstruction,
     toFieldKey
 } from './jsonPromptHelpers.js';
-import { applyLocks } from './lockManager.js';
 import { vitalDefs, vitalsOn, playerVitalsOn, hasFixedVitals, markFixedVitals, stripVitals, readVitals, formatVitalsLine } from '../../utils/vitals.js';
 // Attributes (Phase 2): one read-only line, outside the tracker JSON.
 import { buildAttributesLineForPrompt } from '../features/diceRolls.js';
@@ -115,23 +114,20 @@ async function getCharacterCardsInfo() {
 export function generateTrackerExample() {
     let example = '';
     // Use COMMITTED data for generation context, not displayed data
-    // Apply locks before sending to AI (for JSON format only)
     // Build unified JSON structure with proper wrapper keys
     const parts = [];
     if (extensionSettings.showQuests && committedTrackerData.quests) {
         try {
-            JSON.parse(committedTrackerData.quests);
-            const lockedData = applyLocks(committedTrackerData.quests, 'quests');
-            parts.push(`  "quests": ${lockedData}`);
+            const pretty = JSON.stringify(JSON.parse(committedTrackerData.quests), null, 2);
+            parts.push(`  "quests": ${pretty}`);
         } catch {
             example += '```\n' + committedTrackerData.quests + '\n```\n';
         }
     }
     if (extensionSettings.showInfoBox && committedTrackerData.infoBox) {
         try {
-            JSON.parse(committedTrackerData.infoBox);
-            const lockedData = applyLocks(committedTrackerData.infoBox, 'infoBox');
-            parts.push(`  "infoBox": ${lockedData}`);
+            const pretty = JSON.stringify(JSON.parse(committedTrackerData.infoBox), null, 2);
+            parts.push(`  "infoBox": ${pretty}`);
         } catch {
             example += '```\n' + committedTrackerData.infoBox + '\n```\n';
         }
@@ -145,16 +141,15 @@ export function generateTrackerExample() {
     const lockFixed = vitalsActive && hasFixedVitals(defs);
     if (extensionSettings.showCharacterThoughts && committedTrackerData.characterThoughts) {
         try {
-            JSON.parse(committedTrackerData.characterThoughts);
-            let lockedData = applyLocks(committedTrackerData.characterThoughts, 'characters');
+            const parsed = JSON.parse(committedTrackerData.characterThoughts);
+            let shown = JSON.stringify(parsed, null, 2);
             if (lockFixed) {
-                lockedData = JSON.stringify(markFixedVitals(JSON.parse(lockedData), defs), null, 2);
+                shown = JSON.stringify(markFixedVitals(parsed, defs), null, 2);
             } else if (!vitalsActive) {
-                const parsed = JSON.parse(lockedData);
                 const bare = stripVitals(parsed);
-                if (bare !== parsed) lockedData = JSON.stringify(bare, null, 2);
+                if (bare !== parsed) shown = JSON.stringify(bare, null, 2);
             }
-            parts.push(`  "characters": ${lockedData}`);
+            parts.push(`  "characters": ${shown}`);
         } catch {
             example += '```\n' + committedTrackerData.characterThoughts + '\n```';
         }
@@ -219,7 +214,11 @@ export function buildTrackerPromptBlock(userName, compact) {
     // Tracker Prompt editor shows the assembled result rather than a stub).
     const customPrompt = extensionSettings.customTrackerInstructionsPrompt;
     out += (customPrompt || defaultTrackerInstructions(compact)).replace(/{userName}/g, userName);
-    out += addLockInstruction('');
+    // The "locked" sentence is only needed when fixed vitals are shown to the
+    // AI marked locked (the per-item lock feature was removed, audit #109).
+    if (vitalsOn(extensionSettings) && hasFixedVitals(vitalDefs(extensionSettings))) {
+        out += addLockInstruction('');
+    }
     // Format specification — one unified JSON object across enabled sections.
     const enabledTrackers = [];
     if (extensionSettings.showQuests) enabledTrackers.push('quests');
@@ -862,19 +861,15 @@ export function generateRPGPromptText() {
         const unifiedPrevious = {};
         if (extensionSettings.showQuests && committedTrackerData.quests) {
             try {
-                const lockedData = applyLocks(committedTrackerData.quests, 'quests');
-                const parsed = JSON.parse(lockedData);
-                unifiedPrevious.quests = parsed;
+                unifiedPrevious.quests = JSON.parse(committedTrackerData.quests);
             } catch {
                 promptText += `${committedTrackerData.quests}\n\n`;
             }
         }
         if (extensionSettings.showInfoBox && committedTrackerData.infoBox) {
             try {
-                // Try to parse as JSON - apply locks before adding to previous
-                const lockedData = applyLocks(committedTrackerData.infoBox, 'infoBox');
-                const parsed = JSON.parse(lockedData);
-                unifiedPrevious.infoBox = parsed;
+                // Try to parse as JSON
+                unifiedPrevious.infoBox = JSON.parse(committedTrackerData.infoBox);
             } catch {
                 // Old text format - show it separately for backward compat
                 promptText += `${committedTrackerData.infoBox}\n\n`;
@@ -884,16 +879,10 @@ export function generateRPGPromptText() {
         // matching quests/infoBox above, so turning it off stops it being sent to the AI
         if (extensionSettings.showCharacterThoughts && committedTrackerData.characterThoughts) {
             try {
-                let parsed;
-                // Check if it's already a JavaScript object/array (not a JSON string)
-                if (typeof committedTrackerData.characterThoughts === 'object') {
-                    // Already parsed - apply locks and use directly
-                    parsed = applyLocks(committedTrackerData.characterThoughts, 'characters');
-                } else {
-                    // It's a JSON string - apply locks and parse
-                    const lockedData = applyLocks(committedTrackerData.characterThoughts, 'characters');
-                    parsed = JSON.parse(lockedData);
-                }
+                // It may already be a JavaScript object/array rather than a JSON string
+                const parsed = typeof committedTrackerData.characterThoughts === 'object'
+                    ? committedTrackerData.characterThoughts
+                    : JSON.parse(committedTrackerData.characterThoughts);
                 // Only include if there's actual character data (non-empty array or object with content)
                 if (parsed && ((Array.isArray(parsed) && parsed.length > 0) ||
                                (parsed.characters && Array.isArray(parsed.characters) && parsed.characters.length > 0))) {

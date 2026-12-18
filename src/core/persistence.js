@@ -567,6 +567,13 @@ export function loadSettings() {
                 settingsChanged = true;
             }
 
+            // Audit #109: the per-item lock feature is gone. Old saves may
+            // still hold lockedItems; nothing reads it any more.
+            if (extensionSettings.lockedItems !== undefined) {
+                delete extensionSettings.lockedItems;
+                settingsChanged = true;
+            }
+
             // Save migrated settings
             if (settingsChanged) {
                 saveSettings();

@@ -251,7 +251,7 @@ body.dooms-vk-resizing #chat {
    SHARED PANEL STYLES
    (Formerly the archived User Stats section; dead rules removed in the
    Rebuild. The rules below are live styles shared by panels: user portrait,
-   lock icons, character cards, quest items, dashboard widgets.)
+   character cards, quest items, dashboard widgets.)
    ============================================ */
 
 /* Hide the stats header - we'll integrate portrait/inventory into stats content */
@@ -297,7 +297,6 @@ body.dooms-vk-resizing #chat {
 /* Stats Right - Attributes */
 
 
-/* Mobile: always show lock icons since there's no hover */
 
 
 /* Compact layout for high zoom / small viewports */

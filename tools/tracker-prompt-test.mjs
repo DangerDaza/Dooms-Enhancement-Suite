@@ -295,6 +295,9 @@ setVitals({ enabled: false });
 const baseline = pb.buildTrackerPromptBlock(CTX_NAME, true);
 check('vitals off: no stats array in the characters spec', !baseline.includes('"stats"'));
 check('vitals off: no player key, no guidance', !baseline.includes('"player"') && !baseline.includes('VITALS'));
+// Audit #109: the per-item lock feature is gone, so the "locked" sentence is
+// only sent when a fixed vital is shown to the AI marked locked.
+check('no fixed vitals: no lock sentence', !baseline.includes('"locked": true'));
 // Off must also mean the AI never sees stats a chat stored while vitals were
 // on (the owner's report: health tracked and injected with the switch off).
 // Three routes carry the previous tracker: the example, the <previous> JSON
@@ -332,6 +335,7 @@ const withVitals = pb.buildTrackerPromptBlock(CTX_NAME, true);
 check('vitals on: the characters spec carries the stats array',
     withVitals.includes('"stats": [') && withVitals.includes('{"name": "Health", "value": X}'));
 check('vitals on: a switched-off vital is not asked for', !withVitals.includes('"Mana"'));
+check('a fixed vital: the lock sentence is sent', withVitals.includes('IMPORTANT: Any field with "locked": true must keep its exact previous value.'));
 check('vitals on: the player key follows characters, with the same stats shape',
     /"characters": \[[\s\S]*\n  \],\n  "player": \{\n    "stats": \[\n      \{"name": "Health", "value": X\},\n      \{"name": "Energy", "value": X\}\n    \]\n  \}\n\}\n```/.test(withVitals),
     withVitals.slice(withVitals.indexOf('"player"') - 10, withVitals.indexOf('"player"') + 160));
