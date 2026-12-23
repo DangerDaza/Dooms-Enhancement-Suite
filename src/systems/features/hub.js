@@ -54,7 +54,7 @@ import {
 
 export const BRIEF_SLOT = 'dooms-scene-brief';
 import { ensureCss } from '../../core/cssLoader.js';
-import { isLiveWorldOn, loadPack, getWorldState, getActivePack, saveWorld, adoptWorld, presentNamesFromTracker } from './liveWorld.js';
+import { isLiveWorldOn, loadPack, getWorldState, getActivePack, saveWorld, adoptWorld, presentNamesFromTracker, moveChatToWorld } from './liveWorld.js';
 import { isCanonOn, updateCanon, onCanonChatChanged, canonContextNow, applyCanonReply } from './canon.js';
 import { dialogueConfig, dialogueOf, dialogueText, DIALOGUE } from '../../utils/exampleDialogue.js';
 import { resolvePersonaName } from './diceRolls.js';
@@ -2780,6 +2780,136 @@ export async function setStoryCampaign(storyId, campaignId) {
     return { ok: true, reason: '', was };
 }
 
+// ─── Adding a chat to the Atlas (D239) ──────────────────────────────────
+
+/** Where the name an alternate story was given waits in the chat, until the chat is read and the story is made. */
+export const STORY_NAME_KEY = 'dooms_atlas_story';
+
+/**
+ * Whether the chat in front is part of no world yet (D239): the Atlas then
+ * asks to add it. A scene, a chat a story began, and a chat moved into one
+ * of the player's worlds are all part of one.
+ */
+export function chatNeedsJoin() {
+    try {
+        if (!isHubOn() || chatId() === undefined || !meta() || bridge().groupId()) return false;
+        if (currentScene() || storyInFront()) return false;
+        const state = getWorldState();
+        if (!state) return false;
+        return ownWorlds(extensionSettings)[state.pack] === undefined;
+    } catch (e) { return false; }
+}
+
+/** Every world of the player's for the walk-through: its campaigns, stories and chapters. */
+export function joinWorlds() {
+    store();
+    return worldsByCampaign(extensionSettings).map(w => ({ id: w.id, name: w.name, campaigns: w.campaigns, stories: w.stories, scenes: w.scenes }));
+}
+
+/** A campaign's stories by name, the first (the OG) first. */
+export function campaignStoryNames(campaignId) {
+    const ids = campaignStories(campaignId);
+    if (!ids.length) return [];
+    const all = worldStories(packOf(ids[0]));
+    return ids.map(id => (all.find(x => x.id === id) || { name: id }).name);
+}
+
+let bookLister = null;
+/** Test hook: how the lorebooks switched on now are listed, or null for SillyTavern's. */
+export function __setActiveBooks(fn) { bookLister = typeof fn === 'function' ? fn : null; }
+
+/** The lorebooks switched on now, in SillyTavern's own list (D239). */
+export async function activeBookNames() {
+    if (bookLister) return bookLister();
+    try { const api = await import('../lorebook/lorebookAPI.js'); return [...(api.getActiveWorldNames() || [])]; } catch (e) { return []; }
+}
+
+/** A short description written by the model ("Write it for me", D239): the prompt's answer as it came, or '' with the reason. */
+export async function writeShort(prompt) {
+    try {
+        const r = await request(prompt, { label: 'describe', maxMs: 120000 });
+        if (r.busy) return { ok: false, reason: 'busy', text: '' };
+        return { ok: true, reason: '', text: r.text };
+    } catch (e) { return { ok: false, reason: 'error', text: '', error: String(e && e.message || e) }; }
+}
+
+/**
+ * A new world of the player's own (D239): an empty one, with the Workshop
+ * characters who belong there as its cast (heard of, at no place yet).
+ * Its map, places and clocks are set up later from its dashboard.
+ * @returns {Promise<{ ok: boolean, reason: string, worldId?: string, errors?: string[] }>}
+ */
+export async function makeWorld({ name = '', description = '', icon = '', cast = [] } = {}) {
+    const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!clean) return { ok: false, reason: 'no-name' };
+    if (Object.values(ownWorlds(extensionSettings)).some(n => sameName(n, clean))) return { ok: false, reason: 'taken' };
+    const id = freeWorldId(clean);
+    const people = [...new Set((Array.isArray(cast) ? cast : []).map(n => String(n || '').trim()).filter(Boolean))].map(n => ({ name: n, tier: 'heard' }));
+    const saved = await saveWorld({ id, name: clean, version: 1, description: String(description || '').trim().slice(0, 2000), places: [], clocks: [], cast: people, blurb: '' });
+    if (!saved || !saved.ok) return { ok: false, reason: 'world', errors: (saved && saved.errors) || [] };
+    if (icon) { const s = store(); s.icons = { ...(s.icons || {}), [id]: String(icon).slice(0, 40) }; saveStore({ source: 'world', world: id }); }
+    return { ok: true, reason: '', worldId: id };
+}
+
+/**
+ * The chat in front added to the Atlas (D239), as the walk-through's last
+ * step asks: a new world made first when one is asked for, a new campaign
+ * made (with its emblem, colour, description and, when asked, the
+ * lorebooks on now) or one already there used, the campaign put in the
+ * world and switched to, and the chat moved into the world. An alternate
+ * story's name waits in the chat for the story the chat begins when it is
+ * read. Nothing that was there is changed but the chat's world.
+ * @param {{ world?: { id?: string, fresh?: object }, campaign: { id?: string, name?: string, emblem?: string, colour?: string, desc?: string, books?: boolean }, story?: string }} plan
+ * @returns {Promise<{ ok: boolean, reason: string, worldId?: string, campaignId?: string, error?: string }>}
+ */
+export async function joinChat(plan = {}) {
+    if (!chatNeedsJoin()) return { ok: false, reason: 'not-needed' };
+    if (ending || adopting || continuing) return { ok: false, reason: 'busy' };
+    const token = { id: chatId(), meta: meta() };
+    let worldId = plan.world && plan.world.id ? String(plan.world.id) : '';
+    if (!worldId && plan.world && plan.world.fresh) {
+        const made = await makeWorld(plan.world.fresh);
+        if (!made.ok) return { ok: false, reason: made.reason, error: (made.errors || []).join(' ') };
+        worldId = made.worldId;
+    }
+    if (!worldId || ownWorlds(extensionSettings)[worldId] === undefined) return { ok: false, reason: 'no-world' };
+    const c = plan.campaign || {};
+    let campaignId = c.id ? String(c.id) : '';
+    if (campaignId) {
+        if (!campaignsOf(extensionSettings).some(x => x.id === campaignId)) return { ok: false, reason: 'no-campaign' };
+        const home = campaignWorldId(extensionSettings, campaignId);
+        if (home && home !== worldId) return { ok: false, reason: 'other-world' };
+        if (!home) { const a = await attachWorld(campaignId, worldId); if (!a.ok) return { ok: false, reason: a.reason }; }
+        const sw = await switchCampaign(campaignId);
+        if (!sw.ok) return { ok: false, reason: 'error', error: sw.error };
+    } else {
+        let books = [];
+        if (c.books) { try { books = [...new Set((await activeBookNames()).map(String).filter(Boolean))]; } catch (e) { books = []; } }
+        const made = await makeCampaign(c.name, { worldId });
+        if (!made.ok) return { ok: false, reason: made.reason, error: made.error || '' };
+        campaignId = made.id;
+        const rec = extensionSettings.lorebook && extensionSettings.lorebook.campaigns ? extensionSettings.lorebook.campaigns[campaignId] : null;
+        if (rec) {
+            if (c.emblem) rec.icon = `fa-${String(c.emblem).replace(/^fa-/, '')}`;
+            if (c.colour) rec.color = String(c.colour);
+            if (c.desc) rec.description = String(c.desc).trim().slice(0, 2000);
+            if (books.length) rec.books = [...new Set([...(rec.books || []), ...books])];
+            saveStore({ source: 'campaign' });
+        }
+    }
+    if (chatId() !== token.id || meta() !== token.meta) return { ok: false, reason: 'changed', worldId, campaignId };
+    const state = getWorldState();
+    if (state && state.pack !== worldId) {
+        const moved = await moveChatToWorld(worldId);
+        if (!moved.ok) return { ok: false, reason: 'move', error: moved.error || '', worldId, campaignId };
+    }
+    const name = String(plan.story || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const m = meta();
+    if (m && name) { m[STORY_NAME_KEY] = name; try { await saveChatData({ immediate: true }); } catch (e) { /* kept with the next save */ } }
+    log('a chat was added to the Atlas', { worldId, campaignId, story: name });
+    return { ok: true, reason: '', worldId, campaignId };
+}
+
 /**
  * A new world made for a campaign and attached to it (D213): an empty
  * world of the player's own, named after the campaign, that begins with
@@ -3129,6 +3259,8 @@ export async function commitAdopt({ recap = '', replace = false, continuity = nu
         const base = { ...entryOf(worldId) };
         if (!base.card || !cardOf(worldId)) base.card = plan.card.avatar;    // none yet, or the one it had is gone
         // The story keeps its campaign, and the campaign sits in this world (D238); no other story or campaign is touched.
+        // The name an alternate story was given when the chat was added (D239), for a story made now.
+        if (plan.story.made && !base.name && typeof m[STORY_NAME_KEY] === 'string' && m[STORY_NAME_KEY].trim()) base.name = m[STORY_NAME_KEY].trim().slice(0, 80);
         if (plan.campaign) {
             base.campaign = plan.campaign.id;
             const s = store();

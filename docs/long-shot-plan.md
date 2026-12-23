@@ -2618,3 +2618,26 @@ End told it, a reply with none leaving it; a stale scene not
 overwriting it). SillyTavern itself was not run, and no model was asked
 to write a plot: the request's wording is untried against a real
 narrator.
+
+## 78. One world, many campaigns; adding a chat to the Atlas (2026-12-23, D238, D239)
+
+A world held one campaign (D213), and choosing a world for a campaign took
+it from whichever campaign had it, in one tap. That is how Bloodwine was
+pushed out of The Eld when Miros was given The Eld as its world. The owner
+said the menus for all of this "absolutely suck", that "the eld is the
+world, blood wine is a campaign in that world", and designed the new way
+in themselves, screen by screen (the clickable mockup "Atlas walkthrough",
+2026-12-23), then said "build it".
+
+| # | Decision | What it means |
+| --- | --- | --- |
+| D238 | A world holds many campaigns; a campaign sits in one world; each story keeps its own campaign | **The store**: `hub.campaigns[campaignId] = { world }` and `entry.campaign` on every story (not only the world's own id). **Never taken**: putting a campaign in a world (`attachWorld`) takes no other campaign out of it and moves no other story; a campaign with stories played in its world is not moved out (`has-stories`); the world's stories that are in no campaign join it, with their continuity books. `setStoryCampaign` moves one story (and its continuity book) to another campaign of its world, for a story filed under the wrong one. **The carry-over** (`carryCampaigns`, on load, once: `hub.campaignsCarried`): each story takes its world's old campaign unless it names one, each campaign sits in the world that named it (of several, the most played). It only fills blanks. The links as they were are kept once in `extensionSettings.hubLinksBeforeCampaigns`, never written over by a later run. **Refusals**: Play as scenes refuses only a campaign that sits in another world, or a chat that began a story of another campaign. The status line says the story's campaign: "The Eld (Bloodwine): …". |
+| D239 | Atlas in a chat that is part of no world asks to add it, in the owner's own steps | **When**: `chatNeedsJoin()`: the Hub on, a chat in front (not a group), no scene, no story, and its world not one of the player's. Otherwise the Atlas opens as before. **The steps** (`src/utils/atlasJoin.js`, window `src/systems/ui/atlasJoin.js`): "It looks like this chat is not part of the Atlas system yet. Would you like to add it?"; three banners (an existing world, start fresh, alternate story); the worlds; a new campaign (name, emblem, colour, description with Write it for me, and a link to use a campaign already in the world, a guess); "Do you want to attach all lorebooks currently active to this campaign?"; done; "You're ready to go…" with the one button "Great!", which opens the Atlas. Start fresh: name, description with Write it for me, icon, the Workshop characters who belong there (the world's cast, heard of), an "i" that says what the Atlas is, then the same campaign steps. Alternate story: a world with a campaign, the campaign (its first story marked OG), the storyline's name, and the note that it shares the OG's lorebooks. **Back** always goes to the step that came before (the owner's rule, `goBack`). **What it does** (`joinChat`): makes the world when asked, makes the campaign (emblem as `icon`, `color`, `description`, the books on now when asked) or uses the one picked, puts it in the world, switches to it, and moves the chat into the world. An alternate story's name waits in the chat (`dooms_atlas_story`) and names the story the chat begins when it is read. A world's icon is `hub.icons[worldId]`. |
+
+Tests: `tools/many-campaigns-test.mjs` (the carry-over on a hub shaped like
+a real one, run twice, and the readers after it); `tools/hub-test.mjs` and
+`tools/hub-flow-test.mjs` §31 (rewritten for D238: two campaigns in one
+world, a campaign with stories not moved, a story moved with its book; and
+D239: each way in, what it changes, and refusals);
+`tools/atlas-join-browser-test.mjs` (every step at desk and phone size, Back
+where it belongs). SillyTavern itself was not run.

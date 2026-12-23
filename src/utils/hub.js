@@ -375,6 +375,9 @@ export function normalizeWorldEntry(raw) {
 export function normalizeHub(raw) {
     const r = isObj(raw) ? raw : {};
     const out = { v: 1, ...hubConfig({ hub: r }), worlds: {}, maps: {}, news: {}, campaigns: {}, campaignsCarried: r.campaignsCarried === 1 ? 1 : 0 };
+    // A world's icon (D239), by the world's id: picked when the world was made.
+    out.icons = {};
+    if (isObj(r.icons)) for (const [id, v] of Object.entries(r.icons)) { const k = clean(id, 60); const i = clean(v, 40); if (k && /^[a-z0-9-]+$/.test(i)) out.icons[k] = i; }
     // The world each campaign sits in (D238), by the campaign's id: a world holds many campaigns, a campaign sits in one world.
     if (isObj(r.campaigns)) for (const [id, c] of Object.entries(r.campaigns)) { const k = clean(id, 80); const w = isObj(c) ? clean(c.world, 60) : ''; if (k && w) out.campaigns[k] = { world: w }; }
     if (isObj(r.worlds)) for (const [id, w] of Object.entries(r.worlds)) { const k = clean(id, 70); if (k) out.worlds[k] = normalizeWorldEntry(w); }    // a story's id is its world's and a number (D216)

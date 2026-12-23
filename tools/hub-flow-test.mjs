@@ -2636,6 +2636,33 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     lb.activeCampaignId = 'cA';
     check('a campaign deleted in the Lore Library leaves its world in no campaign, with its scenes', hub.campaignOfWorld('loose') === null && worldOf('loose').campaign === '' && packsNow().includes('loose'));
 
+    // Adding a chat to the Atlas (D239): a chat in no world is asked to be added; each way in does only what it says.
+    hub.__setActiveBooks(() => ['Alpha lore', 'Shared lore']);
+    lw.__setNewChatWorld(null);
+    await onTeller('Wanderer - to be added');
+    check('a chat in no world of the player\'s needs adding; a scene or a chat in a world does not', hub.chatNeedsJoin() === true && lw.getWorldState().pack === 'blank');
+    const worldsBefore = JSON.stringify(hub.joinWorlds().map(w => [w.id, w.campaigns.map(c => c.id)]));
+    const camps = Object.keys(lb.campaigns).length;
+    const joinedNew = await hub.joinChat({ world: { id: 'alpha' }, campaign: { name: 'Omega', emblem: 'dragon', colour: '#4fb286', desc: 'A new road.', books: true } });
+    const omega = joinedNew.ok ? lb.campaigns[joinedNew.campaignId] : null;
+    check('existing world, new campaign: made with its emblem, colour, description and the lorebooks on now, put in the world and switched to; the chat moves into the world', joinedNew.ok && !!omega && omega.name === 'Omega' && omega.icon === 'fa-dragon' && omega.color === '#4fb286' && omega.description === 'A new road.' && same(omega.books, ['Alpha lore', 'Shared lore']) && hub.worldOfCampaign(joinedNew.campaignId) === 'alpha' && hub.campaignNow().id === joinedNew.campaignId && lw.getWorldState().pack === 'alpha' && Object.keys(lb.campaigns).length === camps + 1, JSON.stringify([joinedNew, omega]));
+    check('every campaign already in the world stays in it', hub.worldCampaigns('alpha').map(c => c.id).includes('cA') && hub.worldCampaigns('alpha').map(c => c.id).includes('cC') && hub.worldCampaigns('alpha').map(c => c.id).includes(joinedNew.campaignId), JSON.stringify([worldsBefore, hub.worldCampaigns('alpha')]));
+    check('once added it needs no adding, and asking again is refused', hub.chatNeedsJoin() === false && (await hub.joinChat({ world: { id: 'alpha' }, campaign: { id: 'cA' } })).reason === 'not-needed');
+    await onTeller('Wanderer - fresh one');
+    const joinedFresh = await hub.joinChat({ world: { fresh: { name: 'Brightmoor', description: 'Moors.', icon: 'tree', cast: ['Kiyoha', 'Kiyoha', ''] } }, campaign: { name: 'Lantern', emblem: 'moon', books: false } });
+    const bm = joinedFresh.ok ? JSON.parse(extensionSettings.liveWorld.customPacks[joinedFresh.worldId]) : null;
+    check('start fresh: a new world with its description, icon and Workshop characters as its cast, then the new campaign in it', joinedFresh.ok && bm.name === 'Brightmoor' && bm.description === 'Moors.' && same(bm.cast.map(m => m.name), ['Kiyoha']) && extensionSettings.hub.icons[joinedFresh.worldId] === 'tree' && hub.worldOfCampaign(joinedFresh.campaignId) === joinedFresh.worldId && same(lb.campaigns[joinedFresh.campaignId].books, []) && lw.getWorldState().pack === joinedFresh.worldId, JSON.stringify([joinedFresh, bm && bm.cast]));
+    check('a world of a name there is already is not made twice', (await hub.makeWorld({ name: 'brightmoor' })).reason === 'taken' && (await hub.makeWorld({ name: '  ' })).reason === 'no-name');
+    await onTeller('Wanderer - another way');
+    const joinedAlt = await hub.joinChat({ world: { id: 'alpha' }, campaign: { id: 'cC' }, story: 'The other road' });
+    check('alternate story: the chat joins the campaign that is going, in its world, and the story\'s name waits in the chat', joinedAlt.ok && joinedAlt.campaignId === 'cC' && hub.campaignNow().id === 'cC' && lw.getWorldState().pack === 'alpha', JSON.stringify(joinedAlt));
+    const altPlan = hub.scenesPlan();
+    const altTaken = altPlan.ok ? await hub.commitAdopt({ recap: 'Another way it went.' }) : altPlan;
+    check('read as a story, it is a new story of that campaign, under the name it was given, beside the OG', altTaken.ok && altTaken.worldId !== 'alpha' && hub.worldEntry(altTaken.worldId).name === 'The other road' && hub.campaignOfWorld(altTaken.worldId).id === 'cC' && hub.campaignStories('cC')[0] === 'alpha' && hub.campaignStoryNames('cC').includes('The other road'), JSON.stringify([altPlan.reason, altTaken.ok, altTaken.reason, altTaken.worldId]));
+    await onTeller('Wanderer - wrong way');
+    check('a campaign of another world is refused for an alternate story', (await hub.joinChat({ world: { id: 'alpha-2' }, campaign: { id: 'cC' } })).reason === 'other-world' && lw.getWorldState().pack === 'blank');
+    hub.__setActiveBooks(null);
+
     // Tidy.
     lw.__setNewChatWorld(() => (extensionSettings.liveWorld && extensionSettings.liveWorld.pack) || '');
     hub.__setCampaignApi(null);
