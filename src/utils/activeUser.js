@@ -10,11 +10,15 @@
  *      in front belongs to, else to the chat's own card;
  *   2. the player that story remembers (the name its memory keeps), when
  *      that is one of the user characters;
- *   3. the user character linked to the SillyTavern persona in use;
- *   4. the one picked by hand in the Workshop ("Set as active persona");
+ *   3. the one picked by hand in the Workshop ("Set as active persona");
+ *   4. the user character linked to the SillyTavern persona in use;
  *   5. the only user character, when there is one.
  * Before this the hand pick came first, so a world's second story was
- * played as its first story's player.
+ * played as its first story's player. The hand pick comes before the
+ * persona (Dazia, 23 Dec 2026: the Workshop is the boss, and a persona
+ * must not override the character picked there); the first three are the
+ * ones the Workshop is in charge with (inChargeUser), and SillyTavern's
+ * persona is made to follow them (src/systems/integration/personaSync.js).
  *
  * Pure, no SillyTavern: the persona in use is handed in. The anchor (the
  * cards and the story's player) is set by the Hub when the chat in front
@@ -116,10 +120,25 @@ export function pickActiveUser({ userCharacters = {}, cards = anchor.cards, stor
     for (const c of Array.isArray(cards) ? cards : []) { const tied = userOfCard(map, c); if (tied) return tied; }
     const fromStory = keyOf(map, story);
     if (fromStory) return fromStory;
+    if (pin && map[pin]) return pin;
     if (avatar) {
         for (const [name, entry] of Object.entries(map)) if (entry && entry.linkedPersona === avatar) return name;
     }
-    if (pin && map[pin]) return pin;
     const names = Object.keys(map);
     return names.length === 1 ? names[0] : '';
+}
+
+/**
+ * The user character the Workshop is in charge with: tied to the story's
+ * card, the story's player, or picked by hand; '' when none of those says,
+ * and SillyTavern's personas then work as normal. Never the persona in use
+ * or the only user character: those follow the persona, not lead it.
+ * @param {{ userCharacters?: object, cards?: string[], story?: string, pin?: string }} p
+ */
+export function inChargeUser({ userCharacters = {}, cards = anchor.cards, story = anchor.player, pin = '' } = {}) {
+    const map = asMap(userCharacters);
+    for (const c of Array.isArray(cards) ? cards : []) { const tied = userOfCard(map, c); if (tied) return tied; }
+    const fromStory = keyOf(map, story);
+    if (fromStory) return fromStory;
+    return pin && map[pin] ? pin : '';
 }

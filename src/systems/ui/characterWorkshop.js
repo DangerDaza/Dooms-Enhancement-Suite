@@ -86,6 +86,7 @@ import { applyPopupLayout } from './settingsRail.js';
 import { DIALOGUE, cleanDialogue } from '../../utils/exampleDialogue.js';
 import { cardsOf, setCardsOf, cardOptions } from '../../utils/activeUser.js';
 import { withOf, cleanWith, withChoices, relationshipFor } from '../../utils/characterWith.js';
+import { syncPersona } from '../integration/personaSync.js';
 
 /**
  * Runs a save function, surfacing failures instead of silently discarding
@@ -1795,6 +1796,7 @@ function renderIdentity() {
         renderPronounChips();
         renderLinkedPersonaSelect();
         renderPlayedCards();
+        renderActiveButton();
         // Show pronouns in the preview slot in place of the relationship label
         $modal.find('#cw-preview-rel').text(draft.pronouns ? `(${draft.pronouns})` : '');
     } else {
@@ -1968,6 +1970,19 @@ function renderPronounChips() {
     } else {
         $custom.val('').prop('hidden', true);
     }
+}
+
+/** The footer button says "Stop being active" on the character who is. */
+function renderActiveButton() {
+    const $btn = $modal?.find('#cw-set-active-persona');
+    if (!$btn || !$btn.length || !draft) return;
+    const active = !!draft.isUser && extensionSettings.activeUserCharacter === draft.name;
+    $btn.html(active
+        ? '<i class="fa-solid fa-user-xmark"></i> Stop being active'
+        : '<i class="fa-solid fa-user-check"></i> Set as active persona');
+    $btn.attr('title', active
+        ? 'Let go: SillyTavern\'s personas work as normal again'
+        : 'Set as active: SillyTavern\'s persona is switched to this character and kept so (one is made if none has this name), the narrator gets this Workshop description in place of the persona\'s, and they show in the Present Characters Panel');
 }
 
 function renderLinkedPersonaSelect() {
@@ -2613,47 +2628,51 @@ function bindStaticListeners() {
         renderPlayedCards();
     });
 
-    // "Set as active persona" footer button — flips DES's activeUserCharacter,
-    // forces "Show User in PCP" on so the card actually appears, and (if
-    // linked to a ST persona) calls SillyTavern's persona switch flow.
+    // "Set as active persona" footer button. Makes this user character the
+    // Workshop's active one, which puts the Workshop in charge of who the
+    // player is: SillyTavern's persona is switched to match (made if there
+    // is none of that name) and kept so, and the narrator gets the Workshop
+    // description in place of the persona's (src/systems/integration/
+    // personaSync.js). Pressed on the character already active, it lets go,
+    // and SillyTavern's personas work as normal again.
     $modal.on('click.cw', '#cw-set-active-persona', function () {
         if (!draft || !draft.isUser) return;
-        try {
-            extensionSettings.activeUserCharacter = draft.name;
-            // Picking "Set as active" implies the user wants to see them in
-            // the panel — flip the master toggle on so the card renders even
-            // if it had been disabled in Settings.
-            extensionSettings.showUserInPCP = true;
-            saveSettings();
-            // Reflect the toggle change in the settings UI if it's open.
-            try { $('#rpg-pb-show-user').prop('checked', true); } catch (e) {}
-        } catch (e) {}
-        // If the user character is linked to a persona, fire ST's persona
-        // switch. Implementations vary across ST versions, so try the
-        // common entry points and silently fall through.
-        const linked = draft.linkedPersona || '';
-        if (linked) {
-            try {
-                if (typeof window.setUserAvatar === 'function') {
-                    window.setUserAvatar(linked);
-                } else if (power_user && typeof power_user.persona_set === 'function') {
-                    power_user.persona_set(linked);
-                } else {
-                    // Fallback: dispatch a click on the persona's avatar in the
-                    // Personas panel so ST's own handler picks it up.
-                    const sel = `[data-pa-avatar="${linked}"], [data-avatar-file="${linked}"]`;
-                    const el = document.querySelector(sel);
-                    if (el) el.click();
-                }
-            } catch (e) {
-                console.warn('[Dooms Tracker] Failed to switch ST persona:', e);
-            }
+        const name = draft.name;
+        if (!extensionSettings.userCharacters?.[name]) {
+            try { window.toastr?.warning('Save this character first, then set them as active.', 'Character Workshop', { timeOut: 4000 }); } catch (e) {}
+            return;
         }
+        const letGo = extensionSettings.activeUserCharacter === name;
         try {
-            if (window.toastr) window.toastr.success(`Active user character set to "${draft.name}".`, 'Character Workshop', { timeOut: 3000 });
+            if (letGo) {
+                extensionSettings.activeUserCharacter = null;
+            } else {
+                extensionSettings.activeUserCharacter = name;
+                // Picking "Set as active" implies the user wants to see them in
+                // the panel: the master toggle goes on so the card renders.
+                extensionSettings.showUserInPCP = true;
+                try { $('#rpg-pb-show-user').prop('checked', true); } catch (e) {}
+            }
+            saveSettings();
+        } catch (e) {}
+        renderActiveButton();
+        Promise.resolve(syncPersona({ quiet: true })).then(() => {
+            if (draft && draft.isUser && draft.name === name) {
+                draft.linkedPersona = extensionSettings.userCharacters?.[name]?.linkedPersona || draft.linkedPersona || '';
+                try { renderLinkedPersonaSelect(); } catch (e) {}
+            }
+        }).catch(() => {});
+        try {
+            if (window.toastr) window.toastr.success(letGo
+                ? `"${name}" is no longer the active character. SillyTavern's personas work as normal again.`
+                : `"${name}" is the active character. The persona follows them, and the narrator gets their Workshop description.`,
+            'Character Workshop', { timeOut: 4000 });
         } catch (e) {}
         // Re-render the PCP so the user-card shows up with the new active.
         try { updatePortraitBar(); } catch (e) {}
+    });
+    window.addEventListener('dooms:active-user-changed', () => {
+        try { renderActiveButton(); updatePortraitBar(); } catch (e) {}
     });
 
     // Custom-color dropper — opens the native color picker sheet.
