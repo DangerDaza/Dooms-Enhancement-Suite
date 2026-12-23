@@ -42,6 +42,7 @@ import { normalizeLook } from './chapterScreens.js';
 import { resolveThemeCss } from '../ui/themePalettes.js';
 import { makeCastView } from './castView.js';
 import { makeDesKeeper } from './castKeeper.js';
+import { makeDesExtras } from './desExtras.js';
 import { makeSidePages, NARROW } from './sidePages.js';
 import { makeGestures, normalizeGesturePrefs } from './gestures.js';
 import { makeClearView } from './clearView.js';
@@ -174,9 +175,12 @@ export function initDoomScroll() {
         },
     });
 
+    const extras = makeDesExtras({ ctx });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
+    extras.start();
+
     const view = makeChapterView({
         st,
-        tools: [castView],
+        tools: [castView, extras],
         look: { get: () => doomScrollSettings().look, set: (v) => { doomScrollSettings().look = normalizeLook(v); saveSettings(); } },
         ownScreen: () => ownScreen(),
     });

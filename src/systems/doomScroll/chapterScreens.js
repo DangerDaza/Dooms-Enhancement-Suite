@@ -44,6 +44,9 @@ export const kindOf = (m) => (m.is_user ? 'own' : m.is_system ? 'note' : 'reply'
 export const toolCalls = (m) => !!(m && m.is_system && m.extra && Array.isArray(m.extra.tool_invocations));
 
 /** The text a message shows: a translation when SillyTavern has put one beside it. */
+/** The line over a read-only chat that is shown a page at a time. */
+export const readProgress = (shown, total) => `Showing the first ${shown} of ${total} messages.`;
+
 export const shownText = (m) => (m.extra && typeof m.extra.display_text === 'string' ? m.extra.display_text : String(m.mes ?? ''));
 
 /** The model's own thinking, when it sent any. */
@@ -197,7 +200,7 @@ export function versionsOf(m) {
  * A whole message, as it first goes on the page.
  * @param {object} [state]  as for footHtml, plus `streaming`; `parts` when the caller has read the message already
  */
-export function messageHtml(m, i, cast, { streaming = false, last = false, open = false, confirming = false, canSwipe = false, locked = false, parts = null, teller = '', tools = '', more = '', again = false } = {}) {
+export function messageHtml(m, i, cast, { streaming = false, last = false, open = false, confirming = false, canSwipe = false, locked = false, parts = null, teller = '', tools = '', more = '', again = false, before = '', after = '' } = {}) {
     const kind = kindOf(m);
     const body = (parts || partsOf(m, cast, { streaming, teller })).map(p => p.html).join('');
     const foot = `<div class="ds-msg-foot">${footHtml({ i, kind, last, open, confirming, canSwipe, locked, versions: versionsOf(m), tools, more, again })}</div>`;
@@ -208,7 +211,8 @@ export function messageHtml(m, i, cast, { streaming = false, last = false, open 
     }
     const thoughts = thoughtsOf(m);
     const note = kind === 'note' && !toolCalls(m) ? '<span class="ds-note-tag">Not sent to the AI</span>' : '';    // a tool's calls (a dice roll) are sent, as the call and its answer
-    return `<article class="ds-msg ds-msg-${kind}" ${at}>${thoughts ? thoughtsHtml(thoughts) : ''}${note}<div class="ds-msg-body">${body}</div>${foot}</article>`;
+    // DES's own extras for a message (a roll's box before it, the scene header after it): what the tools' extrasHtml answer, kept up to date by chapterView.js
+    return `<article class="ds-msg ds-msg-${kind}" ${at}>${thoughts ? thoughtsHtml(thoughts) : ''}${note}<div class="ds-msg-before">${before}</div><div class="ds-msg-body">${body}</div><div class="ds-msg-after">${after}</div>${foot}</article>`;
 }
 
 /** A message being edited: its text as written, in a box. */
