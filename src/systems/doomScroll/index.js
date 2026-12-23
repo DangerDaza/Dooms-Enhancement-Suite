@@ -40,6 +40,8 @@ import { makeNoticeReader } from './stNotices.js';
 import { useCleaner, sillyTavernCleaner } from './richHtml.js';
 import { normalizeLook } from './chapterScreens.js';
 import { resolveThemeCss } from '../ui/themePalettes.js';
+import { makeCastView } from './castView.js';
+import { makeDesKeeper } from './castKeeper.js';
 
 const LOG = '[Doom Scroll]';
 
@@ -118,8 +120,20 @@ export function initDoomScroll() {
     let own = false;          // SillyTavern's own chat screen was asked for: stays until Doom Scroll is asked for again
     let signature = '';
 
+    // Cast View: a column beside the chat (a row of faces on a phone), fed from DES's own tracker.
+    const keeper = makeDesKeeper({ ctx, library: () => libraryFromDes() });
+    const castView = makeCastView({
+        keeper,
+        play: { current: () => ({ library: libraryFromDes() }) },
+        place: {
+            get: () => { try { const v = localStorage.getItem('ds-cast-open'); return v === null ? null : v === '1'; } catch (e) { return null; } },
+            set: (v) => { try { localStorage.setItem('ds-cast-open', v ? '1' : '0'); } catch (e) { /* no storage */ } },
+        },
+    });
+
     const view = makeChapterView({
         st,
+        tools: [castView],
         look: { get: () => doomScrollSettings().look, set: (v) => { doomScrollSettings().look = normalizeLook(v); saveSettings(); } },
         ownScreen: () => ownScreen(),
     });
@@ -218,11 +232,12 @@ export function initDoomScroll() {
 
     const c = ctx();
     const on = (name, fn) => { const type = c.eventTypes && c.eventTypes[name]; if (type) c.eventSource.on(type, fn); };
-    on('CHAT_CHANGED', () => refresh());
-    on('MESSAGE_RECEIVED', () => setTimeout(charactersChanged, 0));    // DES's tracker may have named someone new or given them a colour
+    on('CHAT_CHANGED', () => { refresh(); keeper.opened(); });
+    on('MESSAGE_RECEIVED', () => { keeper.replied(); setTimeout(charactersChanged, 0); });    // DES's tracker may have named someone new or given them a colour
     on('CHARACTER_MESSAGE_RENDERED', () => setTimeout(charactersChanged, 0));
     on('SETTINGS_UPDATED', () => setTimeout(charactersChanged, 0));
-    window.addEventListener('dooms:theme-applied', paint);    // theme.js applyTheme: the theme or the UI setup changed
+    window.addEventListener('dooms:theme-applied', paint);
+    window.addEventListener('dooms:present-changed', () => keeper.changed());    // DES's Present Characters list may have changed    // theme.js applyTheme: the theme or the UI setup changed
 
     refresh();
 
@@ -242,5 +257,6 @@ export function initDoomScroll() {
         back: () => view.back(),
         escape: () => view.escape(),
         view,
+        castView,
     };
 }

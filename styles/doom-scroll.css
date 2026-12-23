@@ -51,6 +51,9 @@
     --ds-danger-line: rgba(255, 107, 107, 0.4);
 
     --ds-code: color-mix(in srgb, var(--ds-theme-text) 9%, transparent);
+    --ds-info: color-mix(in srgb, var(--ds-theme-border) 70%, var(--ds-theme-text));    /* neither good nor bad, only different */
+    --ds-cv-scrim: color-mix(in srgb, var(--ds-theme-bg) 80%, #000);                    /* behind a name or a word written over a picture */
+    --ds-cv-on-pic: color-mix(in srgb, var(--ds-theme-text) 90%, #fff);                  /* that name, that word */
     --ds-em: currentColor;
 
     --ds-cc-narrator: var(--cb-narrator-color, #999999);
@@ -431,3 +434,233 @@ body.ds-open #ds-back { display: none; }
 /* A chapter's chat is being opened: the tap was taken, wait a moment */
 #ds-root.ds-opening { cursor: progress; }
 #ds-root.ds-opening .ds-body { opacity: 0.55; pointer-events: none; }
+
+/* == Cast View ==
+   From Dooms World Engine's cast-view.css (see docs/from-dwe.md), renamed dwe- to ds-. */
+
+/* Cast View (src/castView.js, src/castViewScreens.js): the scene and who is
+   in it, as portrait cards. A column to the left of the chat on a wide screen (the
+   right edge is where the D button waits, and where other panels open); a
+   row of faces between the messages and the message box on a narrow one, where
+   a swipe from the left also brings it in as a page of its own. Part of
+   doom-scroll.css. Every class starts with ds-cv. No colour is
+   named here: each one is a --ds-… variable from the top of this sheet, and a
+   character's own colour arrives on their card as --ds-char.
+
+   The panel lives inside the chapter's frame (.ds-chapter), in
+   .ds-ch-main beside the messages; data-cv on the frame says whether it
+   is unfolded ("open") or folded away ("closed").
+
+   Nothing here moves on its own while a reply is written: the one who is
+   speaking gets a still ring, not a pulse. */
+
+.ds-chapter {
+    --ds-cv-w: 284px;       /* the column, on a wide screen */
+    --ds-cv-face-w: 44px;   /* a face in the row, on a narrow one */
+    --ds-cv-face-h: 56px;
+    --ds-cv-row: 69px;      /* the row's height: a face, the room above and below it, and its top edge */
+}
+
+/* The button in the chapter's header is a chapter tool's button (ds-ch-tool, chapter.css); its number is drawn quieter than a count of new things */
+.ds-chapter .ds-cv-badge { border: 1px solid var(--ds-line-strong); background: var(--ds-raised); color: var(--ds-text); font-variant-numeric: tabular-nums; }
+
+/* ── Narrow screens: a row of faces ─────────────────────────────────────── */
+.ds-chapter[data-cv] .ds-ch-main { flex-direction: column; }
+.ds-chapter[data-cv="closed"] .ds-cv { display: none; }
+.ds-cv { position: relative; flex: none; display: flex; min-width: 0; border-top: 1px solid var(--ds-line); background: var(--ds-bar); }
+.ds-cv-head { display: none; }
+.ds-cv-scroll { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
+.ds-cv-cards { display: flex; gap: 6px; }
+.ds-cv .ds-cv-was, .ds-cv .ds-cv-was-toggle { display: none; }    /* on a narrow screen those who were here earlier are in the sheet */
+.ds-chapter[data-cv="open"] .ds-ch-latest { bottom: calc(var(--ds-cv-row) + 10px); }
+
+/* The scene: what the tracker last said of it. In the row, a tile of three short lines. */
+.ds-cv-scene { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 108px; height: var(--ds-cv-face-h); margin: 0; padding: 3px 8px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-raised); color: var(--ds-text); font: inherit; font-size: 0.72em; line-height: 1.3; text-align: left; cursor: pointer; overflow: hidden; }
+.ds-cv-scene:hover, .ds-cv-scene:focus-visible, .ds-cv-scene[aria-expanded="true"] { border-color: var(--ds-accent); }
+.ds-cv-scene[hidden] { display: none; }
+.ds-cv-fact { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv-fact:nth-child(n+4), .ds-cv-fact-label, .ds-cv-scene-more { display: none; }
+.ds-cv-scene-word { font-weight: 600; }
+.ds-cv-scene-none { color: var(--ds-muted); white-space: normal; }
+
+/* A card: a face, a name and a word. The row shows the face alone. */
+.ds-cv-card { position: relative; flex: none; display: block; width: var(--ds-cv-face-w); height: var(--ds-cv-face-h); margin: 0; padding: 0; border: 0; border-bottom: 3px solid var(--ds-char, var(--ds-line-strong)); border-radius: 8px; background: var(--ds-cc-pic); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.ds-cv-pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; }
+.ds-cv-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 15%; }
+.ds-cv-letter { color: var(--ds-char, var(--ds-cc-letter)); font-size: 1.35em; font-weight: 600; line-height: 1; }
+.ds-cv-name, .ds-cv-tag { display: none; }
+.ds-cv-card.ds-cv-speaking { box-shadow: 0 0 0 2px var(--ds-char, var(--ds-accent)); }
+.ds-cv-card.ds-cv-arriving { box-shadow: 0 0 0 2px var(--ds-info); }
+.ds-cv-card[aria-current="true"] { box-shadow: 0 0 0 2px var(--ds-accent); }
+.ds-cv-stranger { border-bottom-style: dashed; }
+.ds-cv-plus { flex: none; width: var(--ds-cv-face-w); height: var(--ds-cv-face-h); margin: 0; padding: 0; border: 1px dashed var(--ds-line-strong); border-radius: 8px; background: none; color: var(--ds-muted); font: inherit; font-size: 1.4em; line-height: 1; cursor: pointer; }
+.ds-cv-plus:hover, .ds-cv-plus:focus-visible, .ds-cv-plus[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+
+/* ── The sheet: one character, or bringing someone in ───────────────────── */
+.ds-cv-sheet { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 3; display: flex; flex-direction: column; max-height: min(54dvh, 520px); border-top: 1px solid var(--ds-line-strong); border-radius: 14px 14px 0 0; background: var(--ds-surface); box-shadow: var(--ds-shadow); overflow: hidden; }
+.ds-cv-sheet-in { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ds-cv-sheet-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 12px 10px 8px 12px; }
+.ds-cv-pic-big { flex: none; width: 60px; height: 77px; border-bottom: 3px solid var(--ds-char, var(--ds-line-strong)); border-radius: 8px; background: var(--ds-cc-pic); }
+.ds-cv-pic-big .ds-cv-letter { font-size: 1.8em; }
+.ds-cv-who { flex: 1; min-width: 0; padding-top: 2px; }
+.ds-cv-sheet-name { margin: 0; color: var(--ds-char, var(--ds-text)); font-family: inherit; font-size: 1.12em; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.ds-cv-manage .ds-cv-sheet-name { color: var(--ds-text); }
+.ds-cv .ds-cv-meta { margin: 3px 0 0; color: var(--ds-muted); font-size: 0.85em; line-height: 1.35; }
+.ds-cv-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -4px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-muted); font: inherit; line-height: 1; cursor: pointer; }
+.ds-cv-x:hover, .ds-cv-x:focus-visible { background: var(--ds-hover); color: var(--ds-text); }
+.ds-cv-sheet-body { flex: 1; min-height: 0; padding: 0 12px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; font-size: 0.93em; line-height: 1.5; overflow-wrap: anywhere; }
+.ds-cv .ds-cv-about p { margin: 0 0 8px; }
+.ds-cv-looks h4, .ds-cv-sub { margin: 12px 0 4px; color: var(--ds-muted); font-family: inherit; font-size: 0.78em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.ds-cv .ds-cv-none { margin: 0 0 8px; color: var(--ds-muted); }
+.ds-cv-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; }
+.ds-cv-stat { margin: 0; padding: 5px 4px; border: 1px solid var(--ds-line); border-radius: 8px; text-align: center; }
+.ds-cv-stat dt { color: var(--ds-muted); font-size: 0.72em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ds-cv-stat dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ds-cv-mod { margin-left: 4px; color: var(--ds-muted); font-size: 0.85em; font-weight: 500; }
+.ds-cv-sheet-foot { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--ds-line); }
+.ds-cv-sheet-foot .ds-btn { flex: 1 1 auto; }
+.ds-cv-detail > .ds-error, .ds-cv-error > .ds-error { margin: 0 12px 8px; }
+.ds-cv .ds-cv-find { flex: none; width: auto; margin: 0 12px 8px; }
+
+/* What the tracker says: of one character, or of the scene */
+.ds-cv-now { display: grid; gap: 6px; margin: 0 0 12px; padding: 9px 10px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-raised); }
+.ds-cv-now-row { display: grid; grid-template-columns: minmax(0, 5.2em) minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.ds-cv-now dt { color: var(--ds-muted); font-size: 0.78em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv-now dd { margin: 0; overflow-wrap: anywhere; }
+.ds-cv-thinks dd { font-style: italic; }
+
+/* The scene's sheet: what is tracked, as tick boxes */
+.ds-cv .ds-cv-keeps { margin-top: 14px; }
+.ds-cv-fields { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.ds-cv .ds-cv-field { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin: 0; padding: 4px 11px 4px 9px; border: 1px solid var(--ds-line); border-radius: 999px; cursor: pointer; }
+.ds-cv .ds-cv-field-on { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
+.ds-cv-add-field { display: flex; gap: 8px; margin-top: 10px; }
+.ds-cv .ds-cv-add-field .ds-input { flex: 1; min-width: 0; width: auto; margin: 0; }
+.ds-cv .ds-cv-keeps-note { margin: 10px 0 0; }
+
+/* A line in the sheet's lists: a small face and a name */
+.ds-cv-rows { display: grid; gap: 2px; }
+.ds-cv-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 3px 8px 3px 4px; border: 0; border-radius: 8px; background: none; color: var(--ds-text); font: inherit; text-align: left; cursor: pointer; }
+.ds-cv-row:hover, .ds-cv-row:focus-visible { background: var(--ds-hover); }
+.ds-cv-row:disabled { opacity: 0.55; cursor: wait; }
+.ds-cv-pic-small { flex: none; width: 30px; height: 38px; border-bottom: 2px solid var(--ds-char, var(--ds-line-strong)); border-radius: 6px; background: var(--ds-cc-pic); }
+.ds-cv-pic-small .ds-cv-letter { font-size: 1em; }
+.ds-cv-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-cv-row-note { flex: none; color: var(--ds-muted); font-size: 0.82em; }
+.ds-cv .ds-cv-from { margin-top: 16px; }
+
+/* While the message box is being typed in on a phone the row steps aside: the keyboard has left little room. */
+@media (max-width: 999px) and (pointer: coarse) {
+    .ds-chapter[data-cv-typing] .ds-cv { display: none; }
+    .ds-chapter[data-cv-typing] .ds-ch-latest { bottom: 10px; }
+    .ds-chapter[data-cv-full][data-cv-typing] .ds-ch-main { padding-bottom: 0; }    /* no row to keep room for (the whole-screen page, below) */
+}
+
+/* ── Wide screens: a column of portrait cards beside the chat ───────────── */
+@media (min-width: 1000px) {
+    .ds-chapter[data-cv] .ds-ch-main { flex-direction: row; }
+    .ds-chapter[data-cv="open"] .ds-ch-latest { bottom: 10px; left: calc(50% + var(--ds-cv-w) / 2); }
+    .ds-cv { order: -1; flex-direction: column; width: var(--ds-cv-w); border-top: 0; border-right: 1px solid var(--ds-line); }
+    .ds-cv-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 10px 6px 14px; }
+    .ds-cv-title { margin: 0; color: var(--ds-muted); font-family: inherit; font-size: 0.78em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+    .ds-cv-count { flex: 1; min-width: 0; color: var(--ds-faint); font-size: 0.82em; white-space: nowrap; }
+    .ds-cv-add { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin: 0; padding: 4px 10px; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-small); background: var(--ds-raised); color: var(--ds-text); font: inherit; font-size: 0.86em; font-weight: 500; white-space: nowrap; cursor: pointer; }
+    .ds-cv-add:hover, .ds-cv-add:focus-visible { background: var(--ds-pressed); }
+    .ds-cv-add[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+    .ds-cv-scroll { display: block; min-height: 0; padding: 4px 12px 14px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; touch-action: pan-y; }
+    .ds-cv-scene { display: grid; gap: 4px; width: 100%; height: auto; margin: 0 0 10px; padding: 9px 10px; border-radius: 10px; font-size: 0.86em; line-height: 1.35; }
+    .ds-cv-fact, .ds-cv-fact:nth-child(n+4) { display: grid; grid-template-columns: minmax(0, 5.2em) minmax(0, 1fr); gap: 10px; align-items: baseline; white-space: normal; }
+    .ds-cv-fact-label { display: block; color: var(--ds-muted); font-size: 0.82em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ds-cv-fact-value { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+    .ds-cv-scene-more { display: block; color: var(--ds-muted); font-size: 0.86em; }
+    .ds-cv-scene-empty { grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; }
+    .ds-cv-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .ds-cv-card { width: auto; height: auto; aspect-ratio: 100 / 128; border-radius: 10px; }
+    .ds-cv-letter { font-size: 2.4em; }
+    .ds-cv-name { display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 20px 8px 5px; background: linear-gradient(transparent, var(--ds-cv-scrim)); color: var(--ds-cv-on-pic); font-size: 0.86em; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ds-cv-tag { display: block; position: absolute; top: 6px; left: 6px; max-width: calc(100% - 12px); padding: 2px 7px; border-radius: 999px; background: var(--ds-cv-scrim); color: var(--ds-cv-on-pic); font-size: 0.64em; font-weight: 700; letter-spacing: 0.06em; line-height: 1.4; text-transform: uppercase; }
+    .ds-cv-you .ds-cv-tag { background: var(--ds-accent-fill); color: var(--ds-on-accent); }
+    .ds-cv-arriving .ds-cv-tag { background: var(--ds-info); color: var(--ds-bg); }
+    .ds-cv-speaking .ds-cv-tag { background: var(--ds-char, var(--ds-accent-fill)); color: var(--ds-bg); }
+    .ds-cv .ds-cv-plus { display: none; }
+    .ds-cv .ds-cv-was-toggle { display: block; width: 100%; margin: 14px 0 8px; padding: 6px 2px; border: 0; border-top: 1px solid var(--ds-line); background: none; color: var(--ds-muted); font: inherit; font-size: 0.82em; font-weight: 600; text-align: left; cursor: pointer; }
+    .ds-cv .ds-cv-was-toggle::after { content: "\203A"; float: right; font-size: 1.3em; line-height: 0.9; }
+    .ds-cv .ds-cv-was-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+    .ds-cv .ds-cv-was-toggle:hover, .ds-cv .ds-cv-was-toggle:focus-visible { color: var(--ds-text); }
+    .ds-cv .ds-cv-was { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .ds-cv-was .ds-cv-card { opacity: 0.62; border-radius: 8px; }
+    .ds-cv-was .ds-cv-card:hover, .ds-cv-was .ds-cv-card:focus-visible, .ds-cv-was .ds-cv-card[aria-current="true"] { opacity: 1; }
+    .ds-cv-was .ds-cv-name { padding: 14px 5px 4px; font-size: 0.72em; }
+    .ds-cv-was .ds-cv-letter { font-size: 1.6em; }
+    .ds-cv-sheet { position: static; flex: none; max-height: 64%; border-radius: 0; box-shadow: none; }
+    .ds-cv-facts-few { display: none; }    /* the panel shows these, just above */
+}
+
+/* ── The whole screen: Cast View as a page of its own ─────────────────────
+   On a narrow screen a swipe from the left brings the panel in over the chat
+   (src/sidePages.js slides it; side-pages.css is the page's shell: where it
+   stands and how it moves). The panel is the same element: while it is the
+   page it carries ds-side, and the chapter's frame data-cv-full. Here it is
+   laid out to be scrolled through: the scene in full, then a large card for
+   everyone in it, each saying what the tracker last said of them. */
+.ds-chapter[data-cv-full][data-cv="open"] .ds-ch-main { padding-bottom: var(--ds-cv-row); }    /* the row's room is kept while its faces are up on the page, so the chat under it doesn't jump */
+.ds-chapter[data-cv] .ds-cv.ds-side[data-slide] { display: flex; }    /* also while the row is folded away or stepped aside for the keyboard */
+.ds-cv-full-x { display: none; }
+.ds-cv.ds-side { flex-direction: column; border-top: 0; background: var(--ds-bg); }
+.ds-cv.ds-side .ds-cv-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px max(8px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--ds-line); background: var(--ds-bar); }
+.ds-cv.ds-side .ds-cv-title { margin: 0; color: var(--ds-text); font-family: inherit; font-size: 1.05em; font-weight: 650; line-height: 1.3; white-space: nowrap; }
+.ds-cv.ds-side .ds-cv-count { flex: 1; min-width: 0; color: var(--ds-muted); font-size: 0.86em; white-space: nowrap; }
+.ds-cv.ds-side .ds-cv-add { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; margin: 0; padding: 4px 12px; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-small); background: var(--ds-raised); color: var(--ds-text); font: inherit; font-size: 0.9em; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ds-cv.ds-side .ds-cv-add[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+.ds-cv.ds-side .ds-cv-full-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-muted); font: inherit; font-size: 1.05em; line-height: 1; cursor: pointer; }
+.ds-cv.ds-side .ds-cv-full-x:focus-visible { background: var(--ds-hover); color: var(--ds-text); }
+.ds-cv.ds-side .ds-cv-scroll { flex: 1; display: block; min-height: 0; padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; touch-action: pan-y; }
+.ds-cv.ds-side .ds-cv-plus { display: none; }    /* "Bring in" is in the head */
+/* the scene, every fact on a line of its own */
+.ds-cv.ds-side .ds-cv-scene { display: grid; gap: 5px; width: 100%; height: auto; margin: 0 0 12px; padding: 11px 12px; border-radius: 12px; font-size: 0.92em; line-height: 1.4; }
+.ds-cv.ds-side .ds-cv-fact, .ds-cv.ds-side .ds-cv-fact:nth-child(n+4) { display: grid; grid-template-columns: minmax(0, 5.4em) minmax(0, 1fr); gap: 10px; align-items: baseline; white-space: normal; }
+.ds-cv.ds-side .ds-cv-fact-label { display: block; color: var(--ds-muted); font-size: 0.82em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv.ds-side .ds-cv-fact-value { overflow-wrap: anywhere; }
+.ds-cv.ds-side .ds-cv-scene-more { display: block; color: var(--ds-muted); font-size: 0.86em; }
+.ds-cv.ds-side .ds-cv-scene-empty { grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; }
+/* everyone in the scene: a large card each, the picture beside the name and what the tracker said */
+.ds-cv.ds-side .ds-cv-here { display: grid; gap: 10px; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 12px; width: auto; height: auto; min-height: 133px; padding: 0 12px 0 0; border: 1px solid var(--ds-line); border-bottom: 3px solid var(--ds-char, var(--ds-line-strong)); border-radius: 12px; background: var(--ds-surface); color: var(--ds-text); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-pic { grid-column: 1; grid-row: 1 / -1; align-self: stretch; min-height: 130px; background: var(--ds-cc-pic); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-letter { font-size: 2.6em; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-name { display: block; grid-column: 2; grid-row: 1; padding-top: 10px; color: var(--ds-char, var(--ds-text)); font-size: 1.1em; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-tag { display: inline-block; grid-column: 2; grid-row: 2; justify-self: start; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--ds-line-strong); border-radius: 999px; color: var(--ds-muted); font-size: 0.68em; font-weight: 700; letter-spacing: 0.06em; line-height: 1.5; text-transform: uppercase; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-you .ds-cv-tag { border-color: var(--ds-accent-fill); background: var(--ds-accent-fill); color: var(--ds-on-accent); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-arriving .ds-cv-tag { border-color: var(--ds-info); color: var(--ds-info); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-speaking .ds-cv-tag { border-color: var(--ds-char, var(--ds-accent)); color: var(--ds-char, var(--ds-accent)); }
+.ds-cv-told { display: none; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-told { display: grid; align-content: start; gap: 4px; grid-column: 2; grid-row: 3; padding: 8px 0 11px; font-size: 0.9em; line-height: 1.4; }
+.ds-cv-told-row { display: grid; grid-template-columns: minmax(0, 4.6em) minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.ds-cv-told-label { color: var(--ds-muted); font-size: 0.8em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv-told-value { overflow-wrap: anywhere; }
+.ds-cv-told .ds-cv-thinks .ds-cv-told-value { font-style: italic; }
+/* those who were here earlier: smaller cards under a line that unfolds them, as on a wide screen */
+.ds-cv.ds-side .ds-cv-was-toggle { display: block; width: 100%; min-height: 44px; margin: 16px 0 8px; padding: 8px 2px; border: 0; border-top: 1px solid var(--ds-line); background: none; color: var(--ds-muted); font: inherit; font-size: 0.86em; font-weight: 600; text-align: left; cursor: pointer; }
+.ds-cv.ds-side .ds-cv-was-toggle::after { content: "\203A"; float: right; font-size: 1.3em; line-height: 0.9; }
+.ds-cv.ds-side .ds-cv-was-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+.ds-cv.ds-side .ds-cv-was { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-card { width: auto; height: auto; aspect-ratio: 100 / 128; opacity: 0.7; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-card[aria-current="true"] { opacity: 1; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-letter { font-size: 1.7em; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-name { display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 5px 4px; background: linear-gradient(transparent, var(--ds-cv-scrim)); color: var(--ds-cv-on-pic); font-size: 0.74em; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a sheet comes up from the foot of the page, over the cards */
+.ds-cv.ds-side .ds-cv-sheet { top: auto; bottom: 0; max-height: 84%; }
+
+/* Someone new steps in, once. */
+@media (prefers-reduced-motion: no-preference) {
+    .ds-cv-new { animation: ds-cv-in 0.45s ease-out; }
+    @keyframes ds-cv-in { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+}
+
+/* A UI setup's shapes reach Cast View too. */
+body[data-dooms-ui] #ds-root .ds-cv-card,
+body[data-dooms-ui] #ds-root .ds-cv-scene,
+body[data-dooms-ui] #ds-root .ds-cv-sheet-in { border-radius: var(--ds-radius-small); }
+/* DES's tracker names its own fields, some longer than the scene tracker's ("Relationship", "Appearance"): give the label room. */
+#ds-root .ds-cv-now-row { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+#ds-root .ds-cv-now dt { white-space: nowrap; max-width: 9.5em; }

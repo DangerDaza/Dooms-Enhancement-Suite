@@ -45,7 +45,7 @@ function chromium() {
 
 /** The stand-in model: streams each reply in `replies` a few letters at a time; `fail` answers the next one with an error. */
 function standIn() {
-    const state = { replies: [], fallback: 'Nothing stirs.', fail: null, requests: 0 };
+    const state = { replies: [], fallback: 'Nothing stirs.', fail: null, requests: 0, aside: '' };
     const server = http.createServer((req, res) => {
         let body = '';
         req.on('data', (c) => { body += c; });
@@ -53,6 +53,13 @@ function standIn() {
             if (req.url.endsWith('/models')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'mock' }] })); return; }
             state.requests++;
             if (state.fail) { const f = state.fail; state.fail = null; res.writeHead(f.status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: f.message } })); return; }
+            let asked = {};
+            try { asked = JSON.parse(body || '{}'); } catch { /* not JSON */ }
+            if (!asked.stream) {    // a request outside the chat (DES asking for its tracker data apart): answered apart, never taking a queued reply
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: state.aside || '' } }] }));
+                return;
+            }
             const text = state.replies.length ? state.replies.shift() : state.fallback;
             res.writeHead(200, { 'Content-Type': 'text/event-stream' });
             for (let i = 0; i < text.length; i += 6) {
@@ -176,6 +183,36 @@ async function main() {
         console.log('ok  a failed reply says so:', (await page.locator('#ds-root .ds-ch-failed .ds-fail').innerText()).split('\n')[0]);
         await page.click('#ds-root [data-action="chapter-fail-dismiss"]').catch(() => {});
 
+        // Cast View: DES's tracker says who is here and what the scene is like.
+        await page.evaluate(async (b) => {
+            const { lastGeneratedData } = await import(`${b}/core/state.js`);
+            const { getActiveKnownCharacters } = await import(`${b}/core/persistence.js`);
+            getActiveKnownCharacters().Tobin = { emoji: '🧔' };
+            lastGeneratedData.characterThoughts = JSON.stringify({ characters: [{ name: 'Mara', emoji: '🗡️', thoughts: { content: 'He came back. Good.' }, relationship: 'Friend', details: { appearance: 'Wet cloak, a scar on one cheek' } }] });
+            lastGeneratedData.infoBox = JSON.stringify({ location: { value: 'The Drowned Lantern' }, time: { start: '21:00', end: '21:30' }, weather: { emoji: '🌧️', forecast: 'Heavy rain' } });
+            (await import(`${b}/systems/ui/portraitBar.js`)).updatePortraitBar();
+        }, base);
+        await page.waitForSelector('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]', { timeout: 10000 });
+        assert.match(await page.locator('#ds-root .ds-cv-scene').innerText(), /Drowned Lantern/);
+        await page.click('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]');
+        await page.waitForSelector('#ds-root .ds-cv-detail');
+        assert.match(await page.locator('#ds-root .ds-cv-detail').innerText(), /He came back\. Good\./);
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'cast-view-desktop.png') });
+        await page.click('#ds-root .ds-cv-detail [data-action="cast-hide"]');
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]'));
+        await page.click('#ds-root .ds-cv-add');
+        await page.click('#ds-root .ds-cv-manage [data-action="cast-show"][data-key="Mara"]');
+        await page.waitForSelector('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]');
+        await page.click('#ds-root .ds-cv-manage [data-action="cast-bring"][data-id="Tobin"]');
+        await page.waitForSelector('#ds-root .ds-cv-here .ds-cv-card.ds-cv-arriving[data-key="Tobin"]');
+        const told = await page.evaluate(() => SillyTavern.getContext().extensionPrompts?.dooms_scroll_arrivals?.value || '');
+        assert.match(told, /Tobin has just arrived/, 'the narrator is told who was brought in');
+        model.state.replies.push('Tobin shoulders through the door.');
+        await page.fill('#ds-root .ds-ch-box', 'I wave Tobin over.');
+        await page.click('#ds-root .ds-ch-send');
+        await page.waitForFunction(() => !(SillyTavern.getContext().extensionPrompts?.dooms_scroll_arrivals?.value), null, { timeout: 15000 });
+        console.log('ok  Cast View: the scene, a card\'s details, hide and show again, bring someone in');
+
         // The Doom button's menu: to SillyTavern's own chat, and back.
         await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
         await page.click('.dooms-fab-menu-item[data-action="doom-scroll-own"]');
@@ -192,6 +229,7 @@ async function main() {
         const wide = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#ds-root, #ds-root *')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 391 && r.width > 0 && getComputedStyle(e).visibility !== 'hidden'; }).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${String(e.className).slice(0, 60)} ${Math.round(e.getBoundingClientRect().right)}`) }));
         assert.ok(wide.over.length === 0, `nothing of Doom Scroll runs off the side on a phone: ${JSON.stringify(wide)}`);
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone.png') });
+        assert.ok(await page.locator('#ds-root .ds-cv-here .ds-cv-card').count() >= 1, 'Cast View is a row of faces on a phone');
         console.log('ok  fits a phone');
 
         // DES's theme and UI setup reach it: the cyberpunk theme under Grimoire, then Arcade.
