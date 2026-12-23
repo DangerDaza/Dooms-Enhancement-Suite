@@ -33,7 +33,8 @@
 /** Every panel there is, in the order the settings list them. `left`: it can only be on the left. */
 export const PANELS = [
     { key: 'pcp', name: 'PCP Side panel', about: "Who is here and what the scene is like (Cast View as a whole page)", left: true },
-    { key: 'scene', name: 'Scene', about: "DES's scene header: time, place, weather and the rest the tracker keeps" },
+    { key: 'tracker', name: 'Tracker', about: "The tracker display for each reply, newest first: scroll down for earlier ones. While on, the chat leaves it out" },
+    { key: 'thoughts', name: 'Thoughts', about: "Every character's thoughts for each reply, newest first: scroll down for earlier ones" },
     { key: 'quests', name: 'Quests', about: 'The main quest and the optional ones, edited in place' },
     { key: 'inventory', name: 'Inventory', about: 'The pack and the party pouch (while the inventory is on)' },
 ];
@@ -41,8 +42,11 @@ export const PANELS = [
 const KEYS = new Set(PANELS.map(p => p.key));
 const LEFT_ONLY = new Set(PANELS.filter(p => p.left).map(p => p.key));
 
-/** What a phone starts with: the PCP Side panel on the left; the scene, quests and inventory on the right. */
-export const PANELS_START = { left: { on: true, list: ['pcp'] }, right: { on: true, list: ['scene', 'quests', 'inventory'] } };
+/** What a phone starts with: the PCP Side panel on the left; the tracker, thoughts, quests and inventory on the right. */
+export const PANELS_START = { left: { on: true, list: ['pcp'] }, right: { on: true, list: ['tracker', 'thoughts', 'quests', 'inventory'] } };
+
+/** Panels that were renamed: a saved choice of the old name is the new one ('scene' was the Tracker panel's first form). */
+const RENAMED = { scene: 'tracker' };
 
 /** Reads the choice, dropping anything malformed: unknown panels, a panel twice, a left-only one on the right. */
 export function normalizePanels(raw) {
@@ -51,7 +55,8 @@ export function normalizePanels(raw) {
     const sideOf = (s) => {
         const got = v[s] && typeof v[s] === 'object' ? v[s] : PANELS_START[s];
         const list = [];
-        for (const k of Array.isArray(got.list) ? got.list : []) {
+        for (const was of Array.isArray(got.list) ? got.list : []) {
+            const k = RENAMED[was] || was;
             if (!KEYS.has(k) || seen.has(k) || (s === 'right' && LEFT_ONLY.has(k))) continue;
             seen.add(k);
             list.push(k);
@@ -88,4 +93,10 @@ export function shiftPanel(prefs, key, by) {
     if (j < 0 || j >= list.length) return prefs;
     [list[i], list[j]] = [list[j], list[i]];
     return { ...prefs, [s]: { ...prefs[s], list } };
+}
+
+/** Whether a panel can be swiped to: on a side that holds panels. */
+export function inUse(prefs, key) {
+    const s = whereIs(prefs, key);
+    return !!s && prefs[s].on;
 }

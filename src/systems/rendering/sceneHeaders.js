@@ -669,11 +669,22 @@ export function updateChatSceneHeaders() {
  */
 export function sceneHeaderHtmlForDoomScroll() {
     if (!extensionSettings.enabled) return '';
-    const infoBoxData = extensionSettings.showInfoBox ? (lastGeneratedData.infoBox || committedTrackerData.infoBox) : null;
+    return sceneHeaderHtmlFor(
+        lastGeneratedData.infoBox || committedTrackerData.infoBox,
+        lastGeneratedData.characterThoughts || committedTrackerData.characterThoughts,
+        extensionSettings.quests
+    );
+}
+
+/**
+ * The scene header for any reply's tracker (Doom Scroll's Tracker panel goes back through earlier ones), with the same
+ * settings as the header on the chat. '' when there is nothing to show.
+ */
+export function sceneHeaderHtmlFor(infoBox, characterThoughts, quests) {
     const sceneData = extractSceneData(
-        infoBoxData,
-        extensionSettings.showCharacterThoughts ? (lastGeneratedData.characterThoughts || committedTrackerData.characterThoughts) : null,
-        extensionSettings.showQuests ? extensionSettings.quests : null
+        extensionSettings.showInfoBox ? infoBox : null,
+        extensionSettings.showCharacterThoughts ? characterThoughts : null,
+        extensionSettings.showQuests ? quests : null
     );
     const hasAnyData = sceneData.time || sceneData.date || sceneData.location ||
         sceneData.recentEvents || sceneData.activeQuest ||

@@ -106,12 +106,13 @@ export function wireMobileSettings($ = globalThis.jQuery) {
     if (!$) return;
     const prefs = () => {
         const m = settings().mobile && typeof settings().mobile === 'object' ? settings().mobile : {};
-        return { knock: m.knock !== false, swipes: m.swipes !== false, back: m.back !== false, inChat: m.inChat === 'leave' ? 'leave' : 'stay' };
+        return { knock: m.knock !== false, swipes: m.swipes !== false, up: m.up !== false, back: m.back !== false, inChat: m.inChat === 'leave' ? 'leave' : 'stay' };
     };
     const keep = (change) => { settings().mobile = { ...prefs(), ...change }; saveSettings(); };
     const now = prefs();
     $('#rpg-toggle-mobile-knock').prop('checked', now.knock).off('change.dsMobile').on('change.dsMobile', function () { keep({ knock: $(this).prop('checked') }); });
     $('#rpg-toggle-mobile-swipes').prop('checked', now.swipes).off('change.dsMobile').on('change.dsMobile', function () { keep({ swipes: $(this).prop('checked') }); });
+    $('#rpg-toggle-mobile-up').prop('checked', now.up).off('change.dsMobile').on('change.dsMobile', function () { keep({ up: $(this).prop('checked') }); });
     $('#rpg-toggle-mobile-back').prop('checked', now.back).off('change.dsMobile').on('change.dsMobile', function () {
         const on = $(this).prop('checked');
         keep({ back: on });
@@ -135,7 +136,12 @@ export function wireMobileSettings($ = globalThis.jQuery) {
 function wirePanelSettings($) {
     import('./panelPrefs.js').then(({ PANELS, normalizePanels, whereIs, movePanel, shiftPanel }) => {
         const get = () => normalizePanels(settings().panels);
-        const keep = (next) => { settings().panels = normalizePanels(next); saveSettings(); draw(); };
+        const keep = (next) => {
+            settings().panels = normalizePanels(next);
+            saveSettings();
+            draw();
+            if (running && running.view && running.view.renew) running.view.renew();    // the chat shows again what a panel no longer takes
+        };
         const esc = (v) => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         function draw() {
             const p = get();

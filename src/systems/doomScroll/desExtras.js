@@ -46,7 +46,7 @@ function newestReply(chat) {
  * @param {object} deps
  * @param {() => object} deps.ctx   SillyTavern.getContext
  */
-export function makeDesExtras({ ctx, win = globalThis.window, log = console }) {
+export function makeDesExtras({ ctx, headerElsewhere = () => false, win = globalThis.window, log = console }) {
     let redraw = null;
     let header = '';            // the scene header, worked out once per look at the chat
     let headerAt = -1;
@@ -68,7 +68,9 @@ export function makeDesExtras({ ctx, win = globalThis.window, log = console }) {
             try { before = rollsForReply(i).map(roll => rollCardHtml(roll)).join(''); } catch (err) { log.warn(LOG, 'a roll could not be drawn', err); }
             let after = '';
             const chat = ctx().chat || [];
-            if (!streaming && i === newestReply(chat)) {
+            // the Tracker side panel, while it can be swiped to, takes the header out of the chat (Dazia, 23 Dec 2026:
+            // "enabling those would remove them from the main chat display")
+            if (!streaming && i === newestReply(chat) && !headerElsewhere()) {
                 if (headerAt !== i || !header) { header = sceneHeader(); headerAt = i; }
                 after = header;
             }

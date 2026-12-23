@@ -99,6 +99,12 @@ gone from `chapterFrame` (Dazia's ask); rows or cards moved to DES's settings.
 `src/systems/doomScroll/voiceTool.js` (DES's Voices on Doom Scroll's messages)
 was written for DES.
 
+## Step 7: Tracker and Thoughts panels, no sideways scroll, swipe up
+
+Nothing copied from DWE. `trackerHistory.js`, the Tracker and Thoughts panels in
+`panels.js`, and the swipe up (`RISE`, `isRise` and `on.up` in `gestures.js`,
+which came from DWE in step 3) were written for DES.
+
 ## Later steps
 
 Each later step that brings more of DWE adds its own section here, with the DWE
