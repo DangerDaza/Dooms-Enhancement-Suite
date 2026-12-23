@@ -15,10 +15,11 @@
 
 /**
  * DES draws some of its features into SillyTavern's own chat: a box for each
- * dice roll a reply answers, and the scene header under the newest reply.
+ * dice roll a reply answers, the box for each vital mark a reply reached
+ * (D233, vitalLimits.js), and the scene header under the newest reply.
  * Doom Scroll hides that chat and draws its own, so this tool hands Doom
  * Scroll the same markup, made by DES's own functions (`rollCardHtml`,
- * `sceneHeaderHtmlForDoomScroll`), to put before and after a message's words
+ * `vitalCardHtml`, `sceneHeaderHtmlForDoomScroll`), to put before and after a message's words
  * (chapterView.js `extrasHtml`). DES's styles for them are global, so they
  * look as they do on SillyTavern's chat, and follow the theme and UI setup.
  *
@@ -30,6 +31,7 @@
 
 import { rollsForReply, rollCardHtml, DICE_CHANGED_EVENT } from '../features/diceRolls.js';
 import { sceneHeaderHtmlForDoomScroll } from '../rendering/sceneHeaders.js';
+import { vitalLimitsOn, vitalEventsOf, vitalCardHtml } from '../features/vitalLimits.js';
 
 const LOG = '[Doom Scroll] DES extras';
 
@@ -67,10 +69,14 @@ export function makeDesExtras({ ctx, win = globalThis.window, log = console }) {
             let before = '';
             try { before = rollsForReply(i).map(roll => rollCardHtml(roll)).join(''); } catch (err) { log.warn(LOG, 'a roll could not be drawn', err); }
             let after = '';
+            // The vital marks this reply reached (D233): under its words, as on SillyTavern's chat.
+            if (!streaming) {
+                try { if (vitalLimitsOn()) after = vitalEventsOf(m).map(vitalCardHtml).join(''); } catch (err) { log.warn(LOG, 'a vital box could not be drawn', err); }
+            }
             const chat = ctx().chat || [];
             if (!streaming && i === newestReply(chat)) {
                 if (headerAt !== i || !header) { header = sceneHeader(); headerAt = i; }
-                after = header;
+                after += header;
             }
             return { before, after };
         },
