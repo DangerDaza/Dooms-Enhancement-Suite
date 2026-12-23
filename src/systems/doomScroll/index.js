@@ -49,7 +49,7 @@ import { makeClearView } from './clearView.js';
 import { makePhoneBack, sillyTavernBack } from './phoneBack.js';
 import { makePanels } from './panels.js';
 import { makeVoiceTool } from './voiceTool.js';
-import { normalizePanels } from './panelPrefs.js';
+import { normalizePanels, inUse } from './panelPrefs.js';
 
 const LOG = '[Doom Scroll]';
 
@@ -79,6 +79,8 @@ export const panelPrefs = {
 /** Where in Doom Scroll a swipe from the right may start (the same places a swipe for Cast View may, sidePages.js). */
 const SWIPES_ON = '#ds-root .ds-ch-scroll, #ds-root .ds-ch-head, #ds-root .ds-cv';
 const NOT_ON = '.ds-cv-sheet, .ds-ch-drawer, .ds-ch-options, [role="dialog"]';
+/** Where a swipe up for the Doom button's menu may start: the strip at the bottom (the row of faces, the message box's surround). */
+const RISES_ON = '#ds-root .ds-cv:not(.ds-side), #ds-root .ds-ch-compose';
 /** A tap's own late click lands up to most of a second after the finger is up: the Doom button's menu opens after it, or that click would shut it again. */
 const OPEN_AFTER_MS = 450;
 const QUIET_MS = 600;
@@ -194,7 +196,8 @@ export function initDoomScroll() {
     };
     deckUp();
 
-    const extras = makeDesExtras({ ctx });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
+    const phoneWide = window.matchMedia ? window.matchMedia(NARROW) : null;
+    const extras = makeDesExtras({ ctx, headerElsewhere: () => !!(phoneWide && phoneWide.matches) && mobilePrefs.get().swipes && inUse(panelPrefs.get(), 'tracker') });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
     extras.start();
 
     const view = makeChapterView({
@@ -323,6 +326,13 @@ export function initDoomScroll() {
         doc: document, win: window, prefs: mobilePrefs,
         on: {
             knock: (point) => isDoomScrollOn() && clearView.knock(point),
+            // A swipe up from the bottom strip (the row of faces, around the message box) opens the Doom button's menu
+            // (Dazia, 23 Dec 2026: "a swipe up from the bottom to open the d menu fly out")
+            up(target) {
+                if (!view.mounted() || sidePages.which() || !target || typeof target.closest !== 'function') return;
+                if (!target.closest(RISES_ON) || target.closest(NOT_ON)) return;
+                fabMenu.openSoon();
+            },
             swipe(dir, target) {
                 deckUp();
                 const page = sidePages.swipe(dir, target);    // the side panels, each side's in turn

@@ -34,7 +34,10 @@
  */
 
 import { PANELS } from './panelPrefs.js';
-import { sceneHeaderHtmlForDoomScroll } from '../rendering/sceneHeaders.js';
+import { sceneHeaderHtmlFor } from '../rendering/sceneHeaders.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData } from '../../core/state.js';
+import { parseTrackerJson } from '../../utils/trackerParse.js';
+import { historyOf, coverage, thoughtsIn } from './trackerHistory.js';
 import { esc as escapeHtml } from './html.js';
 
 const LOG = '[Doom Scroll] side panels';
@@ -57,8 +60,12 @@ function pageHtml(key, name) {
     </section>`;
 }
 
+/** How many earlier replies a history panel shows at first, and how many more each "Show earlier" adds. */
+const PAGE = 15;
+
 const EMPTY = {
-    scene: 'The tracker has not said anything about the scene yet.',
+    tracker: 'No reply in this chat carries a tracker yet.',
+    thoughts: 'No reply in this chat carries characters\' thoughts yet.',
     inventory: 'The inventory is off. Turn it on in DES\'s settings to carry things here.',
 };
 
@@ -66,17 +73,63 @@ const EMPTY = {
  * @param {object} deps
  * @param {object} deps.pages   sidePages.js
  */
-export function makePanels({ pages, doc = globalThis.document, win = globalThis.window, log = console }) {
+export function makePanels({ pages, ctx = () => globalThis.SillyTavern.getContext(), doc = globalThis.document, win = globalThis.window, log = console }) {
     let clip = null;
     const els = new Map();       // key -> { el, body, shown }
+    const shownCount = { tracker: PAGE, thoughts: PAGE };    // how far back a history panel goes for now
+
+    const live = () => ({
+        infoBox: lastGeneratedData.infoBox || committedTrackerData.infoBox,
+        characterThoughts: lastGeneratedData.characterThoughts || committedTrackerData.characterThoughts,
+        quests: extensionSettings.quests,
+    });
+
+    /** Which reply an entry belongs to, in words: its number, and the time and place its tracker gave. */
+    function whenOf(i, tracker, newest) {
+        let info = null;
+        try { info = parseTrackerJson(tracker.infoBox); } catch { info = null; }
+        const pick = (v) => (v && typeof v === 'object' ? (v.value || v.start || '') : (typeof v === 'string' ? v : ''));
+        const bits = [newest ? 'Newest reply' : `Reply ${i + 1}`];
+        if (info && typeof info === 'object') {
+            const time = info.time && typeof info.time === 'object' ? [info.time.start, info.time.end].filter(Boolean).join(' \u2192 ') : pick(info.time);
+            const place = pick(info.location);
+            if (time) bits.push(String(time));
+            if (place) bits.push(String(place));
+        }
+        return bits.join(' \u00B7 ');
+    }
+
+    /** The Tracker or Thoughts panel: an entry for each reply, newest first, and "Show earlier" while there are more. */
+    function historyHtml(key) {
+        const chat = (ctx() || {}).chat || [];
+        const all = historyOf(chat, live());
+        const entries = all.slice(0, shownCount[key]);
+        const parts = [];
+        entries.forEach(({ i, tracker }, n) => {
+            let body = '';
+            if (key === 'tracker') {
+                try { body = sceneHeaderHtmlFor(tracker.infoBox, tracker.characterThoughts, n === 0 ? extensionSettings.quests : tracker.quests); } catch (err) { log.warn(LOG, err); }
+            } else {
+                body = thoughtsIn(tracker, parseTrackerJson).map(t => `<div class="ds-hist-thought"><b class="ds-hist-who">${escapeHtml(t.emoji ? `${t.emoji} ${t.name}` : t.name)}</b><p>${escapeHtml(t.thought)}</p></div>`).join('');
+            }
+            if (!body) return;
+            parts.push(`<article class="ds-hist${n === 0 ? ' ds-hist-newest' : ''}" data-i="${i}"><h3 class="ds-hist-when">${escapeHtml(whenOf(i, tracker, n === 0))}</h3>${body}</article>`);
+        });
+        if (!parts.length) return `<p class="ds-panel-empty">${escapeHtml(EMPTY[key])}</p>`;
+        if (all.length > entries.length) parts.push(`<button type="button" class="ds-add ds-hist-more" data-action="panel-earlier" data-panel="${key}">Show earlier</button>`);
+        else {
+            const { replies, kept } = coverage(chat);
+            if (kept < replies) parts.push(`<p class="ds-hist-note">${escapeHtml(`${replies - kept} earlier ${replies - kept === 1 ? 'reply has' : 'replies have'} no tracker saved, so ${replies - kept === 1 ? 'it is' : 'they are'} not listed.`)}</p>`);
+        }
+        return parts.join('');
+    }
     const safely = async (fn) => { try { return await fn(); } catch (err) { log.warn(LOG, err); return null; } };
 
     async function fill(key) {
         const it = els.get(key);
         if (!it || !it.shown) return;
-        if (key === 'scene') {
-            const html = await safely(() => sceneHeaderHtmlForDoomScroll()) || '';
-            const want = html || `<p class="ds-panel-empty">${escapeHtml(EMPTY.scene)}</p>`;
+        if (key === 'tracker' || key === 'thoughts') {
+            const want = await safely(() => historyHtml(key)) || '';
             if (it.body.dataset.html !== want) { it.body.innerHTML = want; it.body.dataset.html = want; }
             return;
         }
@@ -121,6 +174,8 @@ export function makePanels({ pages, doc = globalThis.document, win = globalThis.
         mount(frame, current, c = {}) {
             unmount();
             if (!frame || c.reading) return;
+            shownCount.tracker = PAGE;
+            shownCount.thoughts = PAGE;
             clip = doc.createElement('div');
             clip.className = 'ds-side-clip ds-panels';
             clip.innerHTML = kept.map(p => pageHtml(p.key, p.name)).join('');
@@ -138,7 +193,12 @@ export function makePanels({ pages, doc = globalThis.document, win = globalThis.
         unmount,
         renew: () => fillShown(),
         heard(what) { if (what !== 'STREAM_TOKEN_RECEIVED') fillShown(); },
-        click(action) {
+        click(action, btn) {
+            if (action === 'panel-earlier') {
+                const key = btn && btn.dataset ? btn.dataset.panel : '';
+                if (shownCount[key]) { shownCount[key] += PAGE; fill(key); }
+                return true;
+            }
             if (action !== 'panel-close') return false;
             pages.close();
             return true;
