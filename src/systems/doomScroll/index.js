@@ -47,6 +47,8 @@ import { makeSidePages, NARROW } from './sidePages.js';
 import { makeGestures, normalizeGesturePrefs } from './gestures.js';
 import { makeClearView } from './clearView.js';
 import { makePhoneBack, sillyTavernBack } from './phoneBack.js';
+import { makePanels } from './panels.js';
+import { normalizePanels } from './panelPrefs.js';
 
 const LOG = '[Doom Scroll]';
 
@@ -65,6 +67,12 @@ export const isDoomScrollOn = () => doomScrollSettings().on;
 export const mobilePrefs = {
     get: () => normalizeGesturePrefs(doomScrollSettings().mobile),
     set: (value) => { doomScrollSettings().mobile = normalizeGesturePrefs(value); saveSettings(); },
+};
+
+/** Which side panels each side holds (the Mobile settings tab), and whether a side is panels or the Doom button's menu. */
+export const panelPrefs = {
+    get: () => normalizePanels(doomScrollSettings().panels),
+    set: (value) => { doomScrollSettings().panels = normalizePanels(value); saveSettings(); },
 };
 
 /** Where in Doom Scroll a swipe from the right may start (the same places a swipe for Cast View may, sidePages.js). */
@@ -175,12 +183,21 @@ export function initDoomScroll() {
         },
     });
 
+    // The side panels on a phone: the PCP Side panel (Cast View, above) and the rest (panels.js), in decks the settings set
+    const panels = makePanels({ pages: sidePages });
+    const deckUp = () => {
+        const p = panelPrefs.get();
+        sidePages.deck('left', p.left.on ? p.left.list : []);
+        sidePages.deck('right', p.right.on ? p.right.list : []);
+    };
+    deckUp();
+
     const extras = makeDesExtras({ ctx });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
     extras.start();
 
     const view = makeChapterView({
         st,
-        tools: [castView, extras],
+        tools: [panels, castView, extras],
         look: { get: () => doomScrollSettings().look, set: (v) => { doomScrollSettings().look = normalizeLook(v); saveSettings(); } },
         ownScreen: () => ownScreen(),
     });
@@ -295,10 +312,13 @@ export function initDoomScroll() {
         on: {
             knock: (point) => isDoomScrollOn() && clearView.knock(point),
             swipe(dir, target) {
-                const page = sidePages.swipe(dir, target);    // from the left: Cast View, as a whole page
+                deckUp();
+                const page = sidePages.swipe(dir, target);    // the side panels, each side's in turn
                 if (page) return page;
-                // From the right: the Doom button's menu (Dazia, 23 Dec 2026: "swiping from the right should open the D button flyout")
-                if (dir !== 'left' || sidePages.which() || (narrow && !narrow.matches) || !view.mounted()) return null;
+                // A side switched to the Doom menu, or holding no panel, opens the Doom button's menu (Dazia, 23 Dec 2026:
+                // "you should have the option to disable a side and just make it the doom menu")
+                const from = dir === 'right' ? 'left' : 'right';
+                if (sidePages.which() || sidePages.holds(from) || (narrow && !narrow.matches) || !view.mounted()) return null;
                 if (!target || typeof target.closest !== 'function' || !target.closest(SWIPES_ON) || target.closest(NOT_ON)) return null;
                 return { move() {}, end(through) { if (through) fabMenu.openSoon(); }, cancel() {} };
             },

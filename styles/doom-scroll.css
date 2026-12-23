@@ -711,6 +711,15 @@ body[data-dooms-ui] #ds-root .ds-cv-sheet-in { border-radius: var(--ds-radius-sm
 @media (hover: hover) { .ds-side-x:hover { background: var(--ds-hover); color: var(--ds-text); } }
 .ds-side-body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: thin; }
 
+/* The side panels other than the PCP Side panel (src/systems/doomScroll/panels.js): each a page like the one above,
+   stacked over the one before it as a swipe goes on through a side's deck (sidePages.js sets their z-index).
+   What is inside is DES's own (the scene header, the shelf's Quests and Inventory pages) and keeps DES's look. */
+.ds-chapter .ds-panels .ds-panel-body { padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.ds-chapter .ds-panels .ds-panel-body .dooms-scene-header { margin: 0; }
+.ds-chapter .ds-panels .ds-panel-empty { margin: 24px 8px; color: var(--ds-muted); text-align: center; line-height: 1.5; }
+/* Where a page is in its side's deck ("2 of 3"), at the foot of the PCP Side panel too */
+.ds-chapter .ds-cv.ds-side[data-deck]:not([data-deck=""])::after { content: attr(data-deck); position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: var(--ds-raised); color: var(--ds-muted); font-size: 0.75em; pointer-events: none; }
+
 /* == The cleared view ==
    From Dooms World Engine's clear-view.css (see docs/from-dwe.md), renamed dwe- to ds-. */
 

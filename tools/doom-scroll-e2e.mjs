@@ -331,11 +331,46 @@ async function main() {
         await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-cv[data-slide]'), null, { timeout: 3000 });
         console.log('ok  phone: a swipe from the left brings Cast View in as a page, and back out');
 
+        // The side panels: a swipe from the right brings its first panel, going on the same way the next, the swipe back puts them away one by one.
+        await sleep(600);
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-panel[data-panel="scene"][data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="scene"]').innerText(), /Drowned Lantern|not said anything/);
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-scene.png') });
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-panel[data-panel="quests"][data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="quests"] .ds-panel-where').innerText(), /2 of 3/);
+        assert.ok(await phone.locator('#ds-root .ds-panel[data-panel="quests"] .dooms-pb-page-quests').count() === 1, 'the Quests panel shows the shelf\'s quests');
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-quests.png') });
+        await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
+        await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-panel[data-panel="quests"][data-slide]') && document.querySelector('#ds-root .ds-panel[data-panel="scene"][data-slide="open"]'), null, { timeout: 3000 });
+        await sleep(300);
+        await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
+        await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-side[data-slide]'), null, { timeout: 3000 });
+        console.log('ok  phone: a swipe from the right goes through its panels, and back out one at a time');
+
+        // Settings › Mobile lists the panels, and its choices are kept.
+        await phone.evaluate(() => document.getElementById('dooms-fab-settings').click());
+        await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open [data-action="des-settings"]', { timeout: 3000 });
+        await phone.evaluate(() => document.querySelector('#dooms-settings-fab [data-action="des-settings"]').click());
+        await phone.waitForFunction(() => document.querySelectorAll('#rpg-mobile-panels .ds-panel-setup-row').length === 4, null, { timeout: 15000 });
+        await phone.evaluate(() => { const sel = document.querySelector('#rpg-mobile-panels .ds-panel-setup-side[data-panel="quests"]'); sel.value = 'left'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+        const moved = await phone.evaluate(async (b) => (await import(`${b}/systems/doomScroll/index.js`)).panelPrefs.get(), base);
+        if (SHOTS) { await phone.evaluate(() => document.getElementById('rpg-mobile-panels').scrollIntoView({ block: 'center' })); await sleep(300); await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-settings.png') }); }
+        assert.deepEqual(moved.left.list, ['pcp', 'quests'], 'a panel moved to the left in Settings goes there');
+        await phone.evaluate(() => { const sel = document.querySelector('#rpg-mobile-panels .ds-panel-setup-side[data-panel="quests"]'); sel.value = 'right'; sel.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('rpg-close-settings')?.click(); });
+        await sleep(500);
+        console.log('ok  Settings › Mobile: which side holds which panel');
+
+        // A side switched to the Doom menu opens the menu instead.
+        await phone.evaluate(async (b) => { const m = await import(`${b}/systems/doomScroll/index.js`); const p = m.panelPrefs.get(); m.panelPrefs.set({ ...p, right: { ...p.right, on: false } }); }, base);
         await sleep(600);
         await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
         await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });
         if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-fab.png') });
-        console.log('ok  phone: a swipe from the right opens the Doom button\'s menu');
+        console.log('ok  phone: with the right side set to the Doom menu, a swipe from the right opens it');
 
         // Back: the menu closes, and with nothing open it stays in Doom Scroll.
         await finger.tap(box.x, box.y);    // a touch first: a browser lets a page add steps to its history only then
