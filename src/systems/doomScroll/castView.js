@@ -384,7 +384,7 @@ export function makeCastView({ keeper, play, place = null, pages = null, win = g
 
     function unmount() {
         if (!aside) return;
-        if (pages) pages.drop('left', page);
+        if (pages) pages.drop('pcp', page);
         full = false;
         if (frame) delete frame.dataset.cvFull;
         if (frameAsk) win.cancelAnimationFrame(frameAsk);
@@ -440,7 +440,7 @@ export function makeCastView({ keeper, play, place = null, pages = null, win = g
         aside.addEventListener('input', onInput);
         frame.addEventListener('focusin', onFocus);
         frame.addEventListener('focusout', onFocus);
-        if (pages) pages.put('left', page);
+        if (pages) pages.put('pcp', page);
         draw();
         if (!reading && chat.busy()) later();
     }

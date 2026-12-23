@@ -85,6 +85,13 @@ scene header in Doom Scroll's own chat), the `extrasHtml` hook in
 `chapterView.js` and `chapterScreens.js`, and `sceneHeaderHtmlForDoomScroll` in
 `src/systems/rendering/sceneHeaders.js`.
 
+## Step 5: side panels you set up, on both sides
+
+Nothing new copied from DWE. `src/systems/doomScroll/sidePages.js` (from DWE in
+step 3) now holds a deck of panels on each side, which DWE's has not got: that
+change, `panelPrefs.js`, `panels.js` and the side panels' part of the Mobile tab
+(`template.html`, `wirePanelSettings` in `boot.js`) were written for DES.
+
 ## Later steps
 
 Each later step that brings more of DWE adds its own section here, with the DWE

@@ -117,5 +117,45 @@ export function wireMobileSettings($ = globalThis.jQuery) {
         keep({ back: on });
         if (!on && running && running.backOff) running.backOff();    // Back leaves as it used to, at once
     });
+    wirePanelSettings($);
     $('#rpg-mobile-back-in-chat').val(now.inChat).off('change.dsMobile').on('change.dsMobile', function () { keep({ inChat: $(this).val() === 'leave' ? 'leave' : 'stay' }); });
+}
+
+/**
+ * The side panels' part of the Mobile tab: whether each side is panels or the Doom menu, and which side holds which
+ * panel, in what order (panelPrefs.js). Drawn here, since the settings load before Doom Scroll is first turned on.
+ */
+function wirePanelSettings($) {
+    import('./panelPrefs.js').then(({ PANELS, normalizePanels, whereIs, movePanel, shiftPanel }) => {
+        const get = () => normalizePanels(settings().panels);
+        const keep = (next) => { settings().panels = normalizePanels(next); saveSettings(); draw(); };
+        const esc = (v) => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        function draw() {
+            const p = get();
+            $('#rpg-mobile-panels-left').val(p.left.on ? 'on' : 'off');
+            $('#rpg-mobile-panels-right').val(p.right.on ? 'on' : 'off');
+            const order = [...p.left.list, ...p.right.list, ...PANELS.map(x => x.key).filter(k => !whereIs(p, k))];
+            const rows = order.map((key) => {
+                const panel = PANELS.find(x => x.key === key);
+                const where = whereIs(p, key);
+                const list = where ? p[where].list : [];
+                const at = list.indexOf(key);
+                const opts = [['left', 'Left'], ...(panel.left ? [] : [['right', 'Right']]), ['', 'Off']]
+                    .map(([v, l]) => `<option value="${v}"${v === where ? ' selected' : ''}>${l}</option>`).join('');
+                return `<div class="ds-panel-setup-row" data-panel="${esc(key)}">
+                    <span class="ds-panel-setup-name"><b>${esc(panel.name)}</b><small>${esc(panel.about)}</small></span>
+                    <select class="rpg-accordion-select ds-panel-setup-side" data-panel="${esc(key)}" aria-label="Side for ${esc(panel.name)}">${opts}</select>
+                    <button type="button" class="ds-panel-setup-move" data-panel="${esc(key)}" data-by="-1" title="Earlier" aria-label="Move ${esc(panel.name)} earlier"${!where || at <= 0 ? ' disabled' : ''}>\u25B2</button>
+                    <button type="button" class="ds-panel-setup-move" data-panel="${esc(key)}" data-by="1" title="Later" aria-label="Move ${esc(panel.name)} later"${!where || at >= list.length - 1 ? ' disabled' : ''}>\u25BC</button>
+                </div>`;
+            }).join('');
+            $('#rpg-mobile-panels').html(rows);
+        }
+        $('#rpg-mobile-panels-left').off('change.dsPanels').on('change.dsPanels', function () { const p = get(); keep({ ...p, left: { ...p.left, on: $(this).val() === 'on' } }); });
+        $('#rpg-mobile-panels-right').off('change.dsPanels').on('change.dsPanels', function () { const p = get(); keep({ ...p, right: { ...p.right, on: $(this).val() === 'on' } }); });
+        $('#rpg-mobile-panels').off('.dsPanels')
+            .on('change.dsPanels', '.ds-panel-setup-side', function () { keep(movePanel(get(), this.dataset.panel, $(this).val())); })
+            .on('click.dsPanels', '.ds-panel-setup-move', function () { keep(shiftPanel(get(), this.dataset.panel, Number(this.dataset.by))); });
+        draw();
+    }).catch(err => console.error('[Doom Scroll] the side panels settings failed', err));
 }
