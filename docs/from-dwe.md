@@ -74,6 +74,17 @@ Copied from DWE `main` at the same commit, with the same renaming.
 
 Written new in DES for it: the Doom button menu's adapter and the gesture wiring in `src/systems/doomScroll/index.js`, the Mobile settings tab in `template.html`, and `wireMobileSettings` in `boot.js`.
 
+## Step 4: DES's extras in Doom Scroll (and one missing line)
+
+From DWE: only `readProgress` in `src/systems/doomScroll/chapterScreens.js`
+(DWE `src/chapterScreens.js`, main 98d970a), a one-line helper `chapterView.js`
+already called but that step 1 left behind.
+
+Written new in DES: `src/systems/doomScroll/desExtras.js` (DES's roll boxes and
+scene header in Doom Scroll's own chat), the `extrasHtml` hook in
+`chapterView.js` and `chapterScreens.js`, and `sceneHeaderHtmlForDoomScroll` in
+`src/systems/rendering/sceneHeaders.js`.
+
 ## Later steps
 
 Each later step that brings more of DWE adds its own section here, with the DWE
