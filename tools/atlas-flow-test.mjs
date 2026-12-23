@@ -19,7 +19,7 @@ if (!existsSync(`${DES}/src/systems/features/liveWorld.js`)) {
     process.exit(1);
 }
 globalThis.__DES_CHAT__ = [];
-globalThis.__DES_CHAT_METADATA__ = {};
+globalThis.__DES_CHAT_METADATA__ = { integrity: 'test-chat-loaded' };    // a chat SillyTavern loaded whole carries one (D237: DES does not save a chat without it and with no messages)
 globalThis.__DES_SLOTS__ = {};
 globalThis.__DES_SAVES__ = { debounced: 0, immediate: 0 };
 globalThis.__DES_SAVED_FILES__ = [];

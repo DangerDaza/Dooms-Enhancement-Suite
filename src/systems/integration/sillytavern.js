@@ -3,7 +3,8 @@
  * Handles all event listeners and integration with SillyTavern's event system
  */
 import { getContext } from '../../../../../../extensions.js';
-import { chat, user_avatar, setExtensionPrompt, extension_prompt_types, saveChatDebounced } from '../../../../../../../script.js';
+import { chat, user_avatar, setExtensionPrompt, extension_prompt_types } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 // Core modules
 import {
     extensionSettings,

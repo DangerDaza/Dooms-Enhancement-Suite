@@ -18,7 +18,8 @@
  * the menu is in src/systems/ui/shelfPages.js; the Map window asks for the
  * travel.
  */
-import { chat_metadata, saveChatDebounced } from '../../../../../../../script.js';
+import { chat_metadata } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 import { executeSlashCommandsOnChatInput } from '../../../../../../../scripts/slash-commands.js';
 import { extensionSettings, lastGeneratedData, committedTrackerData } from '../../core/state.js';
 import { resolvePersonaName } from './diceRolls.js';

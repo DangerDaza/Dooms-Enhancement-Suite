@@ -21,7 +21,7 @@ if (!existsSync(`${DES}/src/systems/features/liveWorld.js`)) {
 }
 
 globalThis.__DES_CHAT__ = [];
-globalThis.__DES_CHAT_METADATA__ = {};
+globalThis.__DES_CHAT_METADATA__ = { integrity: 'test-chat-loaded' };    // a chat SillyTavern loaded whole carries one (D237: DES does not save a chat without it and with no messages)
 globalThis.__DES_SLOTS__ = {};
 const scriptStub = `${SANDBOX}/script.js`;
 writeFileSync(scriptStub, readFileSync(scriptStub, 'utf8')
@@ -101,7 +101,7 @@ const makeTab = (V) => ({ state, pack, cfg, panel = 'news', feed, portraits = ()
 };
 const user = (mes) => ({ is_user: true, name: 'Jordan', mes, extra: {} });
 const ai = (mes) => ({ is_user: false, name: 'Narrator', mes, swipe_id: 0, swipes: [mes], extra: {} });
-const resetMeta = () => { for (const k of Object.keys(meta)) delete meta[k]; };
+const resetMeta = () => { for (const k of Object.keys(meta)) if (k !== 'integrity') delete meta[k]; };    // the chat stays one SillyTavern loaded whole (D237)
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
 extensionSettings.enabled = true;

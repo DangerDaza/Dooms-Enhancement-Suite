@@ -13,7 +13,7 @@
  * same trick as the Doom Counter's trap badge).
  */
 import { extensionSettings, lastGeneratedData } from '../../core/state.js';
-import { saveChatDebounced } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 import { escapeHtml } from '../../utils/html.js';
 
 const DROPDOWN_CLASS = 'dooms-tracker-json';

@@ -9,7 +9,8 @@
  * parts are src/utils/canon.js; the page is the shelf's Canon page.
  */
 import { getContext } from '../../../../../../extensions.js';
-import { chat, chat_metadata, saveChatDebounced, saveChatConditional, setExtensionPrompt, extension_prompt_types, extension_prompt_roles } from '../../../../../../../script.js';
+import { chat, chat_metadata, setExtensionPrompt, extension_prompt_types, extension_prompt_roles } from '../../../../../../../script.js';
+import { saveChatDebounced, saveChatConditional } from '../../core/chatSave.js';
 import * as ST from '../../../../../../../script.js';    // is_send_press read by name: a build without it reads undefined, not a link error
 import { SlashCommandParser } from '../../../../../../../scripts/slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../../../../../../scripts/slash-commands/SlashCommand.js';
