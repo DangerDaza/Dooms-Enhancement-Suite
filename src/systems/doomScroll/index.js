@@ -42,6 +42,10 @@ import { normalizeLook } from './chapterScreens.js';
 import { resolveThemeCss } from '../ui/themePalettes.js';
 import { makeCastView } from './castView.js';
 import { makeDesKeeper } from './castKeeper.js';
+import { makeSidePages, NARROW } from './sidePages.js';
+import { makeGestures, normalizeGesturePrefs } from './gestures.js';
+import { makeClearView } from './clearView.js';
+import { makePhoneBack, sillyTavernBack } from './phoneBack.js';
 
 const LOG = '[Doom Scroll]';
 
@@ -55,6 +59,43 @@ export function doomScrollSettings() {
 }
 
 export const isDoomScrollOn = () => doomScrollSettings().on;
+
+/** The Mobile settings tab's choices: the triple tap, the swipes and the phone's Back, each on until switched off. */
+export const mobilePrefs = {
+    get: () => normalizeGesturePrefs(doomScrollSettings().mobile),
+    set: (value) => { doomScrollSettings().mobile = normalizeGesturePrefs(value); saveSettings(); },
+};
+
+/** Where in Doom Scroll a swipe from the right may start (the same places a swipe for Cast View may, sidePages.js). */
+const SWIPES_ON = '#ds-root .ds-ch-scroll, #ds-root .ds-ch-head, #ds-root .ds-cv';
+const NOT_ON = '.ds-cv-sheet, .ds-ch-drawer, .ds-ch-options, [role="dialog"]';
+/** A tap's own late click lands up to most of a second after the finger is up: the Doom button's menu opens after it, or that click would shut it again. */
+const OPEN_AFTER_MS = 450;
+const QUIET_MS = 600;
+
+/**
+ * DES's Doom button menu (index.js `buildAllMenuItems`), as the triple tap, the swipe from the right and the phone's
+ * Back reach it: through the button itself, whose click opens and shuts the menu.
+ */
+function makeFabMenu(win = window) {
+    let pending = 0;
+    let shutAt = 0;
+    const button = () => document.getElementById('dooms-fab-settings');
+    const isOpen = () => !!document.querySelector('#dooms-settings-fab .dooms-fab-menu.open');
+    const shut = () => { if (!isOpen()) return false; button()?.click(); shutAt = Date.now(); return true; };
+    function openSoon() {
+        if (pending || isOpen() || !button()) return false;
+        pending = win.setTimeout(() => { pending = 0; if (!isOpen()) button()?.click(); }, OPEN_AFTER_MS);
+        return true;
+    }
+    return {
+        openSoon,
+        /** Three taps outside Doom Scroll's chat: the menu opens, or shuts when it was open. */
+        knock: () => (isOpen() ? shut() : openSoon()),
+        busy: () => !!pending || isOpen() || Date.now() - shutAt < QUIET_MS,
+        back: () => shut(),
+    };
+}
 
 const keyOf = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -120,10 +161,12 @@ export function initDoomScroll() {
     let own = false;          // SillyTavern's own chat screen was asked for: stays until Doom Scroll is asked for again
     let signature = '';
 
-    // Cast View: a column beside the chat (a row of faces on a phone), fed from DES's own tracker.
+    // Cast View: a column beside the chat (a row of faces on a phone), fed from DES's own tracker. On a phone a swipe from the left brings it in as a whole page.
+    const sidePages = makeSidePages({ win: window });
     const keeper = makeDesKeeper({ ctx, library: () => libraryFromDes() });
     const castView = makeCastView({
         keeper,
+        pages: sidePages,
         play: { current: () => ({ library: libraryFromDes() }) },
         place: {
             get: () => { try { const v = localStorage.getItem('ds-cast-open'); return v === null ? null : v === '1'; } catch (e) { return null; } },
@@ -239,9 +282,47 @@ export function initDoomScroll() {
     window.addEventListener('dooms:theme-applied', paint);
     window.addEventListener('dooms:present-changed', () => keeper.changed());    // DES's Present Characters list may have changed    // theme.js applyTheme: the theme or the UI setup changed
 
+    // ─── The phone: gestures and Back (the Mobile settings tab) ─────────────
+    const fabMenu = makeFabMenu();
+    const narrow = window.matchMedia ? window.matchMedia(NARROW) : null;
+    const clearView = makeClearView({ doc: document, win: window, castChat: () => view.mounted() && shell.isOpen(), menu: fabMenu });
+    const gestures = makeGestures({
+        doc: document, win: window, prefs: mobilePrefs,
+        on: {
+            knock: (point) => isDoomScrollOn() && clearView.knock(point),
+            swipe(dir, target) {
+                const page = sidePages.swipe(dir, target);    // from the left: Cast View, as a whole page
+                if (page) return page;
+                // From the right: the Doom button's menu (Dazia, 23 Dec 2026: "swiping from the right should open the D button flyout")
+                if (dir !== 'left' || sidePages.which() || (narrow && !narrow.matches) || !view.mounted()) return null;
+                if (!target || typeof target.closest !== 'function' || !target.closest(SWIPES_ON) || target.closest(NOT_ON)) return null;
+                return { move() {}, end(through) { if (through) fabMenu.openSoon(); }, cancel() {} };
+            },
+        },
+    });
+    const touchScreen = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const phoneBack = makePhoneBack({
+        win: window,
+        enabled: () => isDoomScrollOn() && mobilePrefs.get().back && touchScreen(),
+        on: {
+            back() {
+                if (clearView.back() || fabMenu.back() || sillyTavernBack(document)) return true;
+                if (view.mounted() && view.back()) return true;
+                if (own) { showAgain(); return true; }    // over SillyTavern's own chat, Back brings Doom Scroll up again
+                return view.mounted() && mobilePrefs.get().inChat !== 'leave';
+            },
+            top: () => { try { toastr.info('Press Back again to leave SillyTavern.', '', { timeOut: 2500 }); } catch (e) { /* no toastr */ } },
+        },
+    });
+    clearView.start();
+    gestures.start();
+    phoneBack.start();
+
     refresh();
 
     return {
+        /** The Mobile settings tab switched the phone's Back off: our steps on the browser's history are walked back over now. */
+        backOff: () => phoneBack.off(),
         refresh,
         ownScreen,
         showAgain,

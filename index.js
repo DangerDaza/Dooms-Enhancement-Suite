@@ -163,7 +163,7 @@ import {
     onChatChangedVoices,
 } from './src/systems/voices/voiceBoot.js';
 import { initMobileQuickJump, refreshMobileQuickJump } from './src/systems/ui/mobileQuickJump.js';
-import { startDoomScroll, chooseBubbleStyle, bubbleChoice, doomScrollOn, doomScrollUp, showDoomScroll, showSillyTavernChat } from './src/systems/doomScroll/boot.js';
+import { startDoomScroll, chooseBubbleStyle, bubbleChoice, doomScrollOn, doomScrollUp, showDoomScroll, showSillyTavernChat, wireMobileSettings } from './src/systems/doomScroll/boot.js';
 import { escapeHtml } from './src/utils/html.js';
 // Vitals (Project Short Fuse): the Settings → Stats page edits the sheet
 import { vitalsConfig, defaultVitalsConfig, migrateVitalsConfig, normalizeVitalDef, vitalSlug, clampVital, isHexColor, VITAL_PRESETS, EXTRA_VITAL_COLORS, MAX_VITALS } from './src/utils/vitals.js';
@@ -2945,6 +2945,7 @@ function bindSettingsUI() {
             .closest('.rpg-setting-row').toggleClass('is-off', !!extensionSettings.fab.hidden);
         if (typeof window.__doomsFabPopulateToggles === 'function') window.__doomsFabPopulateToggles();
     };
+    wireMobileSettings($);    // the Mobile tab: Doom Scroll's gestures and the phone's Back
     $('#rpg-toggle-fab-bypass').prop('checked', !!extensionSettings.fab.bypassFlyout);
     $('#rpg-toggle-fab-bypass').off('change.fab').on('change.fab', function () {
         extensionSettings.fab.bypassFlyout = $(this).prop('checked');

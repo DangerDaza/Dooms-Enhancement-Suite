@@ -97,3 +97,25 @@ export function showDoomScroll() {
 export function showSillyTavernChat() {
     if (running) running.ownScreen();
 }
+
+/**
+ * The Mobile settings tab (template.html, data-accordion="mobile"): shows the choices as saved and keeps each change.
+ * Safe to call each time the settings are drawn. The gestures read these as they happen, so nothing needs restarting.
+ */
+export function wireMobileSettings($ = globalThis.jQuery) {
+    if (!$) return;
+    const prefs = () => {
+        const m = settings().mobile && typeof settings().mobile === 'object' ? settings().mobile : {};
+        return { knock: m.knock !== false, swipes: m.swipes !== false, back: m.back !== false, inChat: m.inChat === 'leave' ? 'leave' : 'stay' };
+    };
+    const keep = (change) => { settings().mobile = { ...prefs(), ...change }; saveSettings(); };
+    const now = prefs();
+    $('#rpg-toggle-mobile-knock').prop('checked', now.knock).off('change.dsMobile').on('change.dsMobile', function () { keep({ knock: $(this).prop('checked') }); });
+    $('#rpg-toggle-mobile-swipes').prop('checked', now.swipes).off('change.dsMobile').on('change.dsMobile', function () { keep({ swipes: $(this).prop('checked') }); });
+    $('#rpg-toggle-mobile-back').prop('checked', now.back).off('change.dsMobile').on('change.dsMobile', function () {
+        const on = $(this).prop('checked');
+        keep({ back: on });
+        if (!on && running && running.backOff) running.backOff();    // Back leaves as it used to, at once
+    });
+    $('#rpg-mobile-back-in-chat').val(now.inChat).off('change.dsMobile').on('change.dsMobile', function () { keep({ inChat: $(this).val() === 'leave' ? 'leave' : 'stay' }); });
+}

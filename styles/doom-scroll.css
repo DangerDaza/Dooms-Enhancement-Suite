@@ -664,3 +664,98 @@ body[data-dooms-ui] #ds-root .ds-cv-sheet-in { border-radius: var(--ds-radius-sm
 /* DES's tracker names its own fields, some longer than the scene tracker's ("Relationship", "Appearance"): give the label room. */
 #ds-root .ds-cv-now-row { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
 #ds-root .ds-cv-now dt { white-space: nowrap; max-width: 9.5em; }
+
+/* == Side pages ==
+   From Dooms World Engine's side-pages.css (see docs/from-dwe.md), renamed dwe- to ds-. */
+
+/* The pages that slide in over a chapter's chat from the sides of a narrow
+   screen (src/sidePages.js): Cast View from the left. In DES a swipe from the right
+   opens the Doom button's menu instead of a page (Dazia, 23 Dec 2026).
+   Every class starts with ds-side. No
+   colour is named here: each one is a --ds-… variable from the top of this sheet.
+
+   A page is in the chapter's frame and fills the screen under SillyTavern's
+   top bar, as the tools' drawer does on a phone (chapter.css): sized to the
+   screen itself, from --ds-top, less the keyboard when it is up.
+
+   data-slide on the page says where it is: "moving" (under a finger, its
+   place written on it by the script), "open", "closing", or not there at
+   all, which is away. data-side says which edge it comes from.
+
+   A page from the right stands in a frame of its own, .ds-side-clip, the
+   size of the screen, which cuts off what is outside it. Without it a page
+   waiting off the right edge counts as part of the screen: a phone's
+   browser then lays the whole of SillyTavern out twice as wide, lets it be
+   dragged sideways, and holds back the click of a tap. A page off the left
+   edge is never counted, so Cast View needs no such frame. */
+
+.ds-chapter .ds-side { position: fixed; top: var(--ds-top, 0px); left: 0; right: auto; bottom: auto; z-index: 7; display: none; flex-direction: column; width: 100vw; max-width: none; height: calc(100vh - var(--ds-top, 0px) - var(--ds-keyboard, 0px)); height: calc(100dvh - var(--ds-top, 0px) - var(--ds-keyboard, 0px)); margin: 0; border: 0; background: var(--ds-bg); color: var(--ds-text); touch-action: pan-y; }
+.ds-chapter .ds-side[data-slide] { display: flex; }
+.ds-chapter .ds-side-clip { position: fixed; top: var(--ds-top, 0px); left: 0; z-index: 7; width: 100vw; height: calc(100vh - var(--ds-top, 0px) - var(--ds-keyboard, 0px)); height: calc(100dvh - var(--ds-top, 0px) - var(--ds-keyboard, 0px)); margin: 0; padding: 0; overflow: hidden; overflow: clip; pointer-events: none; }
+.ds-chapter .ds-side-clip > .ds-side { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: auto; }
+.ds-chapter .ds-side[data-side="left"] { transform: translateX(-100%); }
+.ds-chapter .ds-side[data-side="right"] { transform: translateX(100%); }
+.ds-chapter .ds-side[data-slide="open"] { transform: none; }
+.ds-chapter .ds-side[data-slide="moving"] { box-shadow: var(--ds-shadow); }
+@media (prefers-reduced-motion: no-preference) {
+    /* the rest of the way, once the finger is lifted; src/sidePages.js waits as long (SLIDE_MS) before it calls a page away */
+    .ds-chapter .ds-side[data-slide="open"], .ds-chapter .ds-side[data-slide="closing"] { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+}
+
+/* A page's head: its name, a quiet word beside it, and the ✕ that puts it away */
+.ds-side-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px max(8px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--ds-line); background: var(--ds-bar); }
+.ds-side-title { margin: 0; color: var(--ds-text); font-family: inherit; font-size: 1.05em; font-weight: 650; line-height: 1.3; }
+.ds-side-note { flex: 1; min-width: 0; color: var(--ds-muted); font-size: 0.86em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-side-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-muted); font: inherit; font-size: 1.05em; line-height: 1; cursor: pointer; }
+.ds-side-x:focus-visible { background: var(--ds-hover); color: var(--ds-text); }
+@media (hover: hover) { .ds-side-x:hover { background: var(--ds-hover); color: var(--ds-text); } }
+.ds-side-body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: thin; }
+
+/* == The cleared view ==
+   From Dooms World Engine's clear-view.css (see docs/from-dwe.md), renamed dwe- to ds-. */
+
+/* The cleared view (src/clearView.js): in Cast Chat, three quick taps slide
+   everything but the chat away, and three more bring it back. The state is
+   the body's `ds-clear`, which src/shell.js takes off whenever Cast Chat
+   is left; these rules answer to it only while Cast Chat is up
+   (body.ds-under). Part of doom-scroll.css. No colour is named here.
+
+   Each part goes back into the edge it stands by, by its own size, while
+   the chat grows into the room: SillyTavern's top bar and the chapter's
+   bar up, Cast View into its side (a column on a wide screen) or down (a
+   row on a narrow one), the Doom button fades where it stands. The sizes are measured
+   by src/clearView.js at the moment of clearing (--ds-clear-head,
+   --ds-clear-cv-w, --ds-clear-cv-h). Nothing here is a :has() rule on
+   the chat's frame, and nothing changes while a reply is written: the
+   slide is three tenths of a second, once. */
+
+body.ds-under.ds-clear #ds-root { --ds-top: env(safe-area-inset-top, 0px); }    /* only the notch is kept clear: a side page starts there too */
+
+body.ds-under.ds-clear #top-bar,
+body.ds-under.ds-clear #top-settings-holder { translate: 0 -100%; opacity: 0; visibility: hidden; pointer-events: none; }
+
+body.ds-under.ds-clear #dooms-settings-fab { opacity: 0; visibility: hidden; pointer-events: none; scale: 0.6; }    /* DES's Doom button, in place of DWE's D */
+
+body.ds-under.ds-clear .ds-ch-head { margin-top: calc(-1 * var(--ds-clear-head, 0px)); opacity: 0; visibility: hidden; }
+body.ds-under.ds-clear .ds-cv:not(.ds-side) { margin-bottom: calc(-1 * var(--ds-clear-cv-h, 0px)); opacity: 0; visibility: hidden; }
+@media (min-width: 1000px) {
+    body.ds-under.ds-clear .ds-cv:not(.ds-side) { margin-bottom: 0; margin-left: calc(-1 * var(--ds-clear-cv-w, 0px)); }
+}
+
+/* The slide, only while `ds-clearing` is on the body (src/clearView.js puts it there for the length of one slide), so
+   nothing slides when Cast Chat first comes up or is redrawn. Going, a part fades as it moves and is hidden once it is gone; coming back, it is there at once and fades in as it moves. */
+@media (prefers-reduced-motion: no-preference) {
+    body.ds-under.ds-clearing #ds-root { transition: padding-top 0.3s ease; }
+    body.ds-under.ds-clearing .ds-ch-main { overflow: hidden; }    /* Cast View's row slides down behind the message box, not over it */
+    body.ds-under.ds-clearing #top-bar,
+    body.ds-under.ds-clearing #top-settings-holder,
+    body.ds-under.ds-clearing #dooms-settings-fab { transition: translate 0.3s ease, scale 0.3s ease, opacity 0.3s ease, visibility 0s; }
+    body.ds-under.ds-clearing .ds-ch-head { transition: margin-top 0.3s ease, opacity 0.24s ease, visibility 0s; }
+    body.ds-under.ds-clearing .ds-cv:not(.ds-side) { transition: margin 0.3s ease, opacity 0.24s ease, visibility 0s; }
+
+    body.ds-under.ds-clearing.ds-clear #top-bar,
+    body.ds-under.ds-clearing.ds-clear #top-settings-holder,
+    body.ds-under.ds-clearing.ds-clear #dooms-settings-fab { transition: translate 0.3s ease, scale 0.3s ease, opacity 0.3s ease, visibility 0s 0.3s; }
+    body.ds-under.ds-clearing.ds-clear .ds-ch-head { transition: margin-top 0.3s ease, opacity 0.24s ease, visibility 0s 0.3s; }
+    body.ds-under.ds-clearing.ds-clear .ds-cv:not(.ds-side) { transition: margin 0.3s ease, opacity 0.24s ease, visibility 0s 0.3s; }
+}
