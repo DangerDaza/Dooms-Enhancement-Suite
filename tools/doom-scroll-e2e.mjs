@@ -258,6 +258,21 @@ async function main() {
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-extras.png') });
         console.log('ok  DES extras: a roll\'s box and the scene header');
 
+        // Long Shot's vital boxes (D233): a mark a reply reached shows under its words, as on SillyTavern's chat.
+        await page.evaluate(async (b) => {
+            const { extensionSettings } = await import(`${b}/core/state.js`);
+            extensionSettings.trackerConfig = extensionSettings.trackerConfig || {};
+            extensionSettings.trackerConfig.presentCharacters = extensionSettings.trackerConfig.presentCharacters || {};
+            extensionSettings.trackerConfig.presentCharacters.characterStats = { enabled: true, customStats: [{ name: 'Health', enabled: true, limit: { when: 'fall', at: 0, does: 'note', note: 'Mara is down.' } }] };
+            const c = SillyTavern.getContext();
+            const reply = [...c.chat].reverse().find((m) => !m.is_user && !m.is_system);
+            reply.extra = reply.extra || {};
+            reply.extra.dooms_vital_events = { [reply.swipe_id || 0]: [{ who: 'Mara', vital: 'Health', when: 'fall', value: 0, does: 'note', text: 'Mara is down.', icon: '❤️' }] };
+            window.dispatchEvent(new CustomEvent('dooms:present-changed'));
+        }, base);
+        await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-msg-after .dooms-vital-card', { timeout: 5000 });
+        console.log('ok  Long Shot\'s vital box under the reply');
+
         // The Doom button's menu: to SillyTavern's own chat, and back.
         await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
         await page.click('.dooms-fab-menu-item[data-action="doom-scroll-own"]');
