@@ -21,6 +21,7 @@ const users = { Jack: { linkedPersona: 'jack.png', pronouns: 'he/him', injection
 check('the hand pick, when it exists', workshopInCharge({ userCharacters: users, activeUserCharacter: 'Jack' }) === 'Jack');
 check('nobody when nothing is picked, even with one user character', workshopInCharge({ userCharacters: { Jack: {} }, activeUserCharacter: null }) === '');
 check('nobody when the pick was deleted', workshopInCharge({ userCharacters: users, activeUserCharacter: 'Gone' }) === '');
+check('the story\'s player outranks the hand pick (Long Shot)', workshopInCharge({ userCharacters: users, activeUserCharacter: 'Jack' }, { cards: [], story: 'eli' }) === 'Eli');
 check('nobody on empty or broken settings', workshopInCharge(null) === '' && workshopInCharge({ userCharacters: [] , activeUserCharacter: 'Jack' }) === '');
 
 console.log('\n§2 which persona fits');

@@ -168,7 +168,16 @@ async function onPersonaChanged(avatar) {
     if (!name) return;
     const other = userOfPersona(extensionSettings.userCharacters, power_user?.personas, avatar);
     if (other && other !== name) {
+        const before = extensionSettings.activeUserCharacter;
         extensionSettings.activeUserCharacter = other;
+        if (workshopInCharge(extensionSettings) !== other) {
+            // The story says who is played here (a tied card, or the
+            // story's player), and that outranks the hand pick: put the
+            // pick back and the persona with it.
+            extensionSettings.activeUserCharacter = before;
+            await syncPersona({ quiet: false });
+            return;
+        }
         saveSettings();
         writePlayerNote(other);
         toast('info', `"${other}" is now the Workshop's active character.`);

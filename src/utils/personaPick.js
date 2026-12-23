@@ -13,18 +13,20 @@
  * the pure half. tools/persona-sync-test.mjs.
  */
 
+import { inChargeUser } from './activeUser.js';
+
 const norm = (v) => String(v ?? '').trim().toLowerCase();
 const asMap = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 
 /**
- * The user character the Workshop has in charge: the one picked by hand,
- * when it still exists; '' when none is.
+ * The user character the Workshop has in charge: tied to the story's
+ * card, the story's player, or picked by hand (src/utils/activeUser.js,
+ * inChargeUser); '' when none is.
  */
-export function workshopInCharge(settings) {
+export function workshopInCharge(settings, anchor = undefined) {
     const s = asMap(settings);
-    const map = asMap(s.userCharacters);
     const pin = typeof s.activeUserCharacter === 'string' ? s.activeUserCharacter : '';
-    return pin && map[pin] ? pin : '';
+    return inChargeUser({ userCharacters: asMap(s.userCharacters), pin, ...(anchor || {}) });
 }
 
 /**
