@@ -52,9 +52,10 @@ function standIn() {
         req.on('end', async () => {
             if (req.url.endsWith('/models')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'mock' }] })); return; }
             state.requests++;
-            if (state.fail) { const f = state.fail; state.fail = null; res.writeHead(f.status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: f.message } })); return; }
             let asked = {};
             try { asked = JSON.parse(body || '{}'); } catch { /* not JSON */ }
+            // only a chat reply fails on request: DES's tracker request apart must not take the error meant for it
+            if (state.fail && asked.stream) { const f = state.fail; state.fail = null; res.writeHead(f.status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: f.message } })); return; }
             if (!asked.stream) {    // a request outside the chat (DES asking for its tracker data apart): answered apart, never taking a queued reply
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: state.aside || '' } }] }));
@@ -100,6 +101,17 @@ async function makeFinger(page) {
         for (let i = 0; i < 3; i++) { await tap(x, y); if (i < 2) await page.waitForTimeout(70); }
     }
     return { drag, tap, knock };
+}
+
+async function sideways(pg) {
+    return pg.evaluate(() => {
+        const sc = document.querySelector('#ds-root .ds-ch-scroll');
+        const lim = sc ? sc.getBoundingClientRect().right + 1 : innerWidth;
+        const over = sc ? [...sc.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > lim; }).slice(0, 6).map((e) => `${e.tagName}.${String(e.className).slice(0, 50)} ${Math.round(e.getBoundingClientRect().right)}>${Math.round(lim)}`) : [];
+        const wide = [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 0.5 && getComputedStyle(e).display !== 'none'; }).slice(0, 10).map((e) => `${e.tagName}#${e.id}.${String(e.className).slice(0, 40)} ${Math.round(e.getBoundingClientRect().left)}-${Math.round(e.getBoundingClientRect().right)} ${getComputedStyle(e).position}`);
+        const root = document.getElementById('ds-root');
+        return { root: root ? root.scrollWidth - root.clientWidth : 0, page: document.documentElement.scrollWidth - innerWidth, body: document.body.scrollWidth - innerWidth, chat: sc ? sc.scrollWidth - sc.clientWidth : 0, over, wide };
+    });
 }
 
 async function main() {
@@ -272,6 +284,16 @@ async function main() {
         }, base);
         await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-msg-after .dooms-vital-card', { timeout: 5000 });
         console.log('ok  Long Shot\'s vital box under the reply');
+        // Read aloud: with DES's Voices on, each message carries the Read aloud button.
+        await page.evaluate(async (b) => {
+            const { extensionSettings } = await import(`${b}/core/state.js`);
+            extensionSettings.voices = { ...(extensionSettings.voices || {}), enabled: true };
+            window.dispatchEvent(new CustomEvent('dooms:dice-changed'));    // anything that has the messages looked at again
+        }, base);
+        await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-voice[data-action="voice-read"]', { timeout: 5000 });
+        await page.evaluate(async (b) => { const { extensionSettings } = await import(`${b}/core/state.js`); extensionSettings.voices.enabled = false; window.dispatchEvent(new CustomEvent('dooms:dice-changed')); }, base);
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-voice'), null, { timeout: 5000 });
+        console.log('ok  read aloud: the button is there while Voices are on, and gone when off');
 
         // The Doom button's menu: to SillyTavern's own chat, and back.
         await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
@@ -290,6 +312,9 @@ async function main() {
         assert.ok(wide.over.length === 0, `nothing of Doom Scroll runs off the side on a phone: ${JSON.stringify(wide)}`);
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone.png') });
         assert.ok(await page.locator('#ds-root .ds-cv-here .ds-cv-card').count() >= 1, 'Cast View is a row of faces on a phone');
+        const side1 = await sideways(page);
+        console.log('  sideways (phone size):', JSON.stringify(side1));
+        assert.ok(side1.chat <= 0 && side1.root <= 0, `Doom Scroll can't be scrolled sideways: ${JSON.stringify(side1)}`);
         console.log('ok  fits a phone');
 
         // DES's theme and UI setup reach it: the cyberpunk theme under Grimoire, then Arcade.
@@ -336,6 +361,9 @@ async function main() {
         await finger.knock(box.x, box.y);
         await phone.waitForFunction(() => !document.body.classList.contains('ds-clear'), null, { timeout: 3000 });
         console.log('ok  phone: three taps clear the view, three more bring it back');
+        const side2 = await sideways(phone);
+        console.log('  sideways (phone):', JSON.stringify(side2));
+        assert.ok(side2.chat <= 0 && side2.root <= 0 && side2.page <= 0, `Doom Scroll can't be scrolled sideways on a phone: ${JSON.stringify(side2)}`);
 
         await sleep(600);
         await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
@@ -346,11 +374,65 @@ async function main() {
         await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-cv[data-slide]'), null, { timeout: 3000 });
         console.log('ok  phone: a swipe from the left brings Cast View in as a page, and back out');
 
+        // Each reply keeps its own tracker (as DES saves it): two replies, two entries in the Tracker and Thoughts panels.
+        await phone.evaluate(() => {
+            const c = SillyTavern.getContext();
+            const replies = c.chat.map((m, i) => [m, i]).filter(([m]) => !m.is_user && !m.is_system).slice(-2);
+            const put = (m, place, time, thought) => { m.extra = m.extra || {}; m.extra.dooms_tracker_swipes = { [m.swipe_id || 0]: { infoBox: JSON.stringify({ location: { value: place }, time: { start: time } }), characterThoughts: JSON.stringify({ characters: [{ name: 'Mara', emoji: '🗡️', thoughts: { content: thought } }] }) } }; };
+            put(replies[0][0], 'The Old Pier', '20:00', 'Where has he been?');
+            put(replies[1][0], 'The Drowned Lantern', '21:00', 'He came back. Good.');
+        });
+        // The side panels: a swipe from the right brings its first panel, going on the same way the next, the swipe back puts them away one by one.
+        await sleep(600);
+        assert.ok(await phone.locator('#ds-root .ds-ch-messages .dooms-scene-header').count() === 0, 'with the Tracker panel on, the chat leaves the tracker display out');
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-panel[data-panel="tracker"][data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        assert.equal(await phone.locator('#ds-root .ds-panel[data-panel="tracker"] .ds-hist').count(), 2, 'one tracker for each reply');
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="tracker"] .ds-hist').first().innerText(), /Drowned Lantern/);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="tracker"] .ds-hist').nth(1).innerText(), /Old Pier/);
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-tracker.png') });
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-panel[data-panel="thoughts"][data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="thoughts"]').innerText(), /He came back\. Good\.[\s\S]*Where has he been\?/);
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-thoughts.png') });
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-panel[data-panel="quests"][data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="quests"] .ds-panel-where').innerText(), /3 of 4/);
+        assert.ok(await phone.locator('#ds-root .ds-panel[data-panel="quests"] .dooms-pb-page-quests').count() === 1, 'the Quests panel shows the shelf\'s quests');
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-quests.png') });
+        await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
+        await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-panel[data-panel="quests"][data-slide]') && document.querySelector('#ds-root .ds-panel[data-panel="thoughts"][data-slide="open"]'), null, { timeout: 3000 });
+        await sleep(300);
+        await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
+        await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-panel[data-panel="thoughts"][data-slide]'), null, { timeout: 3000 });
+        await sleep(300);
+        await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
+        await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-side[data-slide]'), null, { timeout: 3000 });
+        console.log('ok  phone: a swipe from the right goes through its panels, and back out one at a time');
+
+        // Settings › Mobile lists the panels, and its choices are kept.
+        await phone.evaluate(() => document.getElementById('dooms-fab-settings').click());
+        await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open [data-action="des-settings"]', { timeout: 3000 });
+        await phone.evaluate(() => document.querySelector('#dooms-settings-fab [data-action="des-settings"]').click());
+        await phone.waitForFunction(() => document.querySelectorAll('#rpg-mobile-panels .ds-panel-setup-row').length === 5, null, { timeout: 15000 });
+        await phone.evaluate(() => { const sel = document.querySelector('#rpg-mobile-panels .ds-panel-setup-side[data-panel="quests"]'); sel.value = 'left'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+        const moved = await phone.evaluate(async (b) => (await import(`${b}/systems/doomScroll/index.js`)).panelPrefs.get(), base);
+        if (SHOTS) { await phone.evaluate(() => document.getElementById('rpg-mobile-panels').scrollIntoView({ block: 'center' })); await sleep(300); await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-settings.png') }); }
+        assert.deepEqual(moved.left.list, ['pcp', 'quests'], 'a panel moved to the left in Settings goes there');
+        await phone.evaluate(() => { const sel = document.querySelector('#rpg-mobile-panels .ds-panel-setup-side[data-panel="quests"]'); sel.value = 'right'; sel.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('rpg-close-settings')?.click(); });
+        await sleep(500);
+        console.log('ok  Settings › Mobile: which side holds which panel');
+
+        // A side switched to the Doom menu opens the menu instead.
+        await phone.evaluate(async (b) => { const m = await import(`${b}/systems/doomScroll/index.js`); const p = m.panelPrefs.get(); m.panelPrefs.set({ ...p, right: { ...p.right, on: false } }); }, base);
         await sleep(600);
         await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
         await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });
         if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-fab.png') });
-        console.log('ok  phone: a swipe from the right opens the Doom button\'s menu');
+        console.log('ok  phone: with the right side set to the Doom menu, a swipe from the right opens it');
 
         // Back: the menu closes, and with nothing open it stays in Doom Scroll.
         await finger.tap(box.x, box.y);    // a touch first: a browser lets a page add steps to its history only then
@@ -365,6 +447,15 @@ async function main() {
         await sleep(500);
         assert.ok(await phone.locator('#ds-root .ds-chapter').count() === 1, 'Back with nothing open stays in Doom Scroll');
         console.log('ok  phone: Back closes the menu, then stays');
+
+        // A swipe up from the bottom strip (the row of faces) opens the Doom button's menu.
+        const row = await phone.evaluate(() => { const r = document.querySelector('#ds-root .ds-cv:not(.ds-side)').getBoundingClientRect(); return { x: Math.round(r.left + r.width * 0.75), y: Math.round(r.top + r.height / 2) }; });
+        await sleep(600);
+        await finger.drag(row.x, row.y, row.x, row.y - 160, { steps: 8, ms: 18, rest: 40 });
+        await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });
+        await phone.evaluate(() => document.getElementById('dooms-fab-settings').click());
+        await phone.waitForFunction(() => !document.querySelector('#dooms-settings-fab .dooms-fab-menu.open'), null, { timeout: 3000 });
+        console.log('ok  phone: a swipe up from the bottom opens the Doom button\'s menu');
         await phone.close();
 
         // Off again: SillyTavern's chat comes back.

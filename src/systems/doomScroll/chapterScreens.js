@@ -63,7 +63,7 @@ const UNKNOWN = 'Unknown';
 
 /** A speaker's picture, or the first letter of their name when they have none. */
 const pictureHtml = (look) => `<span class="ds-row-pic">${look.picture
-    ? `<img src="${esc(look.picture)}" alt="" decoding="async">`
+    ? `<img src="${esc(look.picture)}" alt="" decoding="async" data-initial="${esc(look.initial)}">`
     : `<span class="ds-row-letter" aria-hidden="true">${esc(look.initial)}</span>`}</span>`;
 
 /** The line above a row's words: who it is, and (on a card) what they are doing. */
@@ -271,15 +271,10 @@ const DRAWER = `<aside class="ds-ch-drawer" tabindex="-1" hidden>
 export function chapterFrame(open, { draft = '', look = LOOKS[0], tools = '' } = {}) {
     const names = (open.players || []).map(p => p.name).filter(Boolean);
     const as = names.length === 1 ? names[0] : '';
+    // No bar over the chat (Dazia, 23 Dec 2026: "This whole menu can go, why is the top panel even there? Remove it."):
+    // rows or cards is chosen in DES's settings beside Bubble Style, and SillyTavern's own chat is in the Doom button's menu.
+    void tools;
     return `<div class="ds-chapter ds-look-${normalizeLook(look)}">
-        <header class="ds-ch-head">
-            <div class="ds-ch-titles">
-                <h1 class="ds-ch-title">${esc(open.name || 'SillyTavern chat')}</h1>
-                ${open.file ? `<p class="ds-ch-where"><span class="ds-ch-file">${esc(open.file)}</span></p>` : ''}
-            </div>
-            ${tools}<button type="button" class="ds-ch-menu" data-action="chapter-options" aria-expanded="false" aria-label="Chat options" title="Chat options">⋯</button>
-        </header>
-        <div class="ds-ch-options" hidden>${optionsHtml(look)}</div>
         <div class="ds-ch-main">
             <div class="ds-ch-scroll" tabindex="-1">
                 <div class="ds-ch-list" role="log" aria-label="The chat so far, as Doom Scroll" aria-live="off">

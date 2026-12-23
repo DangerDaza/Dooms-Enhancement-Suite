@@ -491,6 +491,16 @@
                             <option value="doomscroll">Doom Scroll (new)</option>
                         </select>
                     </div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Doom Scroll look</span>
+                            <span class="rpg-setting-hint">Rows: each line in a row with the speaker's colour down its left edge. Cards: each line in a card of its own.</span>
+                        </div>
+                        <select id="rpg-ds-look" class="rpg-accordion-select">
+                            <option value="rows">Rows</option>
+                            <option value="cards">Cards</option>
+                        </select>
+                    </div>
                     <div class="rpg-subsection-label">Bubble Appearance</div>
                     <div class="rpg-setting-row">
                         <span class="rpg-setting-label">Show Avatars</span>
@@ -3179,10 +3189,47 @@
                     <div class="rpg-setting-row">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Swipes</span>
-                            <span class="rpg-setting-hint">On a phone, swipe right across Doom Scroll's chat to bring in the PCP Side panel (Cast View as a whole page), and left to open the Doom button's menu.</span>
+                            <span class="rpg-setting-hint">On a phone, swipe across Doom Scroll's chat to bring in the side panels below. Keep swiping the same way to go through a side's panels, and swipe back to put them away.</span>
                         </div>
                         <label class="rpg-toggle-switch">
                             <input type="checkbox" id="rpg-toggle-mobile-swipes" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Swipe from the left</span>
+                            <span class="rpg-setting-hint">A swipe that starts on the left side (finger moving right).</span>
+                        </div>
+                        <select id="rpg-mobile-panels-left" class="rpg-accordion-select">
+                            <option value="on">Side panels</option>
+                            <option value="off">Doom menu</option>
+                        </select>
+                    </div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Swipe from the right</span>
+                            <span class="rpg-setting-hint">A swipe that starts on the right side (finger moving left).</span>
+                        </div>
+                        <select id="rpg-mobile-panels-right" class="rpg-accordion-select">
+                            <option value="on">Side panels</option>
+                            <option value="off">Doom menu</option>
+                        </select>
+                    </div>
+                    <div class="rpg-setting-row" style="flex-direction:column;align-items:stretch;">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Side panels</span>
+                            <span class="rpg-setting-hint">Pick a side for each panel. The arrows set the order the swipes go through them. A side with no panels opens the Doom menu.</span>
+                        </div>
+                        <div id="rpg-mobile-panels" class="ds-panel-setup"></div>
+                    </div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Swipe up for the Doom menu</span>
+                            <span class="rpg-setting-hint">On a phone, a quick swipe up that starts on the bottom strip (the row of faces, or around the message box) opens the Doom button's menu. Swipes in the message box itself are left alone.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-toggle-mobile-up" />
                             <span class="rpg-toggle-slider"></span>
                         </label>
                     </div>

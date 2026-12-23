@@ -600,6 +600,7 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
             case 'chapter-latest': stuck = true; el.latest.hidden = true; follow(); break;
             case 'chapter-earlier': showEarlier(); break;
             case 'chapter-options': {
+                if (!el.options) break;
                 const open = el.options.hidden;
                 el.options.hidden = !open;
                 btn.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -635,6 +636,13 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
         return true;
     }
 
+    /** Rows or cards, chosen in DES's settings: only the styles differ, so nothing is drawn again. */
+    function setLook(value) {
+        const chosen = normalizeLook(value);
+        looks.set(chosen);
+        if (el && el.frame) { for (const one of LOOKS) el.frame.classList.toggle(`ds-look-${one}`, one === chosen); follow(); }
+    }
+
     /** A choice in the options changed. */
     function change(input) {
         if (!root) return false;
@@ -665,7 +673,6 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
         if (someTool('escape')) return true;
         if (closeDrawer()) return true;
         if (ui.editing >= 0 || ui.confirming >= 0 || ui.open >= 0) { ui = blankUi(); redraw(); return true; }
-        if (!el.options.hidden) { el.options.hidden = true; el.menu.setAttribute('aria-expanded', 'false'); return true; }
         return false;
     }
 
@@ -791,5 +798,6 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
         change,
         escape,
         back,
+        setLook,
     };
 }

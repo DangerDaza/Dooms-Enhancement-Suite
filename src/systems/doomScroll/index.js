@@ -47,6 +47,9 @@ import { makeSidePages, NARROW } from './sidePages.js';
 import { makeGestures, normalizeGesturePrefs } from './gestures.js';
 import { makeClearView } from './clearView.js';
 import { makePhoneBack, sillyTavernBack } from './phoneBack.js';
+import { makePanels } from './panels.js';
+import { makeVoiceTool } from './voiceTool.js';
+import { normalizePanels, inUse } from './panelPrefs.js';
 
 const LOG = '[Doom Scroll]';
 
@@ -67,9 +70,17 @@ export const mobilePrefs = {
     set: (value) => { doomScrollSettings().mobile = normalizeGesturePrefs(value); saveSettings(); },
 };
 
+/** Which side panels each side holds (the Mobile settings tab), and whether a side is panels or the Doom button's menu. */
+export const panelPrefs = {
+    get: () => normalizePanels(doomScrollSettings().panels),
+    set: (value) => { doomScrollSettings().panels = normalizePanels(value); saveSettings(); },
+};
+
 /** Where in Doom Scroll a swipe from the right may start (the same places a swipe for Cast View may, sidePages.js). */
 const SWIPES_ON = '#ds-root .ds-ch-scroll, #ds-root .ds-ch-head, #ds-root .ds-cv';
 const NOT_ON = '.ds-cv-sheet, .ds-ch-drawer, .ds-ch-options, [role="dialog"]';
+/** Where a swipe up for the Doom button's menu may start: the strip at the bottom (the row of faces, the message box's surround). */
+const RISES_ON = '#ds-root .ds-cv:not(.ds-side), #ds-root .ds-ch-compose';
 /** A tap's own late click lands up to most of a second after the finger is up: the Doom button's menu opens after it, or that click would shut it again. */
 const OPEN_AFTER_MS = 450;
 const QUIET_MS = 600;
@@ -170,17 +181,28 @@ export function initDoomScroll() {
         pages: sidePages,
         play: { current: () => ({ library: libraryFromDes() }) },
         place: {
-            get: () => { try { const v = localStorage.getItem('ds-cast-open'); return v === null ? null : v === '1'; } catch (e) { return null; } },
-            set: (v) => { try { localStorage.setItem('ds-cast-open', v ? '1' : '0'); } catch (e) { /* no storage */ } },
+            // Always shown: the button that folded it was in the bar over the chat, which is gone (Dazia, 23 Dec 2026)
+            get: () => true,
+            set: () => {},
         },
     });
 
-    const extras = makeDesExtras({ ctx });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
+    // The side panels on a phone: the PCP Side panel (Cast View, above) and the rest (panels.js), in decks the settings set
+    const panels = makePanels({ pages: sidePages });
+    const deckUp = () => {
+        const p = panelPrefs.get();
+        sidePages.deck('left', p.left.on ? p.left.list : []);
+        sidePages.deck('right', p.right.on ? p.right.list : []);
+    };
+    deckUp();
+
+    const phoneWide = window.matchMedia ? window.matchMedia(NARROW) : null;
+    const extras = makeDesExtras({ ctx, headerElsewhere: () => !!(phoneWide && phoneWide.matches) && mobilePrefs.get().swipes && inUse(panelPrefs.get(), 'tracker') });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
     extras.start();
 
     const view = makeChapterView({
         st,
-        tools: [castView, extras],
+        tools: [panels, castView, extras, makeVoiceTool({})],    // makeVoiceTool: DES's Voices, a Read aloud button on each message
         look: { get: () => doomScrollSettings().look, set: (v) => { doomScrollSettings().look = normalizeLook(v); saveSettings(); } },
         ownScreen: () => ownScreen(),
     });
@@ -218,6 +240,16 @@ export function initDoomScroll() {
     /** The view's buttons, forms and switches are handed to it from one set of listeners on the root (as DWE's app does). */
     function wire(root) {
         if (root.dataset.wired) return;
+        // A speaker's picture that can't be loaded shows their first letter instead of an empty box
+        root.addEventListener('error', (e) => {
+            const img = e.target;
+            if (!img || img.tagName !== 'IMG' || !img.parentElement || !img.parentElement.classList.contains('ds-row-pic')) return;
+            const letter = document.createElement('span');
+            letter.className = 'ds-row-letter';
+            letter.setAttribute('aria-hidden', 'true');
+            letter.textContent = img.dataset.initial || '';
+            img.replaceWith(letter);
+        }, true);
         root.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-action]');
             if (!btn || btn.tagName === 'FORM') return;
@@ -294,11 +326,21 @@ export function initDoomScroll() {
         doc: document, win: window, prefs: mobilePrefs,
         on: {
             knock: (point) => isDoomScrollOn() && clearView.knock(point),
+            // A swipe up from the bottom strip (the row of faces, around the message box) opens the Doom button's menu
+            // (Dazia, 23 Dec 2026: "a swipe up from the bottom to open the d menu fly out")
+            up(target) {
+                if (!view.mounted() || sidePages.which() || !target || typeof target.closest !== 'function') return;
+                if (!target.closest(RISES_ON) || target.closest(NOT_ON)) return;
+                fabMenu.openSoon();
+            },
             swipe(dir, target) {
-                const page = sidePages.swipe(dir, target);    // from the left: Cast View, as a whole page
+                deckUp();
+                const page = sidePages.swipe(dir, target);    // the side panels, each side's in turn
                 if (page) return page;
-                // From the right: the Doom button's menu (Dazia, 23 Dec 2026: "swiping from the right should open the D button flyout")
-                if (dir !== 'left' || sidePages.which() || (narrow && !narrow.matches) || !view.mounted()) return null;
+                // A side switched to the Doom menu, or holding no panel, opens the Doom button's menu (Dazia, 23 Dec 2026:
+                // "you should have the option to disable a side and just make it the doom menu")
+                const from = dir === 'right' ? 'left' : 'right';
+                if (sidePages.which() || sidePages.holds(from) || (narrow && !narrow.matches) || !view.mounted()) return null;
                 if (!target || typeof target.closest !== 'function' || !target.closest(SWIPES_ON) || target.closest(NOT_ON)) return null;
                 return { move() {}, end(through) { if (through) fabMenu.openSoon(); }, cancel() {} };
             },

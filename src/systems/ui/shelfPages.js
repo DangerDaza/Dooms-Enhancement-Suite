@@ -260,6 +260,8 @@ export function addOptionalQuest(text) {
 function forceRerender() {
     const el = document.getElementById(PAGE_ID);
     if (el) delete el.dataset.html;
+    // Doom Scroll's side panels draw the same pages into hosts of their own (src/systems/doomScroll/panels.js)
+    document.querySelectorAll(HOSTS).forEach(host => { delete host.dataset.html; });
     updatePortraitBar();
 }
 
@@ -639,8 +641,11 @@ function openWhenDialog(box, field, index, expected) {
 
 let bound = false;
 
+/** Where these pages are drawn: the shelf's own container, and Doom Scroll's side panels (src/systems/doomScroll/panels.js). */
+const HOSTS = '.dooms-shelf-host';
+
 function inPage(target) {
-    return target && typeof target.closest === 'function' ? target.closest(`#${PAGE_ID}`) : null;
+    return target && typeof target.closest === 'function' ? target.closest(`#${PAGE_ID}, ${HOSTS}`) : null;
 }
 
 function bindOnce() {

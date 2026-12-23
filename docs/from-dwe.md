@@ -85,6 +85,26 @@ scene header in Doom Scroll's own chat), the `extrasHtml` hook in
 `chapterView.js` and `chapterScreens.js`, and `sceneHeaderHtmlForDoomScroll` in
 `src/systems/rendering/sceneHeaders.js`.
 
+## Step 5: side panels you set up, on both sides
+
+Nothing new copied from DWE. `src/systems/doomScroll/sidePages.js` (from DWE in
+step 3) now holds a deck of panels on each side, which DWE's has not got: that
+change, `panelPrefs.js`, `panels.js` and the side panels' part of the Mobile tab
+(`template.html`, `wirePanelSettings` in `boot.js`) were written for DES.
+
+## Step 6: no bar over the chat, and read aloud
+
+Nothing copied from DWE. The bar over Doom Scroll's chat and its ⋯ options are
+gone from `chapterFrame` (Dazia's ask); rows or cards moved to DES's settings.
+`src/systems/doomScroll/voiceTool.js` (DES's Voices on Doom Scroll's messages)
+was written for DES.
+
+## Step 7: Tracker and Thoughts panels, no sideways scroll, swipe up
+
+Nothing copied from DWE. `trackerHistory.js`, the Tracker and Thoughts panels in
+`panels.js`, and the swipe up (`RISE`, `isRise` and `on.up` in `gestures.js`,
+which came from DWE in step 3) were written for DES.
+
 ## Later steps
 
 Each later step that brings more of DWE adds its own section here, with the DWE

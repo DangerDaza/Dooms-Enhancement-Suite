@@ -39,6 +39,17 @@ export const SWIPE = Object.freeze({
     speedOver: 100,   // the speed is that of the last stretch, this long
 });
 
+/** A swipe up (DES: from the bottom strip, to open the Doom button's menu): judged when the finger lifts. */
+export const RISE = Object.freeze({ least: 50, lean: 1.5, mostMs: 800 });
+
+/** Whether a finger that went from `down` to `up` was a quick swipe up. */
+export function isRise(down, up, rules = RISE) {
+    if (!down || !up) return false;
+    const dy = down.y - up.y;
+    const dx = Math.abs(up.x - down.x);
+    return dy >= rules.least && dy >= dx * rules.lean && up.t - down.t <= rules.mostMs;
+}
+
 /**
  * The setting (DES: `doomScroll.mobile`, on the Mobile settings tab): the gestures, and the phone's Back staying in
  * Doom Scroll (phoneBack.js), are on until switched off. `inChat` is what Back does in Doom Scroll once nothing is left
@@ -46,7 +57,7 @@ export const SWIPE = Object.freeze({
  */
 export function normalizeGesturePrefs(value) {
     const v = value && typeof value === 'object' ? value : {};
-    return { knock: v.knock !== false, swipes: v.swipes !== false, back: v.back !== false, inChat: v.inChat === 'leave' ? 'leave' : 'stay' };
+    return { knock: v.knock !== false, swipes: v.swipes !== false, up: v.up !== false, back: v.back !== false, inChat: v.inChat === 'leave' ? 'leave' : 'stay' };
 }
 
 const num = (n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0);
@@ -235,6 +246,7 @@ export function makeGestures({ doc, win, prefs = null, on = {}, now = null, log 
             swipe: want.swipes && on.swipe ? makeSwipe(down) : null,
             handler: null,
             knock: want.knock && !!on.knock,
+            rise: want.up && !!on.up && swipesFrom(e.target, win),    // a swipe up may come of it (never from a box that is typed in)
         };
     }
 
@@ -267,6 +279,7 @@ export function makeGestures({ doc, win, prefs = null, on = {}, now = null, log 
             knocks.reset();
             return;
         }
+        if (was.rise && isRise(was.down, up)) { knocks.reset(); safely(() => on.up(was.target)); return; }
         if (!was.knock || !isTap(was.down, up) || !countsAsTap(was.target, win)) { knocks.reset(); return; }
         if (knocks.tap(up)) safely(() => on.knock({ x: up.x, y: up.y }));
     }
@@ -297,7 +310,7 @@ export function makeGestures({ doc, win, prefs = null, on = {}, now = null, log 
         view: () => chosen(),
         /** Switches one on or off: 'knock' (the triple tap), 'swipes', or 'back' (the phone's Back, src/phoneBack.js). */
         set(which, isOn) {
-            if (!prefs || !['knock', 'swipes', 'back'].includes(which)) return;
+            if (!prefs || !['knock', 'swipes', 'up', 'back'].includes(which)) return;
             prefs.set({ ...chosen(), [which]: !!isOn });
             if (!isOn) { if (which === 'swipes') drop(); else knocks.reset(); }
         },
