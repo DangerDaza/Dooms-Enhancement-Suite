@@ -81,12 +81,6 @@ export function resetLorebookViewState() {
     expandedEditor = false;
 }
 
-/** Sets the selected book and entry */
-export function setSelectedBookAndEntry(bookName, uid) {
-    selectedBook = bookName;
-    selectedEntry = uid != null ? { world: bookName, uid: Number(uid) } : null;
-    expandedEditor = false;
-}
 
 // ─── Panel-specific Data Cache ───────────────────────────────────────────────
 
@@ -351,6 +345,7 @@ function renderMiddlePanel() {
     html += '<div class="rpg-lb-panel-header">';
     html += `<h4 class="rpg-lb-panel-title"><i class="fa-solid fa-book"></i> ${w}</h4>`;
     html += '<div class="rpg-lb-panel-header-actions">';
+    html += `<button class="rpg-lb-spine-duplicate" data-world="${w}" title="Duplicate — a copy of this lorebook with all its entries"><i class="fa-solid fa-copy"></i></button>`;
     html += `<button class="rpg-lb-spine-export" data-world="${w}" title="Export"><i class="fa-solid fa-file-export"></i></button>`;
     html += `<button class="rpg-lb-spine-delete" data-world="${w}" title="Delete"><i class="fa-solid fa-trash"></i></button>`;
     html += '</div></div>';
@@ -764,6 +759,57 @@ async function reconcileIfCampaignActive() {
     await campaignManager.queueReconcile();
 }
 
+/**
+ * Duplicate (the copy button in a book's header, "Duplicate Lorebook" inside
+ * an opened book on a phone, and the book's right-click menu): asks for the
+ * copy's name, copies the lorebook with every entry, files the copy in the
+ * original's campaign folder and opens it. In the active campaign's folder
+ * the copy is on like the campaign's other books; anywhere else it starts
+ * off. An empty name, like Cancel, does nothing.
+ * @param {string} worldName - The lorebook to copy
+ */
+async function duplicateBook(worldName) {
+    if (!worldName) return;
+    const suggested = lorebookAPI.freeCopyName(worldName);
+    const answer = prompt(`Name for the copy of "${worldName}":`, suggested);
+    if (answer === null) return;
+    const newName = answer.trim();
+    if (!newName) return;
+    try {
+        await lorebookAPI.duplicateWorld(worldName, newName);
+        campaignManager.onWorldDuplicated(worldName, newName);
+        saveSettings();
+        await reconcileIfCampaignActive();
+        selectedBook = newName;
+        selectedEntry = null;
+        expandedEditor = false;
+        renderLorebook();
+        if (isMobileView()) openBookOnPhone(newName);
+        try {
+            if (window.toastr) window.toastr.success(`Copied "${worldName}" to "${newName}".`, 'Lore Library', { timeOut: 3000 });
+        } catch (e) {}
+    } catch (err) {
+        console.error('[LoreLibrary] Duplicate failed:', err);
+        alert('Duplicate failed: ' + (err?.message || err));
+    }
+}
+
+/**
+ * The phone list is rebuilt with every book closed. Opens `worldName` where
+ * it is listed and brings it into view; a book the current filter hides is
+ * left alone.
+ */
+function openBookOnPhone(worldName) {
+    try {
+        const $spine = $('#rpg-lorebook-modal .rpg-lb-book-spine.expandable')
+            .filter(function () { return this.getAttribute('data-world') === worldName; })
+            .first();
+        if (!$spine.length || !$spine.is(':visible') || $spine.hasClass('expanded')) return;
+        $spine.trigger('click');
+        if (typeof $spine[0].scrollIntoView === 'function') $spine[0].scrollIntoView({ block: 'nearest' });
+    } catch (e) { /* the copy is made and listed either way */ }
+}
+
 function refreshCampaignToggles() {
     const $modal = $('#rpg-lorebook-modal');
     const activeNames = lorebookAPI.getActiveWorldNames();
@@ -998,6 +1044,11 @@ export function initLorebookEventDelegation() {
                 },
             },
             {
+                icon: 'fa-solid fa-copy',
+                label: 'Duplicate',
+                action: () => duplicateBook(worldName),
+            },
+            {
                 icon: 'fa-solid fa-arrows-up-down-left-right',
                 label: 'Move to...',
                 submenu: true,
@@ -1227,9 +1278,19 @@ export function initLorebookEventDelegation() {
         const campaign = (extensionSettings.lorebook?.campaigns || {})[campaignId];
         if (!campaign) return;
         const isActiveCampaign = campaignManager.getActiveCampaignId() === campaignId;
+        // The campaign's versions of characters go with it, for good: say so,
+        // and say when one of them is the player's own card's.
+        let versionsNote = '';
+        try {
+            const { characters, own } = campaignManager.getCampaignVersionCounts(campaignId);
+            const total = characters + own;
+            if (total) {
+                versionsNote = ` This also permanently deletes the campaign's ${total} character version${total === 1 ? '' : 's'}${own ? ', your own card\'s included,' : ''} and the portraits only ${total === 1 ? 'it uses' : 'they use'}.`;
+            }
+        } catch (err) { /* the count is only for the wording */ }
         const message = isActiveCampaign
-            ? `"${campaign.name}" is the active campaign. It will be deactivated first (its books switched off, its character versions parked back to base), then deleted. Books inside will become unfiled. Continue?`
-            : `Delete library "${campaign.name}"? Books inside will become unfiled.`;
+            ? `"${campaign.name}" is the active campaign. It will be deactivated first (its books switched off, characters back on their Base versions), then deleted. Books inside will become unfiled.${versionsNote} Continue?`
+            : `Delete library "${campaign.name}"? Books inside will become unfiled.${versionsNote}`;
         if (!confirm(message)) return;
         await campaignManager.deleteCampaign(campaignId);
         renderLorebook();
@@ -1423,6 +1484,13 @@ export function initLorebookEventDelegation() {
     });
 
     // ── Book delete ──────────────────────────────────────────────────────────
+    // Book duplicate (the desktop header's button and the one inside an
+    // opened book on a phone share it)
+    $modal.on('click', '.rpg-lb-spine-duplicate, .rpg-lb-btn-duplicate-book', async function (e) {
+        e.stopPropagation();
+        await duplicateBook($(this).data('world'));
+    });
+
     $modal.on('click', '.rpg-lb-spine-delete', async function (e) {
         e.stopPropagation();
         const worldName = $(this).data('world');
@@ -1449,6 +1517,10 @@ export function initLorebookEventDelegation() {
 
     // ── Add entry ────────────────────────────────────────────────────────────
     $modal.on('click', '.rpg-lb-btn-add-entry', async function () {
+        // The phone layout's Add Entry (inside .rpg-lb-lore-entries) shares this
+        // class and has its own handler in lorebookMobile.js. Both used to run,
+        // so one click made two entries (audit #2).
+        if ($(this).closest('.rpg-lb-lore-entries').length) return;
         const worldName = $(this).data('world');
         const data = await lorebookAPI.loadWorldData(worldName);
         if (!data) return;
@@ -1484,10 +1556,22 @@ export function initLorebookEventDelegation() {
         await lorebookAPI.importWorld(file);
         e.target.value = '';
         const namesAfter = lorebookAPI.getAllWorldNames();
+        let added = false;
         for (const name of namesAfter) {
-            if (!namesBefore.has(name) && !lorebookAPI.isWorldActive(name)) {
+            if (namesBefore.has(name)) continue;
+            added = true;
+            if (!lorebookAPI.isWorldActive(name)) {
                 await lorebookAPI.activateWorld(name);
             }
+        }
+        if (!added) {
+            // No new book: the file replaced one that was already here. What
+            // the Library had loaded of it is the old content, and it would
+            // go on listing it, save it back over the import on the next
+            // edit, and hand it to Duplicate. Everything is read again.
+            lorebookAPI.clearWICache();
+            selectedEntry = null;
+            expandedEditor = false;
         }
         renderLorebook();
     });

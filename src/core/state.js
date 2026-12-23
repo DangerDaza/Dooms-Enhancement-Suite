@@ -58,22 +58,11 @@ export let extensionSettings = {
     customTwistGeneratorRulesPrompt: '', // Custom twist generator rules prompt (empty = use default)
     // NOTE: enableDeceptionSystem, enableOmniscienceFilter, enableCYOA, enableSpotifyMusic
     // and their custom prompt fields have been removed (see git history)
-    bunnyMoIntegration: true, // DEPRECATED in v1.11 — Bunny Mo integration is always on. Field kept for back-compat with any code paths that still read it; default flipped to true so stale reads return the right answer.
     heroPositions: {},         // Per-character hero art positioning { characterName: { x, y } }
     enableDynamicWeather: false, // Enable dynamic weather effects based on Info Box weather field
     weatherBackground: true, // Show weather effects in background (behind chat)
     weatherForeground: false, // Show weather effects in foreground (on top of chat)
-    dismissedHolidayPromo: false, // User dismissed the holiday promotion banner
-    showHtmlToggle: true, // Show Immersive HTML toggle in main panel
-    showDialogueColoringToggle: true, // Show Dialogue Coloring toggle in main panel (enabled by default)
-    // NOTE: showDeceptionToggle, showOmniscienceToggle, showCYOAToggle, showSpotifyToggle
-    // have been removed (see git history)
-    showDynamicWeatherToggle: true, // Show Dynamic Weather Effects toggle in main panel
-    showNarratorMode: true, // Show Narrator Mode toggle in main panel
-    showAutoAvatars: true, // Show Auto-generate Avatars toggle in main panel
     skipInjectionsForGuided: 'none', // skip injections for instruct injections and quiet prompts (GuidedGenerations compatibility)
-    enableRandomizedPlot: false, // Show randomized plot progression button above chat input
-    enableNaturalPlot: false, // Show natural plot progression button above chat input
     // Character Aliases — alternative names that resolve to an existing
     // character card instead of creating a duplicate (Workshop → Identity)
     characterAliases: {},             // { [canonicalName]: string[] }
@@ -148,7 +137,6 @@ export let extensionSettings = {
         enabled: false,                    // Master toggle
         style: 'cinematic',               // 'cinematic' | 'minimal' | 'hybrid'
     },
-    panelPosition: 'right', // 'left', 'right', or 'top'
     theme: 'default', // Theme: default, sci-fi, fantasy, cyberpunk, custom
     customColors: {
         bg: '#1a1a2e',
@@ -167,10 +155,6 @@ export let extensionSettings = {
     mobileQuickJumpEnabled: true, // Mobile-only floating button to jump back to your last sent message
     whatsNewSeenVersion: '', // Last extension version whose What's New screen was shown
     whatsNewOptOut: false, // Permanent opt-out of the What's New screen (Display-settings toggle only)
-    mobileFabPosition: {
-        top: 'calc(var(--topBarBlockSize) + 60px)',
-        right: '12px'
-    }, // Saved position for mobile FAB button
     // Mobile FAB widget display options (8-position system around the button)
     mobileFabWidgets: {
         enabled: true, // Master toggle for FAB widgets
@@ -180,15 +164,6 @@ export let extensionSettings = {
         date: { enabled: true, position: 3 },             // Date display
         location: { enabled: true, position: 4 }          // Location name
         // NOTE: stats and attributes FAB widgets removed (see git history)
-    },
-    // Desktop strip widget display options (shown in collapsed panel strip)
-    desktopStripWidgets: {
-        enabled: true, // Master toggle for strip widgets (enabled by default)
-        weatherIcon: { enabled: true },      // Weather emoji (☀️, 🌧️, etc.)
-        clock: { enabled: true },            // Current time display
-        date: { enabled: true },             // Date display
-        location: { enabled: true }          // Location name
-        // NOTE: stats and attributes strip widgets removed (see git history)
     },
     // NOTE: userStats JSON, statNames, and trackerConfig.userStats have been removed (see git history)
     // Tracker customization configuration
@@ -329,7 +304,9 @@ export let extensionSettings = {
         showScrollArrows: true,      // Show left/right scroll arrows on hover
     },
     chatBubbleMode: 'discord', // Chat bubble display mode: 'off', 'discord', or 'cards' (discord in the new-player profile)
-    infoPanelMode: 'off', // Info panel rendering in chat: 'off', 'banner', 'hud', 'ticker'
+    // Doom Scroll (src/systems/doomScroll/): SillyTavern's chat drawn live by DES in place of its own chat area.
+    // A choice in the Bubble Style list; while on, chatBubbleMode is 'off'. look: 'rows' or 'cards'.
+    doomScroll: { on: false, look: 'rows' },
     chatBubbleSettings: {
         // Colors
         narratorTextColor: '#999999',     // Narrator text color
@@ -351,23 +328,6 @@ export let extensionSettings = {
         hideStAvatar: false,              // Hide SillyTavern's default character avatar when bubbles active
     },
     infoPanelSettings: {
-        bgColor: '#e94560',
-        bgOpacity: 8,
-        borderColor: '#e94560',
-        borderOpacity: 15,
-        accentColor: '#e94560',
-        labelColor: '#888888',
-        textColor: '#d0d0d0',
-        fontSize: 82,
-        borderRadius: 8,
-        showTime: true,
-        showDate: true,
-        showLocation: true,
-        showCharacters: true,
-        showQuest: true,
-        showRecentEvents: true,
-        hudWidth: 220,                    // HUD panel width in px
-        hudOpacity: 85,                   // HUD background opacity (0-100)
         hudPosition: null,                // Saved drag position { left, top } in px, null = default top-right
     },
     // Portrait auto-import: match NPC names to SillyTavern character card avatars
@@ -381,6 +341,13 @@ export let extensionSettings = {
     // character had no base entry). Both empty = the pre-campaign behaviour.
     campaignProfiles: {},
     campaignBaseShadow: {},
+    // The same for the player's own cards (userCharacters above), in a
+    // namespace of their own: campaignUserProfiles[campaignId][name] is that
+    // campaign's version of the card's portrait, description, knives and
+    // voice; campaignUserBaseShadow[name] parks the Base ones while the
+    // active campaign's are on the card.
+    campaignUserProfiles: {},
+    campaignUserBaseShadow: {},
     hideDefaultExpressionDisplay: false, // Hide SillyTavern's built-in expression displays
     expressionClassifierApi: 'local', // 'local' (BERT) or 'llm' (Main API)
     expressionBatchMode: true, // Batch all characters in one LLM call (only when llm)
@@ -395,23 +362,6 @@ export let extensionSettings = {
         maxTokens: 8192,       // Maximum tokens for generation
         temperature: 0.7       // Temperature setting for generation
     },
-    // Lock state for tracker items (v3 JSON format feature)
-    lockedItems: {
-        // NOTE: stats, skills, inventory lock arrays removed (see git history)
-        quests: {
-            main: false,        // Boolean for main quest lock
-            optional: []        // Array of locked optional quest indices (e.g., [0, 2])
-        },
-        infoBox: {
-            date: false,        // Boolean for date widget lock
-            weather: false,     // Boolean for weather widget lock
-            temperature: false, // Boolean for temperature widget lock
-            time: false,        // Boolean for time widget lock
-            location: false,    // Boolean for location widget lock
-            recentEvents: false // Boolean for recent events widget lock
-        },
-        characters: {}          // Object mapping character names to their locked fields (e.g., {"Sarah": {relationship: true, thoughts: false}})
-    },
     // Lorebook Manager - campaign grouping for World Info lorebooks
     lorebook: {
         enabled: false, // (off in the new-player profile)
@@ -422,7 +372,6 @@ export let extensionSettings = {
         lastActiveTab: 'all',   // last selected campaign tab
         lastFilter: 'all',      // 'all', 'active', 'inactive'
         lastSearch: '',          // last search query
-        viewMode: 'list',       // 'list' | 'graph' (v2 view mode)
         // Campaigns as an active mode (campaignManager.setActiveCampaign):
         activeCampaignId: null, // campaign whose books + character versions are live, or null
         globalBooks: [],        // WI filenames exempt from campaign switching (BunnyMo-style packs)
@@ -559,9 +508,6 @@ export let sessionAvatarPrompts = {};
 export function setSessionAvatarPrompt(characterName, prompt) {
     sessionAvatarPrompts[characterName] = prompt;
 }
-export function getSessionAvatarPrompt(characterName) {
-    return sessionAvatarPrompts[characterName] || null;
-}
 export function clearSessionAvatarPrompts() {
     sessionAvatarPrompts = {};
 }
@@ -574,10 +520,6 @@ export let syncedExpressionPortraits = {};
 export function setSyncedExpressionPortrait(characterName, src) {
     if (!characterName || !src) return;
     syncedExpressionPortraits[characterName] = src;
-}
-export function removeSyncedExpressionPortrait(characterName) {
-    if (!characterName) return;
-    delete syncedExpressionPortraits[characterName];
 }
 export function setSyncedExpressionPortraits(portraits) {
     syncedExpressionPortraits = portraits && typeof portraits === 'object' ? { ...portraits } : {};
@@ -644,39 +586,12 @@ export let mainGenerationStartedAt = 0;
  * (as opposed to loading chat history)
  */
 export let isAwaitingNewMessage = false;
-/**
- * Debug logs array for troubleshooting
- */
-export let debugLogs = [];
-/**
- * Add a debug log entry
- * @param {string} message - The log message
- * @param {any} data - Optional data to log
- */
-export function addDebugLog(message, data = null) {
-    const timestamp = new Date().toISOString();
-    debugLogs.push({ timestamp, message, data });
-    // Keep only last 100 logs
-    if (debugLogs.length > 100) {
-        debugLogs.shift();
-    }
-}
 // NOTE: FEATURE_FLAGS.useNewInventory removed (see git history)
 /**
  * Fallback avatar image (base64-encoded SVG with "?" icon)
  * Using base64 to avoid quote-encoding issues in HTML attributes
  */
 export const FALLBACK_AVATAR_DATA_URI = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMDAiIGhlaWdodD0iMTAwIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2NjY2NjYyIgb3BhY2l0eT0iMC4zIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGR5PSIuM2VtIiBmaWxsPSIjNjY2IiBmb250LXNpemU9IjQwIj4/PC90ZXh0Pjwvc3ZnPg==';
-/**
- * UI Element References (jQuery objects)
- */
-export let $panelContainer = null;
-export let $infoBoxContainer = null;
-export let $thoughtsContainer = null;
-export let $questsContainer = null;
-// NOTE: $userStatsContainer, $inventoryContainer removed (see git history)
-export let $musicPlayerContainer = null;
-export let isPlotProgression = false;
 // NOTE: pendingDiceRoll removed (see git history)
 /**
  * State setters - provide controlled mutation of state variables
@@ -709,18 +624,3 @@ export function setIsGenerating(value) {
 export function setIsAwaitingNewMessage(value) {
     isAwaitingNewMessage = value;
 }
-export function setPanelContainer($element) {
-    $panelContainer = $element;
-}
-export function setInfoBoxContainer($element) {
-    $infoBoxContainer = $element;
-}
-export function setThoughtsContainer($element) {
-    $thoughtsContainer = $element;
-}
-export function setQuestsContainer($element) {
-    $questsContainer = $element;
-}
-// NOTE: setUserStatsContainer, setInventoryContainer, setPendingDiceRoll, getPendingDiceRoll archived
-export function setMusicPlayerContainer($element) { $musicPlayerContainer = $element; }
-export function setIsPlotProgression(value) { isPlotProgression = value; }

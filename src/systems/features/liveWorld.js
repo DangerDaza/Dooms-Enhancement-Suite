@@ -30,7 +30,7 @@ import * as ST from '../../../../../../../script.js';    // is_send_press read b
 import { SlashCommandParser } from '../../../../../../../scripts/slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../../../../../../scripts/slash-commands/SlashCommand.js';
 import { extensionFolderPath } from '../../core/config.js';
-import { extensionSettings, lastGeneratedData, committedTrackerData, addDebugLog, setMainGenerationStartedAt } from '../../core/state.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData, setMainGenerationStartedAt } from '../../core/state.js';
 import { saveSettings } from '../../core/persistence.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, DOOMS_TRACKER_UPDATE_COMPLETE, parseCharacterEntriesFromThoughts, waitForIdleLine } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
@@ -157,7 +157,6 @@ function persist() {
 }
 
 function log(message, data = null) {
-    try { addDebugLog(`[Live World] ${message}`, data); } catch (e) { /* no log */ }
     if (cfg().debug) {
         try { console.debug(`[Live World] ${message}`, data ?? ''); } catch (e) { /* no console */ }
     }

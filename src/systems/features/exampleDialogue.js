@@ -12,7 +12,7 @@
  */
 import { getContext } from '../../../../../../extensions.js';
 import { setExtensionPrompt, extension_prompt_types, extension_prompt_roles } from '../../../../../../../script.js';
-import { extensionSettings, lastGeneratedData, committedTrackerData, addDebugLog } from '../../core/state.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData } from '../../core/state.js';
 import { structuralCanonical } from './characterAliases.js';
 import { resolvePersonaName } from './diceRolls.js';
 import { dialogueConfig, presentWithDialogue, buildDialogueBlock } from '../../utils/exampleDialogue.js';
@@ -20,7 +20,6 @@ import { dialogueConfig, presentWithDialogue, buildDialogueBlock } from '../../u
 export const DIALOGUE_SLOT = 'dooms-example-dialogue';
 
 function log(message, data = null) {
-    try { addDebugLog(`[Dialogue] ${message}`, data); } catch (e) { /* no log */ }
 }
 
 function playerNames() {

@@ -20,6 +20,7 @@
  */
 import { extensionSettings } from '../core/state.js';
 import { isDataUrl, persistPortrait } from './avatars.js';
+import { portraitRefCount } from '../systems/lorebook/campaignProfiles.js';
 
 let migrationInFlight = false;
 
@@ -102,12 +103,36 @@ async function migrateUserCharacters(userCharacters, sharedByName) {
         // Track per-character: cropped first, then fullres can reuse.
         let crop = entry.avatar;
         let full = entry.avatarFullRes;
+        // Where an upload's URL goes once it has landed. The card is read
+        // again, as it is stored NOW: a Workshop save during the upload
+        // replaces the card object, a delete removes it, and a campaign
+        // switch can have put another version's portrait on it and banked
+        // this data URL into a version. Whatever still holds the data URL
+        // gets the URL, so the file is never left with nothing pointing at it
+        // while a holder of its bytes exists.
+        const put = (field, dataUrl, url) => {
+            const stored = extensionSettings.userCharacters?.[name];
+            if (stored && typeof stored === 'object' && stored[field] === dataUrl) stored[field] = url;
+            else relocateMigratedValue(dataUrl, url);
+        };
 
         let cropUrl = null;
         if (isDataUrl(crop)) {
             try {
                 cropUrl = await persistPortrait(crop, name, crop);
-                entry.avatar = cropUrl;
+                put('avatar', crop, cropUrl);
+                // The Workshop stores one picture as both portrait and
+                // full-size copy. The copy takes the same file in the same
+                // step, not after the pause below: by then the card can have
+                // been deleted, and the file with it.
+                if (full === crop) {
+                    put('avatarFullRes', full, cropUrl);
+                    full = null;
+                    result.migrated++;
+                }
+                // Remembered by its bytes, so a campaign version cloned from
+                // this card reuses the file (migrateProfileBuckets).
+                result.byName.set(`avatar:${name}`, { dataUrl: crop, url: cropUrl });
                 result.migrated++;
                 await sleep(THROTTLE_MS);
             } catch (err) {
@@ -117,15 +142,12 @@ async function migrateUserCharacters(userCharacters, sharedByName) {
             }
         }
         if (isDataUrl(full)) {
-            // If fullres is byte-identical to cropped (workshop case), reuse URL.
-            if (cropUrl && full === crop) {
-                entry.avatarFullRes = cropUrl;
-                result.migrated++;
-                continue;
-            }
+            // Its own bytes (or the same bytes after the portrait's upload
+            // failed): its own upload.
             try {
                 const fullUrl = await persistPortrait(full, `${name}-full`, full);
-                entry.avatarFullRes = fullUrl;
+                put('avatarFullRes', full, fullUrl);
+                result.byName.set(`full:${name}`, { dataUrl: full, url: fullUrl });
                 result.migrated++;
                 await sleep(THROTTLE_MS);
             } catch (err) {
@@ -139,14 +161,22 @@ async function migrateUserCharacters(userCharacters, sharedByName) {
 }
 
 // Every campaign-version bucket that can hold a portrait: the shadowed base
-// entries plus each campaign's saved versions. Shape: { [name]: Profile|null }.
-function profileBuckets() {
+// entries plus each campaign's saved versions, for NPCs and for the player's
+// cards (campaignUserProfiles / campaignUserBaseShadow). Shape:
+// { [name]: Profile|null }. skipActive leaves out the active campaign's
+// buckets, which mirror the live stores.
+function profileBuckets({ skipActive = false } = {}) {
     const out = [];
-    const shadow = extensionSettings.campaignBaseShadow;
-    if (shadow && typeof shadow === 'object') out.push(shadow);
-    const profiles = extensionSettings.campaignProfiles;
-    if (profiles && typeof profiles === 'object') {
-        for (const b of Object.values(profiles)) if (b && typeof b === 'object') out.push(b);
+    const active = skipActive ? (extensionSettings.lorebook?.activeCampaignId || null) : null;
+    for (const [shadowKey, profilesKey] of [['campaignBaseShadow', 'campaignProfiles'], ['campaignUserBaseShadow', 'campaignUserProfiles']]) {
+        const shadow = extensionSettings[shadowKey];
+        if (shadow && typeof shadow === 'object') out.push(shadow);
+        const profiles = extensionSettings[profilesKey];
+        if (profiles && typeof profiles === 'object') {
+            for (const id of Object.keys(profiles)) {
+                if (id !== active && profiles[id] && typeof profiles[id] === 'object') out.push(profiles[id]);
+            }
+        }
     }
     return out;
 }
@@ -159,6 +189,14 @@ function relocateMigratedValue(dataUrl, url) {
     for (const store of ['npcAvatars', 'npcAvatarsFullRes']) {
         const map = extensionSettings[store];
         if (map && typeof map === 'object') for (const name of Object.keys(map)) swapIn(map, name);
+    }
+    const users = extensionSettings.userCharacters;
+    if (users && typeof users === 'object') {
+        for (const card of Object.values(users)) {
+            if (!card || typeof card !== 'object') continue;
+            swapIn(card, 'avatar');
+            swapIn(card, 'avatarFullRes');
+        }
     }
     for (const bucket of profileBuckets()) {
         for (const profile of Object.values(bucket)) {
@@ -177,20 +215,15 @@ function relocateMigratedValue(dataUrl, url) {
 // file. Byte-identical data URLs upload once (uploadedByBytes).
 async function migrateProfileBuckets(uploadedByBytes) {
     const result = { migrated: 0, failed: 0 };
-    const active = extensionSettings.lorebook?.activeCampaignId || null;
-    const buckets = [];
-    const shadow = extensionSettings.campaignBaseShadow;
-    if (shadow && typeof shadow === 'object') buckets.push(shadow);
-    const profiles = extensionSettings.campaignProfiles;
-    if (profiles && typeof profiles === 'object') {
-        for (const id of Object.keys(profiles)) {
-            if (id !== active && profiles[id] && typeof profiles[id] === 'object') buckets.push(profiles[id]);
-        }
-    }
+    const buckets = profileBuckets({ skipActive: true });
     const upload = async (bucket, name, field, label) => {
         const value = bucket[name]?.[field];
         if (!isDataUrl(value)) return;
         let url = uploadedByBytes.get(value);
+        // A file uploaded earlier in this run is shared only while something
+        // still points at it. Its holder can have been deleted since (and
+        // the file with it): then this version gets a file of its own.
+        if (url && portraitRefCount(url) === 0) url = null;
         if (!url) {
             try {
                 url = await persistPortrait(value, label, value);
@@ -248,17 +281,7 @@ function countRemainingDataUrls() {
     // The active campaign's bucket mirrors the live maps (already counted
     // above) and is re-banked from them on the next save; counting it too
     // would keep settingsVersion below 24 for one extra session.
-    const active = extensionSettings.lorebook?.activeCampaignId || null;
-    const shadow = extensionSettings.campaignBaseShadow;
-    const profiles = extensionSettings.campaignProfiles;
-    const buckets = [];
-    if (shadow && typeof shadow === 'object') buckets.push(shadow);
-    if (profiles && typeof profiles === 'object') {
-        for (const id of Object.keys(profiles)) {
-            if (id !== active && profiles[id] && typeof profiles[id] === 'object') buckets.push(profiles[id]);
-        }
-    }
-    for (const bucket of buckets) {
+    for (const bucket of profileBuckets({ skipActive: true })) {
         for (const p of Object.values(bucket)) {
             if (isDataUrl(p?.avatar)) n++;
             if (isDataUrl(p?.avatarFullRes)) n++;
@@ -322,6 +345,7 @@ export async function migrateAvatarsToFiles(saveSettings) {
         const uploadedByBytes = new Map();
         for (const { dataUrl, url } of npcCrop.byName.values()) uploadedByBytes.set(dataUrl, url);
         for (const { dataUrl, url } of npcFull.byName.values()) uploadedByBytes.set(dataUrl, url);
+        for (const { dataUrl, url } of users.byName.values()) uploadedByBytes.set(dataUrl, url);
         const buckets = await migrateProfileBuckets(uploadedByBytes);
         out.migrated += buckets.migrated;
         out.failed += buckets.failed;

@@ -168,16 +168,6 @@ export function findLastUserMessage() {
     return null;
 }
 
-/**
- * The roll the next generation answers: the one on the last user message,
- * whether that message is the chat's tail (a fresh reply) or sits under a
- * reply being swiped, regenerated or continued. Null when there is none.
- */
-export function getRollForGeneration() {
-    const found = findLastUserMessage();
-    const roll = found?.message?.extra?.dooms_roll;
-    return roll && typeof roll === 'object' ? roll : null;
-}
 
 // ─── Prompt ─────────────────────────────────────────────────────────────────
 

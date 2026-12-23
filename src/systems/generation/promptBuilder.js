@@ -15,7 +15,6 @@ import {
     addLockInstruction,
     toFieldKey
 } from './jsonPromptHelpers.js';
-import { applyLocks } from './lockManager.js';
 import { vitalDefs, vitalsFor, vitalsOn, playerVitalsOn, playerVitalDefs, hasFixedVitals, markFixedVitals, stripVitals, readVitals, formatVitalsLine } from '../../utils/vitals.js';
 // Attributes (Phase 2): one read-only line, outside the tracker JSON.
 import { buildAttributesLineForPrompt } from '../features/diceRolls.js';
@@ -115,23 +114,20 @@ async function getCharacterCardsInfo() {
 export function generateTrackerExample() {
     let example = '';
     // Use COMMITTED data for generation context, not displayed data
-    // Apply locks before sending to AI (for JSON format only)
     // Build unified JSON structure with proper wrapper keys
     const parts = [];
     if (extensionSettings.showQuests && committedTrackerData.quests) {
         try {
-            JSON.parse(committedTrackerData.quests);
-            const lockedData = applyLocks(committedTrackerData.quests, 'quests');
-            parts.push(`  "quests": ${lockedData}`);
+            const pretty = JSON.stringify(JSON.parse(committedTrackerData.quests), null, 2);
+            parts.push(`  "quests": ${pretty}`);
         } catch {
             example += '```\n' + committedTrackerData.quests + '\n```\n';
         }
     }
     if (extensionSettings.showInfoBox && committedTrackerData.infoBox) {
         try {
-            JSON.parse(committedTrackerData.infoBox);
-            const lockedData = applyLocks(committedTrackerData.infoBox, 'infoBox');
-            parts.push(`  "infoBox": ${lockedData}`);
+            const pretty = JSON.stringify(JSON.parse(committedTrackerData.infoBox), null, 2);
+            parts.push(`  "infoBox": ${pretty}`);
         } catch {
             example += '```\n' + committedTrackerData.infoBox + '\n```\n';
         }
@@ -145,16 +141,15 @@ export function generateTrackerExample() {
     const lockFixed = vitalsActive && hasFixedVitals(defs);
     if (extensionSettings.showCharacterThoughts && committedTrackerData.characterThoughts) {
         try {
-            JSON.parse(committedTrackerData.characterThoughts);
-            let lockedData = applyLocks(committedTrackerData.characterThoughts, 'characters');
+            const parsed = JSON.parse(committedTrackerData.characterThoughts);
+            let shown = JSON.stringify(parsed, null, 2);
             if (lockFixed) {
-                lockedData = JSON.stringify(markFixedVitals(JSON.parse(lockedData), defs), null, 2);
+                shown = JSON.stringify(markFixedVitals(parsed, defs), null, 2);
             } else if (!vitalsActive) {
-                const parsed = JSON.parse(lockedData);
                 const bare = stripVitals(parsed);
-                if (bare !== parsed) lockedData = JSON.stringify(bare, null, 2);
+                if (bare !== parsed) shown = JSON.stringify(bare, null, 2);
             }
-            parts.push(`  "characters": ${lockedData}`);
+            parts.push(`  "characters": ${shown}`);
         } catch {
             example += '```\n' + committedTrackerData.characterThoughts + '\n```';
         }
@@ -176,14 +171,28 @@ export function generateTrackerExample() {
     return example.trim();
 }
 /**
- * Generates the instruction portion - format specifications and guidelines.
- * NOW USES JSON FORMAT (v3) instead of text format
- *
- * @param {boolean} includeHtmlPrompt - Whether to include the HTML prompt (true for main generation, false for separate tracker generation)
- * @param {boolean} includeContinuation - Whether to include "After updating the trackers, continue..." instruction
- * @param {boolean} includeAttributes - Whether to include RPG attributes (false for separate tracker generation)
- * @returns {string} Formatted instruction text for the AI
+ * The built-in Tracker Instructions text, with {userName} still in it. The
+ * Prompts window shows this, so what it prefills is what DES really sends
+ * (audit #4: it used to prefill an older text, and Save stored that).
+ * @param {boolean} compact - the Compact Tracker Prompt setting
  */
+export function defaultTrackerInstructions(compact) {
+    if (compact) {
+        return 'Replace every placeholder with concrete in-world details {userName} perceives (e.g. "Location" -> "Forest Clearing"); numbers replace X. Exclude {userName} from "characters" — NPCs only. List every NPC in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop one only when they leave; a rule about how many characters the story features per reply does not cap this list. Carry the previous trackers forward, changing values realistically per the user\'s actions, time passing, and consequences.';
+    }
+    return 'Replace X with actual numbers (e.g., 69) and replace all placeholders with concrete in-world details that {userName} perceives about the current scene and the present characters. For example: "Location" becomes "Forest Clearing", "Mood Emoji" becomes "😊". DO NOT include {userName} in the characters section, only NPCs. Include every NPC present in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop a character only when they have left; any rule about how many characters the story features per reply does not limit this list. '
+        + 'Consider the last trackers in the conversation (if they exist). Manage them accordingly and realistically; raise, lower, change, or keep the values unchanged based on the user\'s actions, the passage of time, and logical consequences.';
+}
+/**
+ * The built-in continuation text (what follows the tracker block).
+ * @param {boolean} compact - the Compact Tracker Prompt setting
+ */
+export function defaultTrackerContinuation(compact) {
+    if (compact) {
+        return 'Then continue the story directly from the last message, letting the tracker state (environment, moods, conditions) naturally shape the narrative. Replace every bracketed placeholder with real content — no brackets in the output.';
+    }
+    return 'After updating the trackers, continue directly from where the last message in the chat history left off. Ensure the trackers you provide naturally reflect and influence the narrative. Character behavior, dialogue, and story events should acknowledge these conditions when relevant, such as environmental factors shaping the scene, a character\'s emotional state coloring their responses, and so on. Remember, all bracketed placeholders (e.g., [Location], [Mood Emoji]) MUST be replaced with actual content without the square brackets.';
+}
 /**
  * Builds the tracker block exactly as the AI receives it: the universal
  * header, the instruction portion, the lock rules, and the generated FORMAT
@@ -204,15 +213,12 @@ export function buildTrackerPromptBlock(userName, compact) {
     // Instruction portion (separately editable, and included here so the
     // Tracker Prompt editor shows the assembled result rather than a stub).
     const customPrompt = extensionSettings.customTrackerInstructionsPrompt;
-    if (customPrompt) {
-        out += customPrompt.replace(/{userName}/g, userName);
-    } else if (compact) {
-        out += `Replace every placeholder with concrete in-world details ${userName} perceives (e.g. "Location" -> "Forest Clearing"); numbers replace X. Exclude ${userName} from "characters" — NPCs only. List every NPC in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop one only when they leave; a rule about how many characters the story features per reply does not cap this list. Carry the previous trackers forward, changing values realistically per the user's actions, time passing, and consequences.`;
-    } else {
-        out += `Replace X with actual numbers (e.g., 69) and replace all placeholders with concrete in-world details that ${userName} perceives about the current scene and the present characters. For example: "Location" becomes "Forest Clearing", "Mood Emoji" becomes "😊". DO NOT include ${userName} in the characters section, only NPCs. Include every NPC present in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop a character only when they have left; any rule about how many characters the story features per reply does not limit this list. `;
-        out += `Consider the last trackers in the conversation (if they exist). Manage them accordingly and realistically; raise, lower, change, or keep the values unchanged based on the user's actions, the passage of time, and logical consequences.`;
+    out += (customPrompt || defaultTrackerInstructions(compact)).replace(/{userName}/g, userName);
+    // The "locked" sentence is only needed when fixed vitals are shown to the
+    // AI marked locked (the per-item lock feature was removed, audit #109).
+    if (vitalsOn(extensionSettings) && hasFixedVitals(vitalDefs(extensionSettings))) {
+        out += addLockInstruction('');
     }
-    out += addLockInstruction('');
     // Format specification — one unified JSON object across enabled sections.
     const enabledTrackers = [];
     if (extensionSettings.showQuests) enabledTrackers.push('quests');
@@ -321,6 +327,15 @@ export function getTrackerPromptKeyWarnings(promptText) {
     return missing;
 }
 
+/**
+ * Generates the instruction portion - format specifications and guidelines.
+ * NOW USES JSON FORMAT (v3) instead of text format
+ *
+ * @param {boolean} includeHtmlPrompt - Whether to include the HTML prompt (true for main generation, false for separate tracker generation)
+ * @param {boolean} includeContinuation - Whether to include "After updating the trackers, continue..." instruction
+ * @param {boolean} includeAttributes - Whether to include RPG attributes (false for separate tracker generation)
+ * @returns {string} Formatted instruction text for the AI
+ */
 export function generateTrackerInstructions(includeHtmlPrompt = true, includeContinuation = true) {
     const userName = getContext().name1;
     let instructions = '';
@@ -348,13 +363,7 @@ export function generateTrackerInstructions(includeHtmlPrompt = true, includeCon
         // Only add continuation instruction if includeContinuation is true
         if (includeContinuation) {
             const customPrompt = extensionSettings.customTrackerContinuationPrompt;
-            if (customPrompt) {
-                instructions += '\n\n' + customPrompt + '\n\n';
-            } else if (compact) {
-                instructions += '\n\nThen continue the story directly from the last message, letting the tracker state (environment, moods, conditions) naturally shape the narrative. Replace every bracketed placeholder with real content — no brackets in the output.\n\n';
-            } else {
-                instructions += `\n\nAfter updating the trackers, continue directly from where the last message in the chat history left off. Ensure the trackers you provide naturally reflect and influence the narrative. Character behavior, dialogue, and story events should acknowledge these conditions when relevant, such as environmental factors shaping the scene, a character's emotional state coloring their responses, and so on. Remember, all bracketed placeholders (e.g., [Location], [Mood Emoji]) MUST be replaced with actual content without the square brackets.\n\n`;
-            }
+            instructions += '\n\n' + (customPrompt || defaultTrackerContinuation(compact)) + '\n\n';
         }
     } else {
         // No tracker on at all: the attributes line can still be worth sending.
@@ -852,19 +861,15 @@ export function generateRPGPromptText() {
         const unifiedPrevious = {};
         if (extensionSettings.showQuests && committedTrackerData.quests) {
             try {
-                const lockedData = applyLocks(committedTrackerData.quests, 'quests');
-                const parsed = JSON.parse(lockedData);
-                unifiedPrevious.quests = parsed;
+                unifiedPrevious.quests = JSON.parse(committedTrackerData.quests);
             } catch {
                 promptText += `${committedTrackerData.quests}\n\n`;
             }
         }
         if (extensionSettings.showInfoBox && committedTrackerData.infoBox) {
             try {
-                // Try to parse as JSON - apply locks before adding to previous
-                const lockedData = applyLocks(committedTrackerData.infoBox, 'infoBox');
-                const parsed = JSON.parse(lockedData);
-                unifiedPrevious.infoBox = parsed;
+                // Try to parse as JSON
+                unifiedPrevious.infoBox = JSON.parse(committedTrackerData.infoBox);
             } catch {
                 // Old text format - show it separately for backward compat
                 promptText += `${committedTrackerData.infoBox}\n\n`;
@@ -874,16 +879,10 @@ export function generateRPGPromptText() {
         // matching quests/infoBox above, so turning it off stops it being sent to the AI
         if (extensionSettings.showCharacterThoughts && committedTrackerData.characterThoughts) {
             try {
-                let parsed;
-                // Check if it's already a JavaScript object/array (not a JSON string)
-                if (typeof committedTrackerData.characterThoughts === 'object') {
-                    // Already parsed - apply locks and use directly
-                    parsed = applyLocks(committedTrackerData.characterThoughts, 'characters');
-                } else {
-                    // It's a JSON string - apply locks and parse
-                    const lockedData = applyLocks(committedTrackerData.characterThoughts, 'characters');
-                    parsed = JSON.parse(lockedData);
-                }
+                // It may already be a JavaScript object/array rather than a JSON string
+                const parsed = typeof committedTrackerData.characterThoughts === 'object'
+                    ? committedTrackerData.characterThoughts
+                    : JSON.parse(committedTrackerData.characterThoughts);
                 // Only include if there's actual character data (non-empty array or object with content)
                 if (parsed && ((Array.isArray(parsed) && parsed.length > 0) ||
                                (parsed.characters && Array.isArray(parsed.characters) && parsed.characters.length > 0))) {

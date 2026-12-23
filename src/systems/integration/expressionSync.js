@@ -21,7 +21,6 @@ import {
 } from '../../core/state.js';
 import { getActiveCharacterColors, saveChatData } from '../../core/persistence.js';
 import { hasPendingAliasDecision } from '../features/characterAliases.js';
-import { renderThoughts } from '../rendering/thoughts.js';
 import { updatePortraitBar, resolveActiveUserName } from '../ui/portraitBar.js';
 
 // ─────────────────────────────────────────────
@@ -524,7 +523,6 @@ function refreshExpressionConsumers() {
     if (_refreshRAF) cancelAnimationFrame(_refreshRAF);
     _refreshRAF = requestAnimationFrame(() => {
         _refreshRAF = 0;
-        renderThoughts({ preserveScroll: true });
         updatePortraitBar();
         // Dynamic import to avoid circular dependency
         import('../rendering/chatBubbles.js').then(m => m.refreshBubbleAvatars()).catch(() => {});
@@ -617,16 +615,6 @@ function syncNativeExpressionDisplayVisibility() {
 // ─────────────────────────────────────────────
 //  Lifecycle exports (same interface as before)
 // ─────────────────────────────────────────────
-
-/**
- * Triggers re-classification for a single character.
- * Called when a specific character speaks.
- */
-export function queueExpressionCaptureForSpeaker(speakerName) {
-    if (!isExpressionSpritesModeEnabled()) return;
-    // The orchestrator handles all characters at once, so this is a no-op
-    // in the new system. Classification happens in onMessageReceived.
-}
 
 /**
  * Syncs expression from latest message (manual trigger).

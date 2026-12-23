@@ -37,7 +37,7 @@ import { deletePortraitsIfUnreferenced, takePortraitHistoryValues } from '../../
 // removes every version.
 import { countVersions, deleteCharacterEverywhere, removeFromLive, getActiveCampaignId } from '../lorebook/campaignProfiles.js';
 import { clearPortraitCache, updatePortraitBar, getCharacterList, resolveActiveUserName } from './portraitBar.js';
-import { refreshBanPrompt } from './characterWorkshop.js';
+import { refreshBanPrompt, closeWorkshopIfShowing } from './characterWorkshop.js';
 import { power_user } from '../../../../../../power-user.js';
 import { characters } from '../../../../../../../script.js';
 import { escapeHtml, escapeAttr } from '../../utils/html.js';
@@ -168,14 +168,15 @@ export function refreshRosterIfOpen() {
 
 /**
  * "Viewing <campaign>" chip above the grid: names the campaign whose
- * versions the tiles (and the chat) are using. Hidden when the install has
- * no campaigns, and in user-character mode (personas are not versioned).
+ * versions the tiles (and the chat) are using, on the Characters tab and the
+ * Users tab alike (the player's cards have versions too). Hidden when the
+ * install has no campaigns.
  */
 function renderCampaignChip() {
     const $chip = $modal.find('#cr-campaign-chip');
     if (!$chip.length) return;
     const campaigns = extensionSettings.lorebook?.campaigns || {};
-    if (rosterMode === 'users' || !Object.keys(campaigns).length) {
+    if (!Object.keys(campaigns).length) {
         $chip.prop('hidden', true).empty();
         return;
     }
@@ -738,11 +739,11 @@ function buildTile(name, isActive) {
     const userBadge = isUserMode
         ? `<span class="cr-tile-user-badge">${isActiveUser ? '★ Active' : 'User'}</span>`
         : '';
-    // Campaign versions besides Base.
+    // Campaign versions besides Base (NPCs and the player's cards alike).
     let versionsBadge = '';
-    if (!isUserMode) {
+    {
         let versions = 1;
-        try { versions = countVersions(name); } catch (e) {}
+        try { versions = countVersions(name, isUserMode); } catch (e) {}
         if (versions > 1) {
             versionsBadge = `<span class="cr-tile-versions" title="${versions} versions (Base + ${versions - 1} campaign)" aria-hidden="true">&#x29C9; ${versions}</span>`;
         }
@@ -792,14 +793,14 @@ function hideContextMenu() {
 function confirmAndDelete(name) {
     let versionsNote = '';
     try {
-        const extra = rosterMode === 'users' ? 0 : countVersions(name) - 1;
+        const extra = countVersions(name, rosterMode === 'users') - 1;
         if (extra > 0) versionsNote = `, and its ${extra} campaign version${extra === 1 ? '' : 's'}`;
     } catch (e) {}
     const ok = window.confirm(
-        `Delete "${name}" from this chat's roster?\n\n` +
+        `Delete "${name}" from every chat and campaign?\n\n` +
         `Removes the portrait, dialogue color, relationship/hero position, ` +
-        `known-character entry, and any Workshop injection extras (description / lorebook)${versionsNote}. ` +
-        `Sheet data is kept.`
+        `known-character entry, attribute sheet and any Workshop injection extras (description / lorebook)${versionsNote}. ` +
+        `This cannot be undone.`
     );
     if (!ok) return;
     purgeCharacter(name);
@@ -1147,13 +1148,26 @@ function importCharacterPayload(payload) {
 function purgeCharacter(name) {
     const s = extensionSettings;
     if (!s) return;
+    // The Roster can sit on top of a Workshop that has this card open. Its
+    // draft would bring the card back on Save, pointing at the portrait
+    // files removed below.
+    try { closeWorkshopIfShowing(name, rosterMode === 'users'); } catch (e) {}
     // User-character mode purges only the userCharacters namespace and
     // clears activeUserCharacter if it was pointing at this entry.
     if (rosterMode === 'users') {
+        // The card's portrait and every campaign version's: collected first,
+        // the settings cleared and saved, and only then the files nothing
+        // else references deleted (the Workshop's delete does the same).
+        const card = s.userCharacters?.[name];
+        const userPortraits = [
+            ...(card ? [card.avatar, card.avatarFullRes] : []),
+            ...deleteCharacterEverywhere(name, true),
+        ];
         if (s.userCharacters) delete s.userCharacters[name];
         deleteSheet(s, name, true);
         if (s.activeUserCharacter === name) s.activeUserCharacter = null;
         saveSettings();
+        deletePortraitsIfUnreferenced(userPortraits).catch(() => {});
         return;
     }
     if (s.characterColors) delete s.characterColors[name];

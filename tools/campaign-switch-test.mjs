@@ -32,8 +32,13 @@ const original = readFileSync(wiStub, 'utf8');
 const patched = original
     .replace(/export const world_names = anything;/, 'export const world_names = ["A", "B", "C", "D", "G"];')
     .replace(/export const selected_world_info = anything;/, 'export const selected_world_info = ["D", "G", "B"];')
-    .replace(/export const updateWorldInfoList = anything;/, 'export const updateWorldInfoList = async () => { globalThis.__wiUpdates = (globalThis.__wiUpdates || 0) + 1; };');
+    // The list refresh also picks up files saved since (as the server's listing does).
+    .replace(/export const updateWorldInfoList = anything;/, 'export const updateWorldInfoList = async () => { globalThis.__wiUpdates = (globalThis.__wiUpdates || 0) + 1; for (const n of Object.keys(globalThis.__wiFiles || {})) if (!world_names.includes(n)) world_names.push(n); };')
+    // World Info files, in memory: what Duplicate reads and writes.
+    .replace(/export const loadWorldInfo = anything;/, 'export const loadWorldInfo = async (name) => { const f = (globalThis.__wiFiles || {})[name]; return f ? JSON.parse(JSON.stringify(f)) : null; };')
+    .replace(/export const saveWorldInfo = anything;/, 'export const saveWorldInfo = async (name, data) => { (globalThis.__wiFiles = globalThis.__wiFiles || {})[name] = JSON.parse(JSON.stringify(data)); };');
 assert.notEqual(patched, original, 'world-info stub did not contain the expected exports');
+assert.ok(patched.includes('__wiFiles') && patched.includes('loadWorldInfo = async') && patched.includes('saveWorldInfo = async'), 'world-info stub lacks loadWorldInfo/saveWorldInfo');
 writeFileSync(wiStub, patched);
 
 // Browser-ish globals the module graph touches at evaluation time.
@@ -90,6 +95,9 @@ function reset() {
     };
     extensionSettings.campaignProfiles = {};
     extensionSettings.campaignBaseShadow = {};
+    extensionSettings.campaignUserProfiles = {};
+    extensionSettings.campaignUserBaseShadow = {};
+    delete extensionSettings.campaignUserSwappedFor;
     extensionSettings.characterInjection = { Hex: { description: 'base hex', lorebook: '' } };
     extensionSettings.npcAvatars = {};
     extensionSettings.npcAvatarsFullRes = {};
@@ -102,6 +110,15 @@ function reset() {
     extensionSettings.userCharacters = {};
     globalThis.__wiUpdates = 0;
     globalThis.__wiChangeTriggers = 0;
+    // The World Info files on "disk", and the list back to its five books.
+    globalThis.__wiFiles = {
+        A: { entries: { 0: { uid: 0, key: ['mecha'], content: 'Mechs are tall.', order: 100 }, 1: { uid: 1, key: ['pilot'], content: 'Pilots are few.', order: 90 } } },
+    };
+    const names = api.getAllWorldNames();
+    names.length = 0;
+    names.push('A', 'B', 'C', 'D', 'G');
+    // The Lore Library's working copies go with the files they were read from.
+    api.clearWICache();
 }
 
 let failures = 0;
@@ -191,6 +208,50 @@ await test('deleting the active campaign deactivates it first and drops its vers
     assert.equal(extensionSettings.lorebook.campaigns.c1, undefined);
     assert.equal(extensionSettings.campaignProfiles.c1, undefined);
     assert.equal(extensionSettings.characterInjection.Hex.description, 'base hex');
+});
+
+await test('the switch swaps the player\'s card too, and leaves its colour, pronouns and linked persona alone', async () => {
+    extensionSettings.userCharacters = {
+        Jordan: { color: '#abcdef', pronouns: 'they/them', linkedPersona: 'jordan.png', avatar: '/p/base.png', injection: { description: 'base jordan', lorebook: '' }, knives: [] },
+    };
+    cp.addProfile('c1', 'Jordan', { isUser: true });
+    const v = cp.readVersion('c1', 'Jordan', true);
+    v.injection.description = 'mecha jordan';
+    v.avatar = '/p/mecha.png';
+    cp.writeVersion('c1', 'Jordan', v, true);
+    const card = () => extensionSettings.userCharacters.Jordan;
+
+    await cm.setActiveCampaign('c1', { silent: true });
+    assert.equal(card().injection.description, 'mecha jordan');
+    assert.equal(card().avatar, '/p/mecha.png');
+    assert.equal(card().color, '#abcdef');
+    assert.equal(card().pronouns, 'they/them');
+    assert.equal(card().linkedPersona, 'jordan.png');
+    // An edit in play is banked for the campaign it was made in.
+    card().injection.description = 'mecha jordan, promoted';
+    await cm.setActiveCampaign('c2', { silent: true });
+    assert.equal(card().injection.description, 'base jordan', 'c2 has no version of the card: Base');
+    await cm.setActiveCampaign('c1', { silent: true });
+    assert.equal(card().injection.description, 'mecha jordan, promoted');
+    await cm.setActiveCampaign(null, { silent: true });
+    assert.equal(card().injection.description, 'base jordan');
+    assert.equal(card().avatar, '/p/base.png');
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+});
+
+await test('deleting the active campaign brings the player\'s Base back and drops its versions of the card', async () => {
+    extensionSettings.userCharacters = { Jordan: { color: '#abcdef', injection: { description: 'base jordan', lorebook: '' } } };
+    cp.addProfile('c1', 'Jordan', { isUser: true });
+    const v = cp.readVersion('c1', 'Jordan', true);
+    v.injection.description = 'mecha jordan';
+    cp.writeVersion('c1', 'Jordan', v, true);
+    await cm.setActiveCampaign('c1', { silent: true });
+    assert.equal(extensionSettings.userCharacters.Jordan.injection.description, 'mecha jordan');
+    assert.equal(await cm.deleteCampaign('c1'), true);
+    assert.equal(cm.getActiveCampaignId(), null);
+    assert.equal(extensionSettings.userCharacters.Jordan.injection.description, 'base jordan');
+    assert.equal(extensionSettings.campaignUserProfiles.c1, undefined);
+    assert.equal(cp.countVersions('Jordan', true), 1);
 });
 
 await test('reconcile after a book joins or leaves the active campaign', async () => {
@@ -304,6 +365,85 @@ await test('a book the Hub holds back (another story\'s continuity, D227) stays 
     } finally {
         cm.setCampaignHoldBack(null);
     }
+});
+
+// ─── Duplicate a lorebook ───────────────────────────────────────────────────
+
+await test('the name offered for a copy is the first free "(copy)" name, compared without case', async () => {
+    assert.equal(api.freeCopyName('A'), 'A (copy)');
+    assert.equal(api.freeCopyName('A', ['A', 'a (COPY)']), 'A (copy 2)');
+    assert.equal(api.freeCopyName('A', ['A', 'A (copy)', 'A (copy 2)', 'A (copy 3)']), 'A (copy 4)');
+    assert.equal(api.freeCopyName('  A  ', []), 'A (copy)');
+});
+
+await test('duplicating copies every entry into a new book and leaves the original alone', async () => {
+    const before = JSON.stringify(globalThis.__wiFiles.A);
+    assert.equal(await api.duplicateWorld('A', 'A (copy)'), 'A (copy)');
+    assert.ok(api.getAllWorldNames().includes('A (copy)'));
+    assert.equal(JSON.stringify(globalThis.__wiFiles['A (copy)']), before);
+    assert.equal(JSON.stringify(globalThis.__wiFiles.A), before);
+    // The two are separate objects: editing the copy does not reach the original.
+    const copy = await api.loadWorldData('A (copy)');
+    copy.entries[0].content = 'Changed in the copy.';
+    await api.saveWorldData('A (copy)', copy);
+    assert.equal((await api.loadWorldData('A', true)).entries[0].content, 'Mechs are tall.');
+    // Not switched on by the copy itself.
+    assert.equal(api.isWorldActive('A (copy)'), false);
+});
+
+await test('duplicating refuses a taken name, an empty one, one the server would change, and a book that will not load', async () => {
+    await assert.rejects(api.duplicateWorld('A', 'B'), /already a lorebook named "B"/);
+    await assert.rejects(api.duplicateWorld('A', 'b'), /already a lorebook named "b"/, 'case does not make a new file');
+    await assert.rejects(api.duplicateWorld('A', '   '), /needs a name/);
+    await assert.rejects(api.duplicateWorld('A', 'Mecha/Lore'), /cannot contain/);
+    await assert.rejects(api.duplicateWorld('Missing', 'Missing (copy)'), /Could not load/);
+    assert.deepEqual([...api.getAllWorldNames()].sort(), ['A', 'B', 'C', 'D', 'G'], 'nothing was created');
+});
+
+await test('duplicating copies the working copy, so an edit not saved yet is in the copy', async () => {
+    const working = await api.loadWorldData('A');
+    working.entries[0].content = 'Typed a moment ago, the save still pending.';
+    await api.duplicateWorld('A', 'A (copy)');
+    assert.equal(globalThis.__wiFiles['A (copy)'].entries[0].content, 'Typed a moment ago, the save still pending.');
+    assert.equal(globalThis.__wiFiles.A.entries[0].content, 'Mechs are tall.', 'the original\'s file is not written by a duplicate');
+    // Separate objects: the copy does not follow the original's later edits.
+    working.entries[0].content = 'Edited again.';
+    assert.equal((await api.loadWorldData('A (copy)')).entries[0].content, 'Typed a moment ago, the save still pending.');
+});
+
+await test('duplicating reads the list of lorebooks afresh: one made elsewhere since is refused, not written over', async () => {
+    // Another tab made "A (copy)"; this one's list has not heard of it.
+    globalThis.__wiFiles['A (copy)'] = { entries: { 0: { uid: 0, content: 'Made in the other tab.' } } };
+    assert.equal(api.getAllWorldNames().includes('A (copy)'), false);
+    await assert.rejects(api.duplicateWorld('A', 'A (copy)'), /already a lorebook named "A \(copy\)"/);
+    assert.equal(globalThis.__wiFiles['A (copy)'].entries[0].content, 'Made in the other tab.');
+    // The refusal leaves the list up to date, so the next name offered is free.
+    assert.equal(api.freeCopyName('A'), 'A (copy 2)');
+});
+
+await test('a copy is filed in the original\'s campaign: on when that campaign is active, off otherwise, never global', async () => {
+    // A is in c1 (inactive): the copy joins c1 and stays off.
+    await api.duplicateWorld('A', 'A (copy)');
+    assert.equal(cm.onWorldDuplicated('A', 'A (copy)'), 'c1');
+    assert.deepEqual(extensionSettings.lorebook.campaigns.c1.books, ['A', 'B', 'A (copy)']);
+    await cm.queueReconcile();
+    assert.equal(api.isWorldActive('A (copy)'), false);
+    // With c1 active the campaign's rule applies to it like any of its books.
+    await cm.setActiveCampaign('c1', { silent: true });
+    assert.equal(api.isWorldActive('A (copy)'), true);
+    await api.duplicateWorld('A', 'A (copy 2)');
+    cm.onWorldDuplicated('A', 'A (copy 2)');
+    await cm.queueReconcile();
+    assert.equal(api.isWorldActive('A (copy 2)'), true);
+    await cm.setActiveCampaign(null, { silent: true });
+    assert.equal(api.isWorldActive('A (copy)'), false);
+    assert.equal(api.isWorldActive('A (copy 2)'), false);
+    // An unfiled original gives an unfiled copy; a global original a copy that is not global.
+    globalThis.__wiFiles.G = { entries: {} };
+    await api.duplicateWorld('G', 'G (copy)');
+    assert.equal(cm.onWorldDuplicated('G', 'G (copy)'), null);
+    assert.equal(cm.getCampaignForBook('G (copy)'), null);
+    assert.equal(cm.isGlobalBook('G (copy)'), false);
 });
 
 if (failures) {

@@ -45,6 +45,9 @@ function reset() {
     };
     extensionSettings.campaignProfiles = {};
     extensionSettings.campaignBaseShadow = {};
+    extensionSettings.campaignUserProfiles = {};
+    extensionSettings.campaignUserBaseShadow = {};
+    delete extensionSettings.campaignUserSwappedFor;
     extensionSettings.characterInjection = { Hex: { description: 'base hex', lorebook: '' } };
     extensionSettings.characterAppearance = { Hex: 'silver hair' };
     extensionSettings.npcAvatars = { Hex: '/user/images/des-portraits/hex-aaaaaaaa.png?t=1', Lucy: '/user/images/des-portraits/lucy-bbbbbbbb.png?t=1' };
@@ -485,6 +488,529 @@ test('voice refs: rewrite to null removes the voice (Narrator fallback) everywhe
     assert.equal(cp.readVersion('c1', 'Hex').voice, undefined);
     assert.equal(extensionSettings.userCharacters.Me.voice, undefined);
     assert.deepEqual(extensionSettings.voices.narratorVoice, { source: 'stock', id: 'Charon' });
+});
+
+// ─── The player's own cards (userCharacters) ────────────────────────────────
+
+const U = true; // the isUser argument
+
+/** A player's card as the Workshop saves it. */
+function seedPlayer() {
+    extensionSettings.userCharacters = {
+        Jordan: {
+            color: '#abcdef',
+            pronouns: 'they/them',
+            linkedPersona: 'jordan.png',
+            avatar: '/user/images/des-portraits/jordan-11111111.png?t=1',
+            avatarFullRes: '/user/images/des-portraits/jordan-11111111.png?t=1',
+            injection: { description: 'base jordan', lorebook: '' },
+            knives: [{ id: 'k1', text: 'left home', used: false }],
+            voice: { source: 'stock', id: 'Puck' },
+        },
+    };
+}
+const card = () => extensionSettings.userCharacters.Jordan;
+
+test('player: with no campaign Base is live and holds only the versioned fields', () => {
+    seedPlayer();
+    assert.equal(cp.isLiveVersion('base', 'Jordan', U), true);
+    assert.equal(cp.countVersions('Jordan', U), 1);
+    const base = cp.readVersion('base', 'Jordan', U);
+    assert.deepEqual(Object.keys(base).sort(), ['avatar', 'avatarFullRes', 'injection', 'knives', 'voice']);
+    assert.equal(base.injection.description, 'base jordan');
+    assert.equal(cp.readVersion('base', 'Nobody', U), null);
+});
+
+test('player: a version in an inactive campaign is a clone; activating swaps the card, leaving swaps it back', () => {
+    seedPlayer();
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    assert.equal(cp.hasProfile('c1', 'Jordan', U), true);
+    assert.equal(cp.hasProfile('c1', 'Jordan'), false, 'not an NPC version');
+    assert.deepEqual(cp.listProfileCampaigns('Jordan', U), ['c1']);
+    assert.equal(cp.countVersions('Jordan', U), 2);
+    assert.equal(card().injection.description, 'base jordan', 'the card is untouched while c1 is inactive');
+
+    const v = cp.readVersion('c1', 'Jordan', U);
+    v.injection.description = 'mecha pilot jordan';
+    v.avatar = '/user/images/des-portraits/jordan-22222222.png?t=1';
+    v.avatarFullRes = v.avatar;
+    v.knives = [];
+    delete v.voice;
+    cp.writeVersion('c1', 'Jordan', v, U);
+    assert.equal(card().injection.description, 'base jordan');
+
+    activate('c1');
+    assert.equal(cp.isLiveVersion('c1', 'Jordan', U), true);
+    assert.equal(cp.isLiveVersion('base', 'Jordan', U), false);
+    assert.equal(card().injection.description, 'mecha pilot jordan');
+    assert.equal(card().avatar, '/user/images/des-portraits/jordan-22222222.png?t=1');
+    assert.deepEqual(card().knives, []);
+    assert.equal(card().voice, undefined, 'a version without a voice has none on the card');
+    // The card's own fields are the same whichever campaign is active.
+    assert.equal(card().color, '#abcdef');
+    assert.equal(card().pronouns, 'they/them');
+    assert.equal(card().linkedPersona, 'jordan.png');
+    assert.equal(cp.readVersion('base', 'Jordan', U).injection.description, 'base jordan', 'Base is parked');
+
+    activate(null);
+    assert.equal(card().injection.description, 'base jordan');
+    assert.equal(card().avatar, '/user/images/des-portraits/jordan-11111111.png?t=1');
+    assert.deepEqual(card().voice, { source: 'stock', id: 'Puck' });
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    assert.equal(cp.readVersion('c1', 'Jordan', U).injection.description, 'mecha pilot jordan');
+});
+
+test('player: edits made while a campaign is active are banked and survive a switch to another campaign', () => {
+    seedPlayer();
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    cp.addProfile('c2', 'Jordan', { isUser: U });
+    activate('c1');
+    card().injection.description = 'edited in play';
+    card().color = '#111111';
+    assert.equal(cp.bankActiveCampaign(), 1);
+    assert.equal(extensionSettings.campaignUserProfiles.c1.Jordan.injection.description, 'edited in play');
+    assert.equal(extensionSettings.campaignUserProfiles.c1.Jordan.color, undefined, 'colour is not a versioned field');
+    activate('c2');
+    assert.equal(card().injection.description, 'base jordan', 'c2 was cloned from Base');
+    assert.equal(card().color, '#111111', 'the colour edit stays on the card');
+    activate('c1');
+    assert.equal(card().injection.description, 'edited in play');
+    activate(null);
+    assert.equal(card().injection.description, 'base jordan');
+});
+
+test('player: adding a version while its campaign is active parks Base; removing it brings Base back', () => {
+    seedPlayer();
+    activate('c1');
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    assert.equal(cp.isOverridden('Jordan', U), true);
+    assert.equal(extensionSettings.campaignUserBaseShadow.Jordan.injection.description, 'base jordan');
+    card().injection.description = 'c1 jordan';
+    card().avatar = '/user/images/des-portraits/jordan-33333333.png?t=1';
+    const candidates = cp.removeProfile('c1', 'Jordan', U);
+    assert.equal(card().injection.description, 'base jordan');
+    assert.equal(card().avatar, '/user/images/des-portraits/jordan-11111111.png?t=1');
+    assert.ok(candidates.includes('/user/images/des-portraits/jordan-33333333.png?t=1'), 'the dropped version\'s portrait is a deletion candidate');
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    assert.equal(cp.hasProfile('c1', 'Jordan', U), false);
+    // Base's file is still on the card, so it is not an orphan.
+    assert.deepEqual(cp.unreferencedPortraits(candidates), ['/user/images/des-portraits/jordan-33333333.png?t=1']);
+});
+
+test('player: a persona and an NPC of one name keep separate versions', () => {
+    seedPlayer();
+    extensionSettings.userCharacters.Hex = { color: '#fff', injection: { description: 'player hex', lorebook: '' } };
+    cp.addProfile('c1', 'Hex');
+    cp.addProfile('c1', 'Hex', { isUser: U });
+    const npc = cp.readVersion('c1', 'Hex');
+    npc.injection.description = 'npc hex in mecha';
+    cp.writeVersion('c1', 'Hex', npc);
+    const player = cp.readVersion('c1', 'Hex', U);
+    player.injection.description = 'player hex in mecha';
+    cp.writeVersion('c1', 'Hex', player, U);
+    activate('c1');
+    assert.equal(extensionSettings.characterInjection.Hex.description, 'npc hex in mecha');
+    assert.equal(extensionSettings.userCharacters.Hex.injection.description, 'player hex in mecha');
+    // Deleting the NPC everywhere leaves the player's versions alone, and the other way round.
+    cp.deleteCharacterEverywhere('Hex');
+    assert.equal(cp.hasProfile('c1', 'Hex', U), true);
+    cp.deleteCharacterEverywhere('Hex', U);
+    assert.equal(cp.hasProfile('c1', 'Hex', U), false);
+    assert.equal(extensionSettings.campaignUserBaseShadow.Hex, undefined);
+});
+
+test('player: deleting the card everywhere returns every version\'s portraits', () => {
+    seedPlayer();
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    const v = cp.readVersion('c1', 'Jordan', U);
+    v.avatar = '/user/images/des-portraits/jordan-22222222.png?t=1';
+    v.avatarFullRes = v.avatar;
+    cp.writeVersion('c1', 'Jordan', v, U);
+    activate('c1');
+    const live = [card().avatar, card().avatarFullRes];
+    delete extensionSettings.userCharacters.Jordan;
+    const candidates = [...live, ...cp.deleteCharacterEverywhere('Jordan', U)];
+    assert.equal(cp.countVersions('Jordan', U), 1);
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    const orphans = cp.unreferencedPortraits(candidates).map(cp.portraitRefKey).sort();
+    assert.deepEqual(orphans, ['/user/images/des-portraits/jordan-11111111.png', '/user/images/des-portraits/jordan-22222222.png']);
+});
+
+test('player: a version never brings back a card the player deleted', () => {
+    seedPlayer();
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    assert.equal(cp.addProfile('c1', 'Ghost', { isUser: U }), null, 'no card, no version');
+    // The card goes without its versions being cleared (a crash between the two steps).
+    delete extensionSettings.userCharacters.Jordan;
+    activate('c1');
+    assert.equal(extensionSettings.userCharacters.Jordan, undefined);
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    cp.bankActiveCampaign();
+    assert.equal(extensionSettings.campaignUserProfiles.c1.Jordan.injection.description, 'base jordan', 'the saved version is not banked over');
+    activate(null);
+    assert.equal(extensionSettings.userCharacters.Jordan, undefined);
+});
+
+test('player: deleting a campaign drops its player versions and reports their portraits', () => {
+    seedPlayer();
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    cp.addProfile('c1', 'Hex');
+    const candidates = cp.deleteCampaignProfiles('c1');
+    assert.equal(extensionSettings.campaignUserProfiles.c1, undefined);
+    assert.equal(extensionSettings.campaignProfiles.c1, undefined);
+    assert.ok(candidates.includes('/user/images/des-portraits/jordan-11111111.png?t=1'));
+    assert.deepEqual(cp.unreferencedPortraits(candidates), [], 'Base still uses both files');
+});
+
+test('player: a portrait only an inactive version uses is still referenced', () => {
+    seedPlayer();
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    // Base gets a new picture; the old file now belongs to c1's version alone.
+    const old = card().avatar;
+    card().avatar = '/user/images/des-portraits/jordan-44444444.png?t=1';
+    card().avatarFullRes = card().avatar;
+    assert.deepEqual(cp.unreferencedPortraits([old]), []);
+    assert.equal(cp.portraitRefCount(old), 2, 'c1\'s avatar and avatarFullRes');
+    cp.removeProfile('c1', 'Jordan', U);
+    assert.deepEqual(cp.unreferencedPortraits([old]), [old]);
+});
+
+test('player: voice uses name the version, and a rewrite reaches every version', () => {
+    seedPlayer();
+    card().voice = { source: 'designed', id: 'voice_A' };
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    cp.addProfile('c2', 'Jordan', { isUser: U });
+    assert.deepEqual(cp.voiceUses('voice_A').map(u => `${u.kind}:${u.name}:${u.versionId}`).sort(),
+        ['persona:Jordan:base', 'persona:Jordan:c1', 'persona:Jordan:c2']);
+    activate('c1');
+    assert.deepEqual(cp.voiceUses('voice_A').map(u => `${u.kind}:${u.name}:${u.versionId}`).sort(),
+        ['persona:Jordan:base', 'persona:Jordan:c1', 'persona:Jordan:c2'], 'the same three with c1 live');
+    assert.equal(cp.rewriteVoiceRefs('voice_A', 'voice_B'), 4, 'the card, the parked Base and both buckets');
+    assert.equal(cp.voiceRefCount('voice_A'), 0);
+    activate('c2');
+    assert.equal(card().voice.id, 'voice_B');
+    activate(null);
+    assert.equal(card().voice.id, 'voice_B');
+    cp.rewriteVoiceRefs('voice_B', null);
+    assert.equal(card().voice, undefined);
+    assert.equal(cp.readVersion('c1', 'Jordan', U).voice, undefined);
+});
+
+test('player: the load-time guard gives the stores their shape and repairs a dangling active campaign', () => {
+    seedPlayer();
+    delete extensionSettings.campaignUserProfiles;
+    delete extensionSettings.campaignUserBaseShadow;
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.deepEqual(extensionSettings.campaignUserProfiles, {});
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    const v = cp.readVersion('c1', 'Jordan', U);
+    v.injection.description = 'c1 jordan';
+    cp.writeVersion('c1', 'Jordan', v, U);
+    activate('c1');
+    assert.equal(card().injection.description, 'c1 jordan');
+    // The campaign is deleted on another device while it was active here.
+    delete extensionSettings.lorebook.campaigns.c1;
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.equal(extensionSettings.lorebook.activeCampaignId, null);
+    assert.equal(card().injection.description, 'base jordan', 'Base is back on the card');
+    assert.equal(extensionSettings.campaignUserProfiles.c1, undefined, 'the orphaned bucket is gone');
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+});
+
+test('player: the cards a switch changes are those either campaign has a version of', () => {
+    seedPlayer();
+    extensionSettings.userCharacters.Ash = { color: '#000' };
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    cp.addProfile('c2', 'Ash', { isUser: U });
+    assert.deepEqual(cp.userNamesWithVersionIn('c1', null), ['Jordan']);
+    assert.deepEqual(cp.userNamesWithVersionIn('c1', 'c2').sort(), ['Ash', 'Jordan']);
+    assert.deepEqual(cp.userNamesWithVersionIn(null, null), []);
+});
+
+test('player: a campaign\'s versions are counted apart, the cast\'s and the player\'s own', () => {
+    seedPlayer();
+    assert.deepEqual(cp.countCampaignVersions('c1'), { characters: 0, own: 0 });
+    cp.addProfile('c1', 'Hex');
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    cp.addProfile('c2', 'Jordan', { isUser: U });
+    assert.deepEqual(cp.countCampaignVersions('c1'), { characters: 1, own: 1 });
+    assert.deepEqual(cp.countCampaignVersions('c2'), { characters: 0, own: 1 });
+    activate('c1');
+    assert.deepEqual(cp.countCampaignVersions('c1'), { characters: 1, own: 1 }, 'the active campaign counts the same');
+    assert.deepEqual(cp.countCampaignVersions('nope'), { characters: 0, own: 0 });
+    assert.deepEqual(cp.countCampaignVersions(null), { characters: 0, own: 0 });
+});
+
+// ─── A build without versions of the player's card moved the campaign ───────
+
+/**
+ * What a build from before 3.2.1 does when it activates, deactivates or
+ * deletes a campaign, as far as the player's cards go: it moves the id (and
+ * the NPC stores, which these cases leave empty) and nothing else.
+ */
+function olderBuildActivates(id) {
+    extensionSettings.lorebook.activeCampaignId = id;
+}
+
+/** Jordan with a version of their own in each of the campaigns named. */
+function seedPlayerWithVersions(...ids) {
+    seedPlayer();
+    for (const id of ids) {
+        cp.addProfile(id, 'Jordan', { isUser: U });
+        const v = cp.readVersion(id, 'Jordan', U);
+        v.injection.description = `${id} jordan`;
+        v.avatar = `/user/images/des-portraits/jordan-${id}.png?t=1`;
+        v.avatarFullRes = v.avatar;
+        cp.writeVersion(id, 'Jordan', v, U);
+    }
+}
+const userBucket = (id) => extensionSettings.campaignUserProfiles[id];
+
+test('older build: a switch records which campaign the cards are swapped for', () => {
+    seedPlayerWithVersions('c1');
+    assert.equal(extensionSettings.campaignUserSwappedFor, undefined, 'nothing recorded before the first switch');
+    activate('c1');
+    assert.equal(extensionSettings.campaignUserSwappedFor, 'c1');
+    activate('c2');
+    assert.equal(extensionSettings.campaignUserSwappedFor, 'c2');
+    activate(null);
+    assert.equal(extensionSettings.campaignUserSwappedFor, null);
+});
+
+test('older build: it switched to another campaign that has its own version; neither version is lost', () => {
+    seedPlayerWithVersions('c1', 'c2');
+    activate('c1');
+    olderBuildActivates('c2');
+    // A save that lands before the repair must not write c1's card over c2's version.
+    assert.equal(cp.bankActiveCampaign(), 0);
+    assert.equal(userBucket('c2').Jordan.injection.description, 'c2 jordan');
+    // What was typed on the older build went onto the card, which held c1.
+    card().injection.description = 'c1 jordan, edited on the older build';
+
+    assert.equal(cp.ensureCampaignSettings(), true, 'the repair needs saving');
+    assert.equal(card().injection.description, 'c2 jordan', 'the card shows the active campaign\'s version');
+    assert.equal(card().avatar, '/user/images/des-portraits/jordan-c2.png?t=1');
+    assert.equal(userBucket('c1').Jordan.injection.description, 'c1 jordan, edited on the older build', 'the edit is kept where it belongs');
+    assert.equal(extensionSettings.campaignUserBaseShadow.Jordan.injection.description, 'base jordan', 'Base is still parked');
+    assert.equal(extensionSettings.campaignUserSwappedFor, 'c2');
+    assert.equal(cp.ensureCampaignSettings(), false, 'nothing left to do the second time');
+    assert.equal(cp.bankActiveCampaign(), 1, 'in step again, the card is banked');
+
+    activate(null);
+    assert.equal(card().injection.description, 'base jordan');
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    assert.equal(userBucket('c1').Jordan.injection.description, 'c1 jordan, edited on the older build');
+    assert.equal(userBucket('c2').Jordan.injection.description, 'c2 jordan');
+    for (const tag of ['11111111', 'c1', 'c2']) {
+        assert.ok(cp.collectPortraitRefs().has(`/user/images/des-portraits/jordan-${tag}.png`), `${tag}'s portrait is still referenced`);
+    }
+});
+
+test('older build: it switched to a campaign with no version; Base comes back and "+" there keeps it', () => {
+    seedPlayerWithVersions('c1');
+    activate('c1');
+    olderBuildActivates('c2');
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.equal(card().injection.description, 'base jordan');
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    assert.equal(userBucket('c1').Jordan.injection.description, 'c1 jordan');
+    assert.equal(cp.isLiveVersion('base', 'Jordan', U), true);
+
+    cp.addProfile('c2', 'Jordan', { isUser: U });
+    assert.equal(card().injection.description, 'base jordan', 'the new version is a clone of Base');
+    assert.equal(extensionSettings.campaignUserBaseShadow.Jordan.injection.description, 'base jordan');
+    activate(null);
+    assert.equal(card().injection.description, 'base jordan');
+});
+
+test('older build: it turned the campaign off; the card goes back to Base and what was typed stays in the version', () => {
+    seedPlayerWithVersions('c1');
+    activate('c1');
+    olderBuildActivates(null);
+    card().injection.description = 'typed with no campaign showing';
+    assert.equal(cp.bankActiveCampaign(), 0);
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.equal(card().injection.description, 'base jordan');
+    assert.equal(card().avatar, '/user/images/des-portraits/jordan-11111111.png?t=1');
+    assert.equal(userBucket('c1').Jordan.injection.description, 'typed with no campaign showing');
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    assert.equal(extensionSettings.campaignUserSwappedFor, null);
+    // Turning it on again shows that version, and off again Base.
+    activate('c1');
+    assert.equal(card().injection.description, 'typed with no campaign showing');
+    activate(null);
+    assert.equal(card().injection.description, 'base jordan');
+});
+
+test('older build: it deleted the active campaign; Base comes back and the version goes with its campaign', () => {
+    seedPlayerWithVersions('c1');
+    activate('c1');
+    olderBuildActivates(null);
+    delete extensionSettings.lorebook.campaigns.c1;
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.equal(card().injection.description, 'base jordan');
+    assert.equal(userBucket('c1'), undefined);
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    assert.equal(extensionSettings.campaignUserSwappedFor, null);
+    assert.equal(cp.countVersions('Jordan', U), 1);
+});
+
+test('older build: it left a campaign active that no longer exists; the cards are put in step before the repair', () => {
+    seedPlayerWithVersions('c1', 'c2');
+    activate('c1');
+    card().injection.description = 'c1 jordan, edited';
+    olderBuildActivates('c2');
+    delete extensionSettings.lorebook.campaigns.c2;
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.equal(extensionSettings.lorebook.activeCampaignId, null);
+    assert.equal(card().injection.description, 'base jordan');
+    assert.equal(userBucket('c1').Jordan.injection.description, 'c1 jordan, edited');
+    assert.equal(userBucket('c2'), undefined);
+    assert.deepEqual(extensionSettings.campaignUserBaseShadow, {});
+    assert.equal(extensionSettings.campaignUserSwappedFor, null);
+});
+
+test('older build: the first load with nothing recorded records the active campaign and changes nothing else', () => {
+    seedPlayerWithVersions('c1');
+    activate('c1');
+    cp.ensureCampaignSettings(); // the fixture's other keys get their shape
+    delete extensionSettings.campaignUserSwappedFor;
+    const before = JSON.stringify(extensionSettings);
+    assert.equal(cp.ensureCampaignSettings(), false, 'no save is forced on an upgrade');
+    assert.equal(extensionSettings.campaignUserSwappedFor, 'c1');
+    delete extensionSettings.campaignUserSwappedFor;
+    assert.equal(JSON.stringify(extensionSettings), before);
+    assert.equal(cp.bankActiveCampaign(), 1, 'an unrecorded swap is taken to be in step');
+
+    // With no campaign and no versions at all (an install coming from main).
+    reset();
+    seedPlayer();
+    cp.ensureCampaignSettings();
+    delete extensionSettings.campaignUserSwappedFor;
+    assert.equal(cp.ensureCampaignSettings(), false);
+    assert.equal(extensionSettings.campaignUserSwappedFor, null);
+    assert.equal(card().injection.description, 'base jordan');
+});
+
+test('older build: a fresh install records the swap at its first save, so a version made in that session survives the trip', () => {
+    // No saved settings were loaded: ensureCampaignSettings never ran and nothing is recorded.
+    seedPlayer();
+    assert.equal(extensionSettings.campaignUserSwappedFor, undefined);
+    assert.equal(cp.bankActiveCampaign(), 0, 'the first save');
+    assert.equal(extensionSettings.campaignUserSwappedFor, null, 'recorded: Base is live');
+    // "+" for a campaign that was never active on this build, then saved.
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    const v = cp.readVersion('c1', 'Jordan', U);
+    v.injection.description = 'c1 jordan';
+    cp.writeVersion('c1', 'Jordan', v, U);
+    cp.bankActiveCampaign();
+    // The older build activates c1: the card stays on Base.
+    olderBuildActivates('c1');
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.equal(card().injection.description, 'c1 jordan', 'the card shows the active campaign\'s version');
+    assert.equal(extensionSettings.campaignUserBaseShadow.Jordan.injection.description, 'base jordan', 'Base is parked, not banked over the version');
+    cp.bankActiveCampaign();
+    assert.equal(userBucket('c1').Jordan.injection.description, 'c1 jordan');
+    activate(null);
+    assert.equal(card().injection.description, 'base jordan');
+    // A save while a campaign is active and nothing is recorded takes the cards to be in step.
+    reset();
+    seedPlayerWithVersions('c1');
+    activate('c1');
+    delete extensionSettings.campaignUserSwappedFor;
+    assert.equal(cp.bankActiveCampaign(), 1);
+    assert.equal(extensionSettings.campaignUserSwappedFor, 'c1');
+});
+
+test('older build: a record that is not a campaign id is read as none, and the cards end in step', () => {
+    seedPlayerWithVersions('c1');
+    activate('c1');
+    extensionSettings.campaignUserSwappedFor = 42;
+    assert.equal(cp.ensureCampaignSettings(), true);
+    assert.equal(card().injection.description, 'c1 jordan');
+    assert.equal(extensionSettings.campaignUserBaseShadow.Jordan.injection.description, 'base jordan');
+    assert.equal(extensionSettings.campaignUserSwappedFor, 'c1');
+});
+
+test('older build: out of step, "+" for the active campaign never writes over the parked Base', () => {
+    seedPlayerWithVersions('c1');
+    activate('c1');
+    olderBuildActivates('c2');
+    cp.addProfile('c2', 'Jordan', { isUser: U });
+    assert.equal(extensionSettings.campaignUserBaseShadow.Jordan.injection.description, 'base jordan');
+    // An NPC's parked entry is replaced as it always was.
+    reset();
+    activate('c1');
+    extensionSettings.campaignBaseShadow.Hex = { injection: { description: 'stale' } };
+    cp.addProfile('c1', 'Hex');
+    assert.equal(extensionSettings.campaignBaseShadow.Hex.injection.description, 'base hex');
+});
+
+// ─── The linked persona's avatar file ───────────────────────────────────────
+
+test('persona file: a portrait value that is the persona\'s own file is recognised in every form it takes', () => {
+    const is = cp.isPersonaFileRef;
+    assert.equal(is('/User%20Avatars/jordan.png', 'jordan.png'), true, 'as the persona import stores it');
+    assert.equal(is('/User Avatars/jordan.png', 'jordan.png'), true);
+    assert.equal(is('/User%20Avatars/jordan.png?t=1700000000', 'jordan.png'), true, 'with a cache-bust');
+    assert.equal(is('User Avatars/Jordan.PNG', 'jordan.png'), true, 'case does not make another file');
+    assert.equal(is('/User%20Avatars/my%20hero%20(1).png', 'my hero (1).png'), true, 'spaces and brackets in the file name');
+    assert.equal(is('/thumbnail?type=persona&file=jordan.png', 'jordan.png'), true, 'its thumbnail');
+    assert.equal(is('/thumbnail?type=persona&file=my%20hero%20(1).png', 'my hero (1).png'), true);
+    // Not the persona's file:
+    assert.equal(is('/User%20Avatars/other.png', 'jordan.png'), false, 'another persona\'s file');
+    assert.equal(is('/User%20Avatars/notjordan.png', 'jordan.png'), false);
+    assert.equal(is('/thumbnail?type=avatar&file=jordan.png', 'jordan.png'), false, 'a character card\'s thumbnail');
+    assert.equal(is('/thumbnail?type=persona&file=jordan.png.bak', 'jordan.png'), false);
+    assert.equal(is('/user/images/des-portraits/jordan-11111111.png?t=1', 'jordan.png'), false, 'a portrait DES keeps');
+    assert.equal(is('data:image/png;base64,AAAA', 'jordan.png'), false, 'a fresh upload');
+    assert.equal(is('', 'jordan.png'), false);
+    assert.equal(is('/User%20Avatars/jordan.png', ''), false, 'no linked persona');
+    assert.equal(is('/User%20Avatars/100%25.png', '100%.png'), true, 'a % in the file name, encoded as the import writes it');
+    assert.equal(is('/User%20Avatars/100%.png', '100%.png'), true, 'a stray % does not throw');
+    assert.equal(is('/User Avatars/100%.png', '100%.png'), true);
+    // A '#' or '?' in the file name is encoded by the import and is part of the name.
+    assert.equal(is('/User%20Avatars/Unit%20%237%20(Persona).png', 'Unit #7 (Persona).png'), true);
+    assert.equal(is('/User%20Avatars/Unit%20%237%20(Persona).png?t=1700000000', 'Unit #7 (Persona).png'), true);
+    assert.equal(is('/User%20Avatars/who%3F.png', 'who?.png'), true);
+    assert.equal(is('/User%20Avatars/Unit%20%237.png', 'Unit.png'), false);
+    assert.equal(is('/User%20Avatars/Unit%20%238.png', 'Unit #7.png'), false);
+});
+
+test('persona file: the versions with no portrait of their own are named, wherever each version is kept', () => {
+    seedPlayer();
+    // Every version has its own portrait (a clone shares Base's file: still its own).
+    cp.addProfile('c1', 'Jordan', { isUser: U });
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Jordan'), []);
+    // An imported persona: Base holds the persona's file itself.
+    card().avatar = '/User%20Avatars/jordan.png';
+    card().avatarFullRes = card().avatar;
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Jordan'), ['base']);
+    // The same answer with c1 live, when Base sits in the shadow.
+    activate('c1');
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Jordan'), ['base']);
+    // A version with no portrait at all counts too; so does one that is not active.
+    cp.addProfile('c2', 'Jordan', { isUser: U });
+    const v = cp.readVersion('c2', 'Jordan', U);
+    delete v.avatar; delete v.avatarFullRes;
+    cp.writeVersion('c2', 'Jordan', v, U);
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Jordan'), ['base', 'c2']);
+    activate(null);
+    // Base gets a portrait of its own: only c2 is left.
+    card().avatar = '/user/images/des-portraits/jordan-55555555.png?t=1';
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Jordan'), ['c2']);
+    // Another persona's file is a picture this card's persona file cannot change.
+    const w = cp.readVersion('c2', 'Jordan', U);
+    w.avatar = '/User%20Avatars/someone-else.png';
+    cp.writeVersion('c2', 'Jordan', w, U);
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Jordan'), []);
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Nobody'), [], 'no such card');
+    // A persona file with '#' in its name, as the import stores it.
+    card().linkedPersona = 'Unit #7 (Persona).png';
+    card().avatar = '/User%20Avatars/Unit%20%237%20(Persona).png';
+    assert.deepEqual(cp.userVersionsWithoutOwnPortrait('Jordan'), ['base']);
 });
 
 if (failures) {

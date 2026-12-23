@@ -485,26 +485,6 @@
 }
 
 
-/* Stats list */
-.rpg-editor-stats-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5em;
-    margin-bottom: 1em;
-}
-
-
-.rpg-editor-stat-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    padding: 0.5em;
-    background: var(--rpg-accent);
-    border: 1px solid var(--rpg-border);
-    border-radius: 0.375em;
-}
-
-
 /* Toggle rows */
 .rpg-editor-toggle-row {
     display: flex;
@@ -555,31 +535,6 @@
     flex-direction: column;
     gap: 0.5em;
     margin-bottom: 1em;
-}
-
-
-.rpg-editor-input-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375em;
-}
-
-
-.rpg-editor-input-group label {
-    font-size: 0.9em;
-    color: var(--rpg-text);
-    opacity: 0.9;
-}
-
-
-.rpg-editor-input-group input[type="text"] {
-    width: 100%;
-    padding: 0.5em;
-    background: var(--rpg-accent);
-    border: 1px solid var(--rpg-border);
-    border-radius: 0.25em;
-    color: var(--rpg-text);
-    font-size: 0.95em;
 }
 
 
@@ -1494,8 +1449,7 @@
     #rpg-tracker-editor-popup .rpg-editor-field-item > input[type="text"] {
         flex: 1 1 160px;
     }
-    #rpg-tracker-editor-popup .rpg-editor-field-item > .rpg-infobox-field-placeholder,
-    #rpg-tracker-editor-popup .rpg-editor-field-item > .rpg-char-field-placeholder {
+    #rpg-tracker-editor-popup .rpg-editor-field-item > .rpg-infobox-field-placeholder {
         flex: 2.5 1 260px;
     }
 }
@@ -2224,12 +2178,6 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
        MOBILE TRACKER EDITOR STAT ITEMS
        ======================================== */
 
-    /* Make stat items wrap on mobile */.rpg-editor-stat-item {
-        flex-wrap: wrap;
-        gap: 0.5em;
-        padding: 0.5em;
-    }
-
 
     /* ========================================
        MOBILE TRACKER EDITOR INPUTS & CONTROLS
@@ -2287,15 +2235,6 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
         width: 100%;
         font-size: clamp(13px, 3.3vw, 16px) !important;
         padding: 0.5em !important;
-    }
-
-
-    /* Radio group full width on second row */.rpg-editor-widget-row .rpg-radio-group {
-        flex: 1 1 100%;
-        width: 100%;
-        gap: 1.5em;
-        justify-content: flex-start;
-        margin-top: 0.25em;
     }
 }
 
@@ -2740,6 +2679,20 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 
 .rpg-lb-spine-export:hover { color: #4a7ba7; background: rgba(74,123,167,0.1); }
 
+.rpg-lb-spine-duplicate {
+    background: none;
+    border: none;
+    color: #555;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 4px;
+    font-size: 0.8em;
+    transition: opacity 0.15s, color 0.2s;
+    opacity: 0;
+}
+
+.rpg-lb-spine-duplicate:hover { color: #4a7ba7; background: rgba(74,123,167,0.1); }
+
 .rpg-lb-spine-delete {
     background: none;
     border: none;
@@ -2795,18 +2748,6 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 .rpg-lb-bulk-btn.primary { background: var(--rpg-highlight, #e94560); color: #fff; border-color: var(--rpg-highlight, #e94560); }
 
 .rpg-lb-bulk-btn.primary:hover { background: #d63a54; }
-
-
-/* ── No results ── */
-.rpg-lb-no-results {
-    text-align: center;
-    padding: 40px 18px;
-    color: #555;
-    font-size: 0.85em;
-    display: none;
-}
-
-.rpg-lb-no-results i { display: block; font-size: 1.8em; margin-bottom: 8px; color: #333; }
 
 
 /* ── Campaign group container ── */
@@ -2977,13 +2918,6 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 }
 
 .rpg-lb-entry-title i { color: var(--rpg-highlight, #e94560); font-size: 0.75em; margin-right: 4px; }
-
-
-.rpg-lb-entry-header-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
 
 .rpg-lb-entry-badge {
     font-size: 0.62em;
@@ -3216,62 +3150,6 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 .rpg-lb-kw-textarea.secondary:focus { border-color: var(--rpg-highlight, #e94560); }
 
 
-.rpg-lb-keyword-input-area {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    padding: 5px 6px;
-    min-height: 30px;
-    background: rgba(0,0,0,0.15);
-    border: 1px solid rgba(74,123,167,0.1);
-    border-radius: 5px;
-    transition: border-color 0.2s;
-    cursor: text;
-    align-items: center;
-}
-
-.rpg-lb-keyword-input-area:focus-within { border-color: #4a7ba7; }
-
-.rpg-lb-keyword-input-area.secondary { border-color: rgba(233,69,96,0.08); }
-
-.rpg-lb-keyword-input-area.secondary:focus-within { border-color: var(--rpg-highlight, #e94560); }
-
-.rpg-lb-keyword-input-area:empty::before {
-    content: 'Type and press Enter...';
-    color: #444;
-    font-size: 0.72em;
-}
-
-
-.rpg-lb-kw-tag {
-    font-size: 0.72em;
-    padding: 2px 8px;
-    background: rgba(74,123,167,0.15);
-    border: 1px solid rgba(74,123,167,0.25);
-    border-radius: 10px;
-    color: #4a7ba7;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    white-space: nowrap;
-}
-
-.rpg-lb-keyword-input-area.secondary .rpg-lb-kw-tag {
-    background: rgba(233,69,96,0.08);
-    border-color: rgba(233,69,96,0.2);
-    color: var(--rpg-highlight, #e94560);
-}
-
-.rpg-lb-kw-tag .rpg-lb-kw-remove {
-    cursor: pointer;
-    font-size: 0.8em;
-    opacity: 0.5;
-    transition: opacity 0.15s;
-}
-
-.rpg-lb-kw-tag .rpg-lb-kw-remove:hover { opacity: 1; }
-
-
 /* ── Section dividers inside entry ── */
 .rpg-lb-section-divider {
     font-size: 0.65em;
@@ -3363,31 +3241,6 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 .rpg-lb-token-count i { font-size: 0.9em; }
 
 
-/* ── Add entry button ── */
-.rpg-lb-add-entry-row {
-    padding: 10px 18px 10px 32px;
-    border-bottom: 1px solid rgba(74,123,167,0.06);
-}
-
-.rpg-lb-add-entry-btn {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 14px;
-    background: none;
-    border: 1px dashed rgba(74,123,167,0.3);
-    border-radius: 8px;
-    color: #666;
-    font-size: 0.78em;
-    cursor: pointer;
-    transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.2s, box-shadow 0.2s, opacity 0.2s;
-    width: 100%;
-    justify-content: center;
-}
-
-.rpg-lb-add-entry-btn:hover { border-color: var(--rpg-highlight, #e94560); color: var(--rpg-highlight, #e94560); background: rgba(233,69,96,0.04); }
-
-
 /* ── Entry disabled state ── */
 .rpg-lb-entry.disabled > .rpg-lb-entry-header { opacity: 0.45; }
 
@@ -3457,7 +3310,8 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 
 
 /* ── Add entry button (inside lore-entries) ── */
-.rpg-lb-btn-add-entry {
+.rpg-lb-btn-add-entry,
+.rpg-lb-btn-duplicate-book {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3474,7 +3328,8 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
     width: calc(100% - 50px);
 }
 
-.rpg-lb-btn-add-entry:hover { border-color: var(--rpg-highlight, #e94560); color: var(--rpg-highlight, #e94560); background: rgba(233,69,96,0.04); }
+.rpg-lb-btn-add-entry:hover,
+.rpg-lb-btn-duplicate-book:hover { border-color: var(--rpg-highlight, #e94560); color: var(--rpg-highlight, #e94560); background: rgba(233,69,96,0.04); }
 
 
 /* ── Move dropdown menu ── */
@@ -4951,7 +4806,8 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 /* ── Buttons ──────────────────────────────────────────────────────────── */
 .rpg-lb-btn-new-book,
 .rpg-lb-btn-import,
-.rpg-lb-btn-add-entry {
+.rpg-lb-btn-add-entry,
+.rpg-lb-btn-duplicate-book {
     background: rgba(74, 123, 167, 0.15);
     border: 1px solid rgba(74, 123, 167, 0.2);
     color: var(--rpg-text, #ccc);
@@ -4968,7 +4824,8 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
 
 .rpg-lb-btn-new-book:hover,
 .rpg-lb-btn-import:hover,
-.rpg-lb-btn-add-entry:hover {
+.rpg-lb-btn-add-entry:hover,
+.rpg-lb-btn-duplicate-book:hover {
     background: rgba(74, 123, 167, 0.25);
 }
 
@@ -6393,6 +6250,14 @@ textarea.rpg-accordion-input { box-sizing: border-box; max-width: 100%; }
     #character-workshop-popup .cw-nocampaign-hint { flex: 1 0 100%; margin-left: 0; }
 }
 
+/* The player's card below desktop width: its header already carries the
+   name and the USER pill, and the version badge beside them squeezed both
+   into breaking mid-word. The strip on the stage still marks the version on
+   show and which one is LIVE. */
+@media (max-width: 1000px) {
+    #character-workshop-popup[data-mode="user"] .cw-campaign-badge { display: none !important; }
+}
+
 /* text-overflow only works on a block container: truncate the name in its
    own span, keep the icon and the Live pill whole. */
 #character-workshop-popup .cw-campaign-badge > i,
@@ -6877,8 +6742,7 @@ body.dooms-perf-mode #character-workshop-popup .cw-version-add {
     #character-workshop-popup .cw-stage-art,
     #character-workshop-popup .cw-stage-name,
     #character-workshop-popup .cw-stage-rel { display: none; }
-    #character-workshop-popup .cw-stage:not(:has(.cw-version-strip:not([hidden]))),
-    #character-workshop-popup[data-mode="user"] .cw-stage { display: none; }
+    #character-workshop-popup .cw-stage:not(:has(.cw-version-strip:not([hidden]))) { display: none; }
     #character-workshop-popup .cw-stage-overlay { padding: 0.45rem 0.8rem 0.4rem; }
     /* Footer: More · Cancel · Save on one row; the rest fly out above. */
     #character-workshop-popup .cw-footer {
@@ -8441,9 +8305,6 @@ body.dooms-perf-mode #character-workshop-popup .cw-version-add {
 #character-workshop-popup .cw-voice-test > span {
     font-size: 0.85em;
     opacity: 0.75;
-}
-#character-workshop-popup .cw-voice-subhead {
-    margin-top: 0.75rem;
 }
 #character-workshop-popup .cw-voice-grid {
     display: grid;

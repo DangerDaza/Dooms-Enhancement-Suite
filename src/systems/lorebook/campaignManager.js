@@ -23,6 +23,10 @@ import { getAllWorldNames, isWorldActive, applyWorldActivation } from './loreboo
 import {
     switchCampaignProfiles,
     deleteCampaignProfiles,
+    countCampaignVersions,
+    userNamesWithVersionIn,
+    userVersionsWithoutOwnPortrait,
+    portraitRefKey,
     renameBookEverywhere,
     forgetBook,
     getActiveCampaignId as profilesActiveId,
@@ -107,10 +111,22 @@ export function createCampaign(name, icon = 'fa-folder', color = '') {
 }
 
 /**
+ * What deleting a campaign takes with it besides the folder: its character
+ * versions, NPCs' and the player's own cards'. For the confirmation.
+ * @returns {{characters: number, own: number}}
+ */
+export function getCampaignVersionCounts(id) {
+    return countCampaignVersions(id);
+}
+
+/**
  * Deletes a campaign. Books inside become unfiled. If it was the active
- * campaign it is deactivated first (its books turned off, its character
- * versions parked back to base); its saved character versions are dropped
- * and any portrait files only they referenced are removed from disk.
+ * campaign it is deactivated first (its books turned off, characters back
+ * on their Base versions); its saved character versions (NPCs' and the
+ * player's own cards') are dropped and any portrait files only they
+ * referenced are removed from disk. An open Workshop is told, and a
+ * player's card whose version here was all that kept its persona's avatar
+ * file from following gets the file brought in step.
  * @param {string} id - Campaign ID to delete
  * @returns {Promise<boolean>} True if deleted
  */
@@ -118,8 +134,21 @@ export async function deleteCampaign(id) {
     ensureLorebook();
     if (!extensionSettings.lorebook.campaigns[id]) return false;
 
+    // The player's cards with a version here, and the portrait each shows
+    // now. Their linked personas' avatar files are brought in step once, at
+    // the end, judged against the versions that are left: the deactivation
+    // below would still see this campaign's.
+    const livePortrait = (name) => portraitRefKey(extensionSettings.userCharacters?.[name]?.avatar);
+    const playerCards = userNamesWithVersionIn(id).map(name => [name, livePortrait(name)]);
+    // Those whose version here has no portrait of its own. Such a version
+    // keeps the file from being written at all (it shows whatever the file
+    // holds); with it gone the file can follow the card again.
+    const released = new Set(playerCards.map(([name]) => name).filter(name => {
+        try { return userVersionsWithoutOwnPortrait(name).includes(id); } catch (e) { return false; }
+    }));
+
     if (getActiveCampaignId() === id) {
-        await setActiveCampaign(null, { silent: true });
+        await setActiveCampaign(null, { silent: true, mirrorPersonas: false });
     }
     const orphanCandidates = deleteCampaignProfiles(id);
 
@@ -138,6 +167,15 @@ export async function deleteCampaign(id) {
     }
 
     saveSettings();
+    try {
+        // The Lore Library can sit on top of an open Workshop: the
+        // campaign's tile goes, and its version if that is on the stage.
+        const workshop = await import('../ui/characterWorkshop.js');
+        if (typeof workshop.onCampaignDeleted === 'function') workshop.onCampaignDeleted(id);
+    } catch (e) { /* the Workshop may not be loadable here */ }
+    mirrorPersonasInBackground(playerCards
+        .filter(([name, before]) => released.has(name) || livePortrait(name) !== before)
+        .map(([name]) => name));
     if (orphanCandidates.length) {
         try {
             const { deletePortraitsIfUnreferenced } = await import('../../utils/avatars.js');
@@ -145,6 +183,23 @@ export async function deleteCampaign(id) {
         } catch (e) { /* disk cleanup is best-effort */ }
     }
     return true;
+}
+
+/**
+ * Puts the portrait now on these player's cards into their linked
+ * SillyTavern personas' avatar files (the Workshop decides which may be
+ * written, and does the same on Save). A mirror only, and not waited for:
+ * the caller's work is done whether or not it lands, and an upload on a
+ * slow link must not hold the Lore Library. Writes to one file are queued in
+ * the order they are asked for, so an earlier upload never lands on top of
+ * a later one.
+ * @param {string[]} names
+ */
+function mirrorPersonasInBackground(names) {
+    if (!Array.isArray(names) || !names.length || extensionSettings.enabled === false) return;
+    import('../ui/characterWorkshop.js')
+        .then(workshop => (typeof workshop.mirrorLivePersonaAvatars === 'function' ? workshop.mirrorLivePersonaAvatars(names) : null))
+        .catch(() => { /* the Workshop may not be loadable here; nothing to undo */ });
 }
 
 /**
@@ -220,12 +275,16 @@ export function isSwitching() {
 }
 
 /**
- * Makes a campaign active (or none, with null). Swaps character versions,
- * turns the campaign's books on, turns the previous campaign's books off
- * (ledger-tracked, globals exempt), saves, and repaints every surface that
- * shows character identity.
+ * Makes a campaign active (or none, with null). Swaps character versions
+ * (NPCs' and the player's cards'), turns the campaign's books on, turns the
+ * previous campaign's books off (ledger-tracked, globals exempt), saves,
+ * repaints every surface that shows character identity, and starts putting
+ * a player's changed portrait into its linked SillyTavern persona's avatar
+ * file (in the background: the switch does not wait for the upload).
  * @param {string|null} campaignId
- * @param {{silent?: boolean}} [options] - silent: no toast
+ * @param {{silent?: boolean, mirrorPersonas?: boolean}} [options] - silent: no
+ *   toast; mirrorPersonas false: leave the persona avatar files to the caller
+ *   (deleteCampaign does them once the campaign's versions are gone)
  * @returns {Promise<boolean>} True if the active campaign changed
  */
 export function setActiveCampaign(campaignId, options = {}) {
@@ -256,12 +315,17 @@ export function queueReconcile() {
     return queueBookTask(() => reconcileActiveCampaignBooks());
 }
 
-async function doSetActiveCampaign(campaignId, { silent = false } = {}) {
+async function doSetActiveCampaign(campaignId, { silent = false, mirrorPersonas = true } = {}) {
     ensureLorebook();
     const lb = extensionSettings.lorebook;
     const next = campaignId && lb.campaigns[campaignId] ? campaignId : null;
     const prev = getActiveCampaignId();
     if (prev === next) return false;
+
+    // The player's cards either campaign has a version of, with the portrait
+    // each shows now — to tell afterwards whose picture the switch changed.
+    const livePortrait = (name) => portraitRefKey(extensionSettings.userCharacters?.[name]?.avatar);
+    const playerPortraitsBefore = userNamesWithVersionIn(prev, next).map(name => [name, livePortrait(name)]);
 
     // 1 + 2. Character versions: bank the outgoing campaign, restore the base
     //        entries it hid, park the ones the incoming campaign overrides and
@@ -280,6 +344,14 @@ async function doSetActiveCampaign(campaignId, { silent = false } = {}) {
     await repaintAfterCampaignSwitch();
     // The campaign decides the world the Atlas shows and the scene the D menu leads back to (D213): whoever shows those hears of it.
     try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dooms:campaign-changed', { detail: { from: prev, to: next } })); } catch (e) { /* no window */ }
+
+    // 4. A player's card that now shows another portrait: its linked
+    //    SillyTavern persona's avatar file follows, so the picture on the
+    //    player's messages is the live version's (the Workshop does this on
+    //    Save). A mirror only: the switch is done whether or not it lands.
+    if (mirrorPersonas) {
+        mirrorPersonasInBackground(playerPortraitsBefore.filter(([name, before]) => livePortrait(name) !== before).map(([name]) => name));
+    }
 
     if (!silent) {
         try {
@@ -358,8 +430,7 @@ export async function repaintAfterCampaignSwitch() {
         updatePortraitBar();
     } catch (e) { /* portrait bar may not be initialised */ }
     try {
-        const { renderThoughts, updateChatThoughts } = await import('../rendering/thoughts.js');
-        renderThoughts();
+        const { updateChatThoughts } = await import('../rendering/thoughts.js');
         setTimeout(() => { try { updateChatThoughts(); } catch (e) {} }, 250);
     } catch (e) {}
     try {
@@ -436,6 +507,22 @@ export function onWorldDeleted(worldName) {
     saveSettings();
     // A world whose continuity book this was forgets it; its continuity stays (long-shot-plan D189).
     import('../features/hub.js').then(m => m.onHubBookDeleted(worldName)).catch(() => {});
+}
+
+/**
+ * Files a copy of a book where the original is: the same campaign folder,
+ * or Unfiled when the original is. The copy is never made global, whatever
+ * the original is. Call alongside lorebookAPI.duplicateWorld; when the
+ * folder is the active campaign's, follow up with a reconcile so the copy
+ * is on like the campaign's other books.
+ * @returns {string|null} The campaign id the copy was filed under, or null
+ */
+export function onWorldDuplicated(originalName, copyName) {
+    ensureLorebook();
+    const home = getCampaignForBook(originalName);
+    if (!home) return null;
+    addBookToCampaign(home.id, copyName);
+    return home.id;
 }
 
 // ─── Book Assignment ────────────────────────────────────────────────────────
@@ -564,15 +651,6 @@ export function getCampaignsInOrder() {
     return result;
 }
 
-/**
- * Updates the campaign display order
- * @param {string[]} newOrder - Array of campaign IDs in desired order
- */
-export function reorderCampaigns(newOrder) {
-    ensureLorebook();
-    extensionSettings.lorebook.campaignOrder = newOrder;
-    saveSettings();
-}
 
 // ─── UI State ───────────────────────────────────────────────────────────────
 
@@ -603,32 +681,7 @@ export function toggleCampaignCollapsed(id) {
     saveSettings();
 }
 
-/**
- * Checks if a book spine is expanded in the UI
- * @param {string} worldName - WI filename
- * @returns {boolean}
- */
-export function isBookExpanded(worldName) {
-    return (extensionSettings.lorebook?.expandedBooks || []).includes(worldName);
-}
 
-/**
- * Toggles a book spine's expanded state
- * @param {string} worldName - WI filename
- */
-export function toggleBookExpanded(worldName) {
-    ensureLorebook();
-    if (!extensionSettings.lorebook.expandedBooks) {
-        extensionSettings.lorebook.expandedBooks = [];
-    }
-    const idx = extensionSettings.lorebook.expandedBooks.indexOf(worldName);
-    if (idx !== -1) {
-        extensionSettings.lorebook.expandedBooks.splice(idx, 1);
-    } else {
-        extensionSettings.lorebook.expandedBooks.push(worldName);
-    }
-    saveSettings();
-}
 
 /**
  * Sets the last active tab

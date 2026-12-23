@@ -27,9 +27,8 @@ import { onGenerationStarted, initHistoryInjectionListeners, clearBoostForAppear
 // Doom Counter
 import { onResponseReceived as doomCounterOnResponse, triggerDoomCounter, updateDoomCounterUI, isTriggerInProgress } from '../generation/doomCounter.js';
 // Rendering
-import { renderInfoBox } from '../rendering/infoBox.js';
-import { renderThoughts, updateChatThoughts } from '../rendering/thoughts.js';
-import { renderQuests } from '../rendering/quests.js';
+import { updateChatThoughts } from '../rendering/thoughts.js';
+import { notifyQuestsChanged } from '../rendering/quests.js';
 import { updateChatSceneHeaders, resetSceneHeaderCache } from '../rendering/sceneHeaders.js';
 import { harvestNewSpeakerColors } from '../rendering/chatBubbles.js';
 import { updatePortraitBar } from '../ui/portraitBar.js';
@@ -170,7 +169,7 @@ export async function recoverTrackerForReply(index) {
     if (chat.length - 1 !== index) return;
     console.log(`[Dooms Tracker] Reply #${index} came without a tracker block; fetching it separately`);
     toastr.info('The reply came without its tracker data block. Asking for it separately…', "Doom's Enhancement Suite", { timeOut: 4000 });
-    await updateRPGData(renderInfoBox, renderThoughts, { force: true, recovery: true });
+    await updateRPGData({ force: true, recovery: true });
     updateChatSceneHeaders();
     updatePortraitBar();
     updateWeatherEffect();
@@ -303,10 +302,7 @@ export async function onMessageReceived(data) {
             // call on the raw JSON-laden text before the regex script has a chance to clean it.
             // Clear boost counters for any fields that now appear in the AI output
             if (parsedData.infoBox) clearBoostForAppearedFields();
-            // Render only the sections that had new data parsed
-            if (parsedData.infoBox) safeRender('renderInfoBox', renderInfoBox);
-            if (parsedData.characterThoughts) safeRender('renderThoughts', renderThoughts);
-            if (parsedData.quests) safeRender('renderQuests', renderQuests);
+            if (parsedData.quests) safeRender('notifyQuestsChanged', notifyQuestsChanged);
             // Scene headers, portrait bar & weather depend on any of the above
             const hadAnyData = parsedData.infoBox || parsedData.characterThoughts || parsedData.quests || parsedData.player;
             if (hadAnyData) {
@@ -396,7 +392,7 @@ export async function onMessageReceived(data) {
         if (extensionSettings.autoUpdate && isAwaitingNewMessage) {
             setTimeout(async () => {
                 // (updateRPGData canonicalizes alias names at its parse step)
-                await updateRPGData(renderInfoBox, renderThoughts);
+                await updateRPGData();
                 updateChatSceneHeaders();
                 updatePortraitBar();
                 updateWeatherEffect();
@@ -458,12 +454,6 @@ let renderChatToken = 0;
  * Event handler for character change.
  */
 export function onCharacterChanged() {
-    // Remove thought panel and icon when changing characters
-    $('#rpg-thought-panel').remove();
-    $('#rpg-thought-icon').remove();
-    $('#chat').off('scroll.thoughtPanel');
-    $(window).off('resize.thoughtPanel');
-    $(document).off('click.thoughtPanel');
     // Auto-switch to the preset associated with this character/group (if any)
     const presetSwitched = autoSwitchPresetForEntity();
     // if (presetSwitched) {
@@ -475,10 +465,7 @@ export function onCharacterChanged() {
     // with data from the last message, which may be null/empty. The loaded committedTrackerData
     // already contains the committed state from when we last left this chat.
     // commitTrackerData() will be called naturally when new messages arrive.
-    // Re-render sidebar panels immediately (they don't depend on #chat DOM)
-    renderInfoBox();
-    renderThoughts();
-    renderQuests();
+    notifyQuestsChanged();
 
     // Update Doom Counter UI with this chat's state
     updateDoomCounterUI();
@@ -573,10 +560,7 @@ export function onMessageSwiped(messageIndex) {
         // by new generations or manual edits, not by swipe navigation
     } else {
     }
-    // Re-render the panels
-    renderInfoBox();
-    renderThoughts();
-    renderQuests();
+    notifyQuestsChanged();
     resetSceneHeaderCache();
     updateChatSceneHeaders();
     updatePortraitBar();
@@ -646,9 +630,7 @@ export function onMessageDeleted() {
     // Re-render every panel that reads from those two stores. Isolated for
     // the same reason as onMessageReceived: one throwing renderer must not
     // stop the others (or anything queued after this) from running.
-    safeRender('renderInfoBox', renderInfoBox);
-    safeRender('renderThoughts', renderThoughts);
-    safeRender('renderQuests', renderQuests);
+    safeRender('notifyQuestsChanged', notifyQuestsChanged);
     resetSceneHeaderCache();
     safeRender('updateChatSceneHeaders', updateChatSceneHeaders);
     safeRender('updatePortraitBar', updatePortraitBar);

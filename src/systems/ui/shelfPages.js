@@ -18,7 +18,7 @@ import { escapeHtml } from '../../utils/html.js';
 import { MAX_COUNT, MAX_NAME, MAX_NOTE, findStack, iconFor, slotsFor } from '../../utils/inventory.js';
 import { getInventoryState, getInventoryConfig, editStack, removeStack, moveItem } from '../features/inventory.js';
 import { resolvePersonaName } from '../features/diceRolls.js';
-import { renderQuests, syncQuestsToCommittedData } from '../rendering/quests.js';
+import { notifyQuestsChanged, syncQuestsToCommittedData } from '../rendering/quests.js';
 import { openEmojiPicker, closeEmojiPicker } from './emojiPicker.js';
 import { updatePortraitBar, resolvePortrait } from './portraitBar.js';
 // Cut to a quest (Phase 5b): the menu on a quest box
@@ -243,7 +243,7 @@ function writeQuests(mutate) {
     try { syncQuestsToCommittedData(); } catch (e) { /* no tracker data yet */ }
     try { saveSettings(); } catch (e) { /* non-fatal */ }
     try { saveChatData(); } catch (e) { /* no chat open */ }
-    try { renderQuests(); } catch (e) { /* no sidebar */ }
+    try { notifyQuestsChanged(); } catch (e) { /* no window */ }
     forceRerender();
 }
 

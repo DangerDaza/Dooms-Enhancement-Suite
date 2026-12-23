@@ -36,7 +36,7 @@ let _versionPromise = null;
  * older copy of the scripts after an update. Bumped with manifest.json and
  * whatsnew.json (tools/version-test.mjs keeps the three in step).
  */
-export const CODE_VERSION = '3.2.0-beta.2';
+export const CODE_VERSION = '3.2.1-beta.1';
 /**
  * Resolves to { loaded, server } when the scripts running in this browser
  * are not the version the server has, null when they match or the manifest
@@ -70,43 +70,3 @@ export function getExtensionVersion() {
     }
     return _versionPromise;
 }
-/**
- * Default extension settings
- */
-export const defaultSettings = {
-    enabled: true,
-    autoUpdate: true,
-    recoverMissingTracker: true, // together mode: fetch the block separately when a reply skips it
-    updateDepth: 4,
-    generationMode: 'together',
-    showInfoBox: true,
-    showCharacterThoughts: true,
-    showQuests: true,
-    showLockIcons: false, // Disabled — lock UI not yet wired into scene tracker
-    showThoughtsInChat: true,
-    syncExpressionsToPresentCharacters: false,
-    generatedPortraits: {},
-    hideDefaultExpressionDisplay: false,
-    enableHtmlPrompt: false,
-    skipInjectionsForGuided: 'none',
-    saveTrackerHistory: false,
-    panelPosition: 'right',
-    theme: 'default',
-    uiSetup: 'classic',
-    uiSetupBackground: true,
-    uiComposer: true,
-    settingsLayout: 'rail',
-    // Glint Words: on, but empty, so nothing changes until the player lists words.
-    glintWords: { enabled: true, animateAlways: false, groups: [] },
-    customColors: {
-        bg: '#1a1a2e',
-        accent: '#16213e',
-        text: '#eaeaea',
-        highlight: '#e94560'
-    },
-    enableAnimations: true,
-    mobileFabPosition: {
-        top: 'calc(var(--topBarBlockSize) + 60px)',
-        right: '12px'
-    },
-};

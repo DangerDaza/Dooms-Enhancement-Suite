@@ -17,79 +17,12 @@
    snowflakes are enabled. */
 
 
-/* Weather Widget */
-.rpg-weather-widget {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.188em;
-    padding: 0.25em;
-    max-width: 100%;
-    height: 100%;
-    overflow: hidden;
-    box-sizing: border-box;
-    container-type: size;
-}
-
-
-/* Weather Widget Icon */
-.rpg-weather-icon {
-    font-size: clamp(0.875rem, 2.5vw, 1.25rem);
-    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
-    flex-shrink: 0;
-    line-height: 1;
-}
-
-
-.rpg-weather-forecast {
-    font-size: clamp(0.5rem, 4cqh, 0.75rem);
-    margin: 0;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.013em;
-    opacity: 0.85;
-    line-height: 1.1;
-    word-wrap: break-word;
-    overflow-wrap: break-word;
-    max-width: 100%;
-    width: 100%;
-    white-space: normal;
-    flex-shrink: 1;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    hyphens: auto;
-}
-
-
-.rpg-weather-forecast.rpg-editable {
-    margin-top: 0;
-}
-
-
 /* Mobile-specific panel behavior - matches SillyTavern's 1000px breakpoint */
-/* CACHE BUST v2025-01-16 */@media (max-width: 1000px) {.rpg-weather-forecast {
-        font-size: min(2.2vw, 0.6875rem) !important;
-    }
-}
+/* CACHE BUST v2025-01-16 */
 
 /* ============================================
    SNOWFLAKES EFFECT
    ============================================ */
-
-/* Snowflakes container - covers entire viewport */
-.rpg-snowflakes-container {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 9999;
-    overflow: hidden;
-}
 
 
 /* Individual snowflake */

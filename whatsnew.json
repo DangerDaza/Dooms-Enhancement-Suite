@@ -1,7 +1,15 @@
 {
-    "version": "3.2.0-beta.2",
-    "title": "Image Generation and the Map (beta)",
+    "version": "3.2.1-beta.1",
+    "title": "Image Generation and the Map, Inventory and quests (beta), and your own campaign versions",
     "items": [
+        {
+            "title": "🎭 3.2.1: your own character has campaign versions",
+            "body": "Characters have had a Base version and one per campaign for a while; your own card stayed the same whichever campaign was active. Now a card on the Roster's Users tab opens in the Workshop with the same strip of versions: Base, a tile for each campaign, and + to add one. A version has its own portrait, description, knives and voice; your colour, pronouns and linked persona are the same in all of them. Set a campaign active in the Lore Library and your card switches with the rest of the cast, back to Base in a campaign you made no version for. The picture on your messages follows the live version once every version has a portrait of its own; until then your persona's picture is left as it is."
+        },
+        {
+            "title": "📚 3.2.1: Duplicate a lorebook",
+            "body": "The Lore Library can copy a lorebook: a copy button beside Export and Delete on a book, Duplicate in its right-click menu, and on a phone Duplicate Lorebook under Add Entry inside an opened book. It asks for a name, copies every entry and files the copy in the same campaign folder. Deleting a campaign that has character versions, yours included, now says that they go with it."
+        },
         {
             "title": "🧭 The Hub: a world played as many small chats",
             "body": "Instead of one long chat, play a world one scene at a time. Settings → Live World → The Hub: pick a world of your own and the card that narrates it (or make one). Open the hub, Start a scene: say where, who is there, how much time has passed and what brought you; the narrator writes three openers and the one you pick opens a fresh chat with a brief of where things stand. Play it as any chat. End scene writes a recap, has Canon read the whole scene, moves the world by the time it took, and keeps everything the chat knew for the next scene: quests, inventory, vitals, the ledger, the world. Nothing changes for your long chats. Phase 2 is here too: the hub's board is your world's map, a picture you upload or have Image Generation draw (World Builder → Map), with the places dropped on it as nodes, the people last seen at each on the rim, you ringed on your place; pan, zoom, click a node for its sheet and start a scene there. Beside it, News, Rumours, Hooks and People, every line a way into a scene."
@@ -23,8 +31,16 @@
             "body": "Settings → Image Generation decides where every picture DES makes is drawn: SillyTavern's own Image Generation extension (whatever it is set to), or a ComfyUI card directly with a workflow of your own. Portraits on the Present Characters cards follow one rule there, Draw portraits: Off, Only missing, State changed or Every reply, the same in every tracker mode; a portrait you set yourself is never replaced, and the first time DES draws some by itself in a session a toast says so and points here. The Auto Avatars pill and the Portrait Source entry are gone (their settings were carried over), and Scene pictures live on this page too. This also ends the surprise of a chat that drew a portrait for everyone at once hundreds of messages in: that was the tracker's repair request, which never draws now. The player's own card gets Regenerate Portrait too, and the Workshop in user mode the Portrait prompt and LoRAs: the picture stays on the user card, apart from any NPC of the same name."
         },
         {
-            "title": "📱 3.1.5: the Workshop from a phone",
+            "title": "📱 3.2: the Workshop from a phone",
             "body": "On an iPhone the Present Characters panel had no way into the Workshop: a long press on a card showed Apple's image sheet instead of the menu, and the little roster button in the panel's header was too small for a finger, so the tap folded the shelf instead. Now a long press on a card (half a second, finger still) opens the card menu where your finger is, and on any touch screen the roster button is a proper button. With a mouse nothing changed. And if the Workshop ever fails to load, a message says so and how to fix it, instead of a tap that does nothing."
+        },
+        {
+            "title": "🎒 3.2: Inventory (beta)",
+            "body": "Settings → Stats → Inventory: a pack for your character and one pouch the party shares, kept per chat. The AI keeps them up to date from a short tag at the end of each reply: what was picked up, handed over, spent or used up (a cigarette smoked, a ration eaten, an arrow loosed counts). A toast says what changed; swiping a reply puts its changes back. The Present Characters panel gets an Inventory page beside Characters, with an editor for anything the AI got wrong, and a Quests page."
+        },
+        {
+            "title": "🗺️ 3.2: Cut to a quest",
+            "body": "Right-click a quest on the panel's Quests page (hold it on a phone) and Cut to it: the story jumps to that quest where the scene stands, with the facts of now carried along."
         },
         {
             "title": "❤️ 3.1.5: vitals off means off",

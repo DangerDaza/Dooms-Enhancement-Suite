@@ -11,7 +11,7 @@
 import { getStoryPremise } from '../../utils/storyPremise.js';
 import { getContext } from '../../../../../../extensions.js';
 import { chat, chat_metadata, saveChatDebounced, saveChatConditional } from '../../../../../../../script.js';
-import { extensionSettings, lastGeneratedData, committedTrackerData, addDebugLog } from '../../core/state.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData } from '../../core/state.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, waitForIdleLine } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
 import { sceneFactsFrom, normalizeQuests } from '../../utils/questCut.js';
@@ -31,7 +31,6 @@ let proposing = false;
 let transport = null;    // test hook: ({ system, user }) => Promise<string>
 
 function log(message, data = null) {
-    try { addDebugLog(`[Hooks] ${message}`, data); } catch (e) { /* no log */ }
 }
 
 function notify(detail = {}) {

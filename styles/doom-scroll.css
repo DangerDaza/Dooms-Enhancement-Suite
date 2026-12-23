@@ -1,0 +1,666 @@
+/*
+ * Doom's Enhancement Suite — Doom Scroll (src/systems/doomScroll/).
+ * SillyTavern's chat drawn live, standing where SillyTavern's chat area was.
+ *
+ * Copied from Dooms World Engine (see docs/from-dwe.md): the frame and the
+ * look of the chat come from DWE's chapter.css, theme.css and style.css with
+ * every "dwe-" renamed "ds-", so the two extensions can sit side by side.
+ * The look of the rows is DES's own chat bubble look, which DWE took from
+ * DES in the first place. Every class and variable starts with ds-.
+ */
+
+/* ── The theme ──────────────────────────────────────────────────────────────
+   Doom Scroll wears DES's theme. index.js puts the active theme's five colours
+   (themePalettes.js resolveThemeCss) on #ds-root as --ds-theme-bg, -accent,
+   -text, -highlight and -border, again whenever the theme changes, and every
+   colour below is one of those or a mix of them. A UI setup (Grimoire, Ops
+   Console, Lumen, Arcade, Inked: styles/overhaul.css) puts its shapes and type
+   on <body> as --ov-*; Doom Scroll takes those up too, and falls back to the
+   Classic look when no setup is on. The chat's own colours (narration, unknown
+   speakers, the player's edge) follow DES's chat bubble settings, as the older
+   bubbles do. */
+#ds-root {
+    color-scheme: dark;
+
+    --ds-theme-bg: var(--SmartThemeBlurTintColor, rgba(26, 26, 46, 0.9));
+    --ds-theme-accent: var(--black30a, rgba(22, 33, 62, 0.9));
+    --ds-theme-text: var(--SmartThemeBodyColor, #eaeaea);
+    --ds-theme-highlight: var(--SmartThemeQuoteColor, #e94560);
+    --ds-theme-border: var(--SmartThemeBorderColor, #4a7ba7);
+
+    --ds-bg: var(--ds-theme-bg);
+    --ds-bar: color-mix(in srgb, var(--ds-theme-bg) 88%, #000);
+    --ds-surface: var(--ds-theme-accent);
+    --ds-raised: color-mix(in srgb, var(--ds-theme-text) 9%, var(--ds-theme-accent));
+    --ds-pressed: color-mix(in srgb, var(--ds-theme-text) 16%, var(--ds-theme-accent));
+    --ds-field: color-mix(in srgb, var(--ds-theme-bg) 70%, #000);
+    --ds-line: color-mix(in srgb, var(--ds-theme-border) 38%, transparent);
+    --ds-line-strong: var(--ds-theme-border);
+    --ds-hover: color-mix(in srgb, var(--ds-theme-text) 8%, transparent);
+    --ds-scroll: color-mix(in srgb, var(--ds-theme-border) 70%, transparent);
+    --ds-shadow: var(--ov-shadow, 0 2px 10px rgba(0, 0, 0, 0.45));
+
+    --ds-text: var(--ds-theme-text);
+    --ds-muted: color-mix(in srgb, var(--ds-theme-text) 62%, transparent);
+    --ds-faint: color-mix(in srgb, var(--ds-theme-text) 42%, transparent);
+
+    --ds-danger: #ff7b7b;
+    --ds-danger-fill: #d9434b;
+    --ds-on-danger: #ffffff;
+    --ds-danger-soft: rgba(255, 107, 107, 0.1);
+    --ds-danger-line: rgba(255, 107, 107, 0.4);
+
+    --ds-code: color-mix(in srgb, var(--ds-theme-text) 9%, transparent);
+    --ds-info: color-mix(in srgb, var(--ds-theme-border) 70%, var(--ds-theme-text));    /* neither good nor bad, only different */
+    --ds-cv-scrim: color-mix(in srgb, var(--ds-theme-bg) 80%, #000);                    /* behind a name or a word written over a picture */
+    --ds-cv-on-pic: color-mix(in srgb, var(--ds-theme-text) 90%, #fff);                  /* that name, that word */
+    --ds-em: currentColor;
+
+    --ds-cc-narrator: var(--cb-narrator-color, #999999);
+    --ds-cc-unknown: var(--cb-unknown-color, #aaaaaa);
+    --ds-cc-accent: var(--cb-accent, #e94560);
+    --ds-cc-edge: color-mix(in srgb, var(--ds-theme-text) 16%, transparent);
+    --ds-cc-pic: color-mix(in srgb, var(--ds-theme-text) 6%, transparent);
+    --ds-cc-letter: var(--ds-muted);
+    --ds-cc-divide: color-mix(in srgb, var(--ds-theme-border) 22%, transparent);
+    --ds-cc-card: rgba(var(--cb-bg-tint-rgb, 255, 255, 255), var(--cb-bg-opacity, 0.03));
+    --ds-cc-tag: color-mix(in srgb, var(--ds-theme-text) 7%, transparent);
+    --ds-cc-tag-text: var(--ds-muted);
+
+    --ds-accent: var(--ds-theme-highlight);
+    --ds-accent-fill: var(--ds-theme-highlight);
+    --ds-accent-fill-hover: color-mix(in srgb, var(--ds-theme-highlight) 80%, #fff);
+    --ds-on-accent: color-mix(in srgb, var(--ds-theme-bg) 80%, #000);
+    --ds-accent-soft: color-mix(in srgb, var(--ds-theme-highlight) 15%, transparent);
+    --ds-selection: color-mix(in srgb, var(--ds-theme-highlight) 30%, transparent);
+    --ds-quote: var(--ds-theme-highlight);
+
+    --ds-font: var(--ov-body, inherit);    /* SillyTavern's own font under Classic, the setup's body face under a setup */
+    --ds-font-display: var(--ov-display, inherit);
+    --ds-font-mono: var(--ov-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    --ds-radius: var(--ov-radius, 12px);
+    --ds-radius-small: var(--ov-radius-sm, 8px);
+    --ds-border-w: var(--ov-border-w, 1px);
+}
+
+/* Under a UI setup, the chat takes the setup's shapes and type, as DES's older bubbles do there. */
+body[data-dooms-ui] #ds-root .ds-row-name,
+body[data-dooms-ui] #ds-root .ds-ch-title,
+body[data-dooms-ui] #ds-root .ds-btn { font-family: var(--ds-font-display); }
+body[data-dooms-ui] #ds-root .ds-look-cards .ds-row { border-width: var(--ds-border-w); border-radius: var(--ds-radius); box-shadow: var(--ds-shadow); }
+body[data-dooms-ui] #ds-root .ds-row-pic,
+body[data-dooms-ui] #ds-root .ds-row-pic img { border-radius: var(--ds-radius-small); }
+body[data-dooms-ui] #ds-root .ds-row-pic { border: 1px solid var(--ds-line-strong); }
+body[data-dooms-ui] #ds-root .ds-ch-head,
+body[data-dooms-ui] #ds-root .ds-ch-compose { border-color: var(--ds-line-strong); border-width: var(--ds-border-w); }
+body[data-dooms-ui="arcade"] #ds-root .ds-ch-head { background-image: var(--ov-stripes, none); }
+body[data-dooms-ui="lumen"] #ds-root .ds-ch-head,
+body[data-dooms-ui="lumen"] #ds-root .ds-ch-compose { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* ── The view over SillyTavern's chat area (shell.js) ───────────────────── */
+body.ds-open [data-ds-hidden] { display: none !important; }
+
+#ds-root {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    z-index: 999;    /* over SillyTavern's chat (30), under its drawers, menus and popups (2000 and up) and DES's Doom button (1000) */
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ds-scroll) transparent;
+    background: transparent;    /* SillyTavern's background shows behind the chat (the theme's own colour is often see-through), as it does behind DES's older bubbles */
+    color: var(--ds-text);
+    font-family: var(--ds-font);
+    font-size: var(--mainFontSize, 15px);
+    line-height: 1.45;
+    text-align: left;
+    text-shadow: none;
+    -webkit-font-smoothing: antialiased;
+    box-sizing: border-box;
+}
+#ds-root *, #ds-root *::before, #ds-root *::after { box-sizing: border-box; text-shadow: none; }
+#ds-root ::selection { background: var(--ds-selection); }
+#ds-root :focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+:where(#ds-root) p { margin: 0 0 12px; }
+
+/* It stands under SillyTavern's top bar, keeping the bar's height clear. A side panel pinned open keeps its room. */
+body.ds-under #ds-root { --ds-top: var(--topBarBlockSize, 0px); padding-top: var(--ds-top); }
+@media (min-width: 1001px) {
+    body.ds-under:has(#left-nav-panel.pinnedOpen.openDrawer) #ds-root { padding-left: calc((100vw - var(--sheldWidth, 50vw)) / 2); }
+    body.ds-under:has(#right-nav-panel.pinnedOpen.openDrawer) #ds-root { padding-right: calc((100vw - var(--sheldWidth, 50vw)) / 2); }
+}
+#ds-root.ds-root-chapter { display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Buttons, boxes and small parts the chat uses ───────────────────────── */
+#ds-root .ds-empty { margin: 0; padding: 14px 0; color: var(--ds-muted); }
+#ds-root .ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 6px 14px; background: var(--ds-raised); border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-small); color: var(--ds-text); cursor: pointer; font: inherit; font-weight: 500; line-height: 1.2; }
+#ds-root .ds-btn:hover, #ds-root .ds-btn:focus-visible { background: var(--ds-pressed); }
+#ds-root .ds-btn-main { background: var(--ds-accent-fill); border-color: var(--ds-accent-fill); color: var(--ds-on-accent); font-weight: 600; }
+#ds-root .ds-btn-main:hover, #ds-root .ds-btn-main:focus-visible { filter: brightness(1.1); }
+#ds-root .ds-btn-danger { background: var(--ds-danger-soft); border-color: var(--ds-danger-line); color: var(--ds-danger); }
+#ds-root .ds-btn-danger:hover { background: var(--ds-danger-fill); border-color: var(--ds-danger-fill); color: var(--ds-on-danger); }
+#ds-root .ds-btn:disabled { opacity: 0.55; cursor: wait; }
+#ds-root .ds-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#ds-root .ds-input { flex: 1 1 220px; min-height: 40px; margin: 0; padding: 8px 12px; background: var(--ds-field); border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-small); color: var(--ds-text); font: inherit; }
+#ds-root .ds-input::placeholder { color: var(--ds-faint); opacity: 1; }
+#ds-root .ds-input:focus, #ds-root .ds-input:focus-visible { outline: none; border-color: var(--ds-accent); box-shadow: 0 0 0 3px var(--ds-accent-soft); }
+#ds-root .ds-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+#ds-root .ds-check { display: inline-flex; align-items: flex-start; gap: 9px; min-height: 32px; padding-top: 4px; cursor: pointer; }
+#ds-root .ds-openings > .ds-check { padding: 10px 12px; background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: 10px; }
+#ds-root .ds-openings > .ds-check:has(input:checked) { background: var(--ds-accent-soft); border-color: var(--ds-accent); }
+#ds-root .ds-item-meta { color: var(--ds-muted); font-size: 0.88em; }
+#ds-root .ds-fieldset { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 10px 14px 14px; border: 1px solid var(--ds-line); border-radius: var(--ds-radius); }
+#ds-root .ds-fieldset legend { padding: 0 6px; color: var(--ds-muted); font-size: 0.88em; font-weight: 600; }
+#ds-root .ds-add { display: block; width: 100%; min-height: 48px; margin-top: 10px; padding: 12px; background: none; border: 1px dashed var(--ds-line-strong); border-radius: var(--ds-radius); color: var(--ds-muted); cursor: pointer; font: inherit; font-weight: 500; }
+#ds-root .ds-add:hover, #ds-root .ds-add:focus-visible { color: var(--ds-text); border-color: var(--ds-accent); background: var(--ds-accent-soft); }
+#ds-root .ds-error { margin: 0 0 14px; padding: 10px 14px; background: var(--ds-danger-soft); border: 1px solid var(--ds-danger-line); border-radius: var(--ds-radius-small); color: var(--ds-danger); }
+#ds-root code { padding: 1px 5px; background: var(--ds-code); border: 0; border-radius: 4px; color: inherit; font-family: var(--ds-font-mono); font-size: 0.92em; }
+@media (pointer: coarse) {
+    #ds-root .ds-input { font-size: max(16px, 1em); }
+    #ds-root .ds-btn { min-height: 40px; }
+}
+
+/* ── The chat (from DWE's chapter.css) ─────────────────────────────────── */
+
+#ds-root.ds-root-chapter { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.ds-chapter { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: var(--ds-keyboard, 0px); background: var(--ds-bar); }
+.ds-chapter [hidden] { display: none !important; }
+
+/* Header */
+.ds-ch-head { flex: none; display: flex; align-items: center; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(6px, env(safe-area-inset-left)); border-bottom: 1px solid var(--ds-line); }
+.ds-ch-back, .ds-ch-menu { flex: none; width: 40px; height: 40px; border-radius: 50%; background: none; border: 0; color: var(--ds-text); font: inherit; font-size: 1.5em; line-height: 1; cursor: pointer; }
+.ds-ch-menu { font-size: 1.2em; border: 1px solid var(--ds-line-strong); }
+.ds-ch-back:hover, .ds-ch-back:focus-visible, .ds-ch-menu:hover, .ds-ch-menu:focus-visible { background: var(--ds-hover); }
+.ds-ch-menu[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+/* Under SillyTavern's top bar (style.css, body.ds-under) the bar has already taken the room a notch needs */
+body.ds-under .ds-ch-head { padding-top: 8px; }
+/* A tool's button in the header (src/chapterView.js): round like the ⋯ beside it, lit while its drawer is open.
+   What it shows is the tool's own: a drawn symbol, and ds-ch-tool-count for a small number on its corner. */
+.ds-ch-tool { position: relative; flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; background: none; border: 1px solid var(--ds-line-strong); border-radius: 50%; color: var(--ds-text); font: inherit; line-height: 1; cursor: pointer; }
+.ds-ch-tool:hover, .ds-ch-tool:focus-visible { background: var(--ds-hover); }
+.ds-ch-tool[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+.ds-ch-tool .ds-icon { width: 21px; height: 21px; }
+.ds-ch-tool-count { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--ds-accent-fill); color: var(--ds-on-accent); font-size: 0.68em; font-weight: 700; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; pointer-events: none; }
+.ds-ch-titles { flex: 1; min-width: 0; }
+.ds-ch-title { margin: 0; color: var(--ds-text); font-family: inherit; font-size: 1.1em; font-weight: 650; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-ch-where { display: flex; align-items: center; gap: 2px; font-size: 0.85em; min-width: 0; }
+.ds-ch-where .ds-crumb { padding: 2px 4px; min-width: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-ch-where .ds-crumb:first-child { margin-left: -4px; }
+/* An ordinary SillyTavern chat (src/plainChat.js) has no world to name: in place of the crumbs, what it is and its file's name. */
+.ds-chapter .ds-ch-plain { margin: 0; padding: 2px 0; gap: 0; color: var(--ds-muted); line-height: 1.4; }
+.ds-chapter .ds-ch-kind { flex: none; }
+.ds-chapter .ds-ch-file { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-chapter .ds-ch-where { color: var(--ds-muted); }
+.ds-ch-where .ds-ch-top { display: none; }    /* "Worlds", the way to the top: only where there is room for it (below) */
+.ds-ch-where .ds-ch-top + .ds-ch-top + .ds-crumb { margin-left: -4px; }    /* the world's name starts the line while it is hidden */
+
+/* Options */
+.ds-ch-options { flex: none; max-height: 60dvh; overflow-y: auto; scrollbar-width: thin; padding: 12px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left)); border-bottom: 1px solid var(--ds-line); }
+.ds-ch-options > .ds-fieldset { max-width: 820px; margin: 0 auto; }
+.ds-ch-options > .ds-fieldset + .ds-fieldset { margin-top: 10px; }
+.ds-ch-options .ds-item-meta { margin: 0; }
+
+/* The messages */
+.ds-ch-main { flex: 1; min-height: 0; position: relative; display: flex; border-bottom: 1px solid var(--ds-line); background: var(--ds-bg); }
+.ds-ch-scroll { flex: 1; min-width: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: thin; }
+.ds-ch-scroll:focus { outline: none; }
+.ds-ch-list { max-width: 820px; margin: 0 auto; padding: 14px env(safe-area-inset-right, 0px) 18px env(safe-area-inset-left, 0px); }
+.ds-look-cards .ds-ch-list { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+/* Shared parts (a button, a box, a notice) as this view has them. Each is named under .ds-chapter so it
+   wins over the shared rule in style.css, which comes after this file. */
+.ds-chapter .ds-ch-earlier { margin: 0 16px 14px; padding: 10px; width: calc(100% - 32px); min-height: 0; }
+.ds-chapter .ds-ch-none { margin: 0 16px; padding: 14px 0; }
+.ds-chapter .ds-ch-latest { position: absolute; right: 14px; bottom: 10px; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 999px; box-shadow: var(--ds-shadow); font-size: 1rem; line-height: 1; opacity: 0.85; }    /* small, out of the way at the side */
+
+/* The drawer the tools share (src/chapterView.js): one panel, whichever tool has it. Beside the chat on a wide
+   screen, over its right edge on a narrower one, the whole screen on a phone. A tool styles only what it puts
+   in .ds-ch-drawer-body, under its own class. */
+.ds-ch-drawer { flex: none; display: flex; flex-direction: column; width: 384px; max-width: 100%; min-height: 0; background: var(--ds-surface); border-left: 1px solid var(--ds-line); }
+.ds-ch-drawer:focus { outline: none; }
+.ds-ch-drawer-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 50px; padding: 5px 8px 5px 16px; border-bottom: 1px solid var(--ds-line); }
+.ds-ch-drawer-title { flex: 1; min-width: 0; margin: 0; color: var(--ds-text); font-family: inherit; font-size: 1.02em; font-weight: 650; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-ch-drawer-close { flex: none; width: 40px; height: 40px; background: none; border: 0; border-radius: 50%; color: var(--ds-muted); font: inherit; font-size: 1.05em; line-height: 1; cursor: pointer; }
+.ds-ch-drawer-close:hover, .ds-ch-drawer-close:focus-visible { color: var(--ds-text); background: var(--ds-hover); }
+.ds-ch-drawer-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: thin; padding: 14px 16px max(18px, env(safe-area-inset-bottom)); }
+@media (max-width: 999px) {
+    .ds-ch-drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4; box-shadow: var(--ds-shadow); }
+}
+@media (min-width: 700px) {
+    /* While the drawer is at the right edge, the D button (style.css) stands at the drawer's own edge and not over what is in it */
+    body:has(.ds-chapter.ds-ch-drawer-open) #ds-d[data-side="right"]:not([data-dragging]) { right: calc(384px + max(var(--ds-d-gap), env(safe-area-inset-right))); }
+}
+@media (max-width: 699px) {
+    /* Sized to the screen itself, as #ds-root is (style.css says why), less the keyboard when it is up, and less SillyTavern's top bar while Cast Chat stands under it (--ds-top, style.css) */
+    .ds-ch-drawer { position: fixed; top: var(--ds-top, 0px); left: 0; right: auto; bottom: auto; z-index: 6; width: 100vw; max-width: none; height: calc(100vh - var(--ds-top, 0px) - var(--ds-keyboard, 0px)); height: calc(100dvh - var(--ds-top, 0px) - var(--ds-keyboard, 0px)); border-left: 0; box-shadow: none; }
+    .ds-ch-drawer-head { padding-top: max(5px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+    body.ds-under .ds-ch-drawer-head { padding-top: 5px; }
+    .ds-ch-head { gap: 6px; }
+}
+
+.ds-msg { margin: 0; contain: layout style; }
+.ds-msg-body { display: flex; flex-direction: column; width: 100%; line-height: 1.55; overflow-wrap: anywhere; }
+.ds-msg-body em { color: var(--ds-em); }
+.ds-msg-body code { padding: 1px 4px; background: var(--ds-code); border: 0; border-radius: 4px; color: inherit; font-family: var(--ds-font-mono); font-size: 0.92em; line-height: inherit; }
+.ds-msg-body .ds-code code { padding: 0; background: none; white-space: inherit; }
+.ds-q { color: var(--ds-quote); }
+.ds-rule { border: 0; border-top: 1px solid var(--ds-line-strong); width: 40%; height: 0; min-height: 0; margin: 6px auto; background: none; }
+.ds-heading { font-size: 1.1em; }
+.ds-listing { margin: 0; padding-left: 22px; }
+.ds-aside { margin: 0; padding-left: 12px; border-left: 3px solid var(--ds-line); color: var(--ds-muted); }
+.ds-code { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--ds-code); overflow-x: auto; white-space: pre; }
+.ds-note-tag { display: inline-block; margin: 0 16px 6px 19px; padding: 2px 8px; border: 1px dashed var(--ds-line-strong); border-radius: 999px; color: var(--ds-muted); font-size: 0.8em; }
+
+/* ── Cast Chat: how the lines of a message look ──────────────────────────
+   The look is the one Dazia made for DES's chat, brought over at their word:
+   its Classic setup, as rows ("Discord" there) and as cards. The sizes are
+   DES's defaults and are set just below; the colours are DES's defaults
+   too, and sit with every other colour in theme.css as --ds-cc-….
+
+   Every line is a .ds-row (src/chapterScreens.js draws them):
+
+       .ds-row  +  .ds-say | .ds-nar | .ds-own     who it belongs to
+                 +  .ds-row-new | .ds-row-again      a new speaker, or the same one carrying on
+           .ds-row-indent      (carrying on only) keeps the words in line with those above
+           .ds-row-main
+               .ds-row-pic     the speaker's picture; it floats, so long text runs beside it and then under it
+               .ds-row-head    .ds-row-name, and on a card .ds-row-role
+               .ds-row-text    the words
+
+   A speaker's colours arrive on the row as custom properties: --ds-char
+   (their dialogue colour), and for a filled line --ds-fill and --ds-ink. */
+.ds-chapter {
+    /* DES's own chat bubble settings (Settings > Chat bubbles; chatBubbles.js applyChatBubbleSettings) drive these, so
+       the same sliders size Doom Scroll as the older bubbles. The values after the commas are DES's defaults. */
+    --ds-cc-narrator-style: var(--cb-narrator-font-style, italic);
+    --ds-cc-font: var(--cb-font-size, 0.92em);
+    --ds-cc-pic-w: var(--cb-avatar-size, 40px);
+    --ds-cc-pic-h: var(--cb-avatar-height, 51px);
+    --ds-cc-radius: var(--cb-border-radius, 6px);
+    --ds-cc-gap: var(--cb-spacing, 12px);
+}
+/* DES's chat bubble switches */
+html[data-cb-avatars="off"] #ds-root .ds-row-pic { display: none; }
+html[data-cb-names="off"] #ds-root .ds-say .ds-row-head, html[data-cb-names="off"] #ds-root .ds-own .ds-row-head { display: none; }
+html[data-cb-narrator-label="off"] #ds-root .ds-nar .ds-row-head { display: none; }
+
+/* Both looks */
+.ds-row { display: flex; align-items: flex-start; width: 100%; border-left: 3px solid transparent; }
+.ds-row-main { flex: 1; min-width: 0; position: relative; }
+.ds-row-main::after { content: ""; display: block; clear: both; }    /* a short line still holds its picture */
+.ds-row-pic { float: left; margin: 0 12px 4px 0; width: var(--ds-cc-pic-w); height: var(--ds-cc-pic-h); flex-shrink: 0; border-radius: var(--ds-cc-radius); overflow: hidden; background: var(--ds-cc-pic); display: flex; align-items: center; justify-content: center; }
+.ds-row-pic img { width: 100%; height: 100%; object-fit: cover; object-position: center 15%; border-radius: var(--ds-cc-radius); }
+.ds-row-letter { font-size: calc(var(--ds-cc-pic-h) * 0.55); line-height: 1; color: var(--ds-cc-letter); }    /* sized to the picture, which follows DES's avatar sliders */
+.ds-row-indent { width: var(--ds-cc-pic-w); flex-shrink: 0; }
+/* On a phone a speaker carrying on is not held in line beside a picture that big: the words take the full width, as
+   a long first line already does once it is past the picture. */
+@media (max-width: 699px) { .ds-row-indent { display: none; } }
+.ds-row-head { display: flex; gap: 8px; }
+.ds-row-name { color: var(--ds-text); }
+.ds-row-role { display: none; }
+.ds-row-text { font-size: var(--ds-cc-font); color: var(--ds-text); }
+.ds-row-text .ds-q { color: inherit; }    /* a line is one voice: its quotes take the line's colour */
+
+.ds-say { border-left-color: var(--ds-char, var(--ds-cc-edge)); }
+.ds-say .ds-row-text { color: var(--ds-char, var(--ds-cc-unknown)); }
+.ds-say .ds-row-text em { color: inherit; }
+.ds-nar { border-left-color: color-mix(in srgb, var(--ds-cc-accent) 20%, transparent); }
+.ds-nar .ds-row-name, .ds-nar .ds-row-text { color: var(--ds-cc-narrator); font-style: var(--ds-cc-narrator-style); }
+.ds-nar-code .ds-row-text { font-style: normal; }
+/* The model's own HTML (src/richHtml.js), as SillyTavern draws it: its own styles, kept inside its row (nothing fixed escapes it) and never wider than the chat. */
+.ds-msg-body .ds-rich { max-width: 100%; overflow-x: auto; contain: layout paint; font-style: normal; }
+.ds-msg-body .ds-rich :is(img, video, svg) { max-width: 100%; height: auto; }
+.ds-own { background: transparent; border-left-color: var(--ds-cc-accent); }
+.ds-own .ds-row-name { color: var(--ds-cc-accent); }
+.ds-own .ds-msg-body { display: block; width: auto; }    /* a block, so the words run round the picture */
+.ds-own .ds-par + .ds-par { margin-top: 0.6em; }
+
+/* A filled line: the row in the speaker's fill colour, the words in its ink */
+.ds-row.ds-say-filled { background: var(--ds-fill); border-radius: var(--ds-cc-radius); }
+.ds-say-filled .ds-row-text, .ds-say-filled .ds-row-name { color: var(--ds-ink); }
+
+/* Rows */
+.ds-look-rows .ds-row { gap: 12px; padding: 8px 16px; }
+.ds-look-rows .ds-row-new { margin-top: var(--ds-cc-gap); padding-top: var(--ds-cc-gap); border-top: 1px solid var(--ds-cc-divide); }
+.ds-look-rows .ds-row-new:first-child { margin-top: 0; border-top: none; }
+.ds-look-rows .ds-row-again { padding-top: 2px; }
+.ds-look-rows .ds-row-head { align-items: baseline; margin-bottom: 2px; }
+.ds-look-rows .ds-row-name { font-weight: 600; font-size: 0.92em; }
+.ds-look-rows .ds-row.ds-say-filled, .ds-look-rows .ds-row.ds-say-filled:first-child { margin-top: 3px; margin-bottom: 3px; }
+
+/* Cards */
+.ds-look-cards .ds-msg-body { gap: calc(var(--ds-cc-gap) / 2); }
+.ds-look-cards .ds-own .ds-msg-body { gap: 0; }
+.ds-look-cards .ds-row { gap: 10px; padding: 10px 14px; border-radius: var(--ds-cc-radius); background: var(--ds-cc-card); border-top: 1px solid var(--ds-cc-divide); border-right: 1px solid var(--ds-cc-divide); border-bottom: 1px solid var(--ds-cc-divide); }
+.ds-look-cards .ds-row-head { align-items: center; margin-bottom: 4px; }
+.ds-look-cards .ds-row-name { font-weight: 700; font-size: 0.88em; font-style: normal; }
+.ds-look-cards .ds-row-role { display: inline-block; font-size: 0.62em; padding: 1px 6px; border-radius: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; background: var(--ds-cc-tag); color: var(--ds-cc-tag-text); }
+.ds-look-cards .ds-own .ds-row-role { background: color-mix(in srgb, var(--ds-cc-accent) 15%, transparent); color: var(--ds-cc-accent); }
+.ds-look-cards .ds-row-text { line-height: 1.6; }
+.ds-look-cards .ds-nar { background: color-mix(in srgb, var(--ds-cc-accent) 3%, transparent); border-color: color-mix(in srgb, var(--ds-cc-accent) 8%, transparent); }
+.ds-look-cards .ds-own { background: transparent; border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; }
+.ds-look-cards .ds-row-again { margin-top: -2px; border-top: none; border-top-left-radius: 0; border-top-right-radius: 0; }    /* the same speaker carrying on: one card with the line above */
+.ds-look-cards .ds-row-new:has(+ .ds-row-again) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ds-look-cards .ds-row.ds-say-filled { background: var(--ds-fill); }
+
+/* A note tag's row (src/noteTags.js): what a part of the app left where its tag stood in the message. Small
+   and quiet, nobody's line, in both looks; what is inside it is styled by the part that drew it. */
+.ds-chapter .ds-row.ds-tagnote { margin-top: 0; padding-top: 3px; padding-bottom: 3px; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0; }
+.ds-chapter .ds-tagnote .ds-row-text, .ds-chapter .ds-par.ds-tagnote { color: var(--ds-muted); font-size: 0.85em; font-style: normal; line-height: 1.45; }
+.ds-chapter .ds-par.ds-tagnote { margin-top: 0.4em; }
+
+/* Left out on purpose: in DES a row lights up faintly, with a short fade,
+   while the mouse is over it. Here that made scrolling with a mouse slower
+   than SillyTavern's own screen (rows changing as they pass under the
+   pointer; measured with test/support/measure.mjs), so rows stay as they
+   are under the pointer. */
+
+/* What the player just sent, until SillyTavern has taken it */
+.ds-msg-sending { opacity: 0.6; }
+.ds-msg-sending .ds-msg-foot { display: none; }
+
+/* The model's own thinking, folded away */
+.ds-thoughts { margin: 0 16px 8px 19px; background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: 8px; padding: 6px 10px; color: var(--ds-muted); font-size: 0.9em; }
+.ds-thoughts summary { cursor: pointer; }
+.ds-thoughts-text { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* A message's buttons */
+.ds-msg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 36px; padding: 0 10px 0 9px; }
+.ds-tool { min-width: 36px; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ds-muted); font: inherit; font-size: 0.85em; cursor: pointer; }
+.ds-tool:hover, .ds-tool:focus-visible, .ds-tool[aria-expanded="true"] { color: var(--ds-text); background: var(--ds-hover); }
+.ds-tool-more { font-size: 1.1em; line-height: 1; min-width: 44px; }
+.ds-swipes { display: inline-flex; align-items: center; margin-right: 6px; border: 1px solid var(--ds-line-strong); border-radius: 999px; }
+.ds-swipes .ds-tool { font-size: 1.25em; line-height: 1; border-radius: 999px; }
+.ds-versions { min-width: 4ch; text-align: center; color: var(--ds-muted); font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.ds-msg-foot .ds-confirm { margin-right: 6px; }
+.ds-ch-busy .ds-msg-foot { visibility: hidden; }    /* nothing can be changed while a reply is being written */
+
+/* A reply that failed (src/replyFailScreens.js): a note under the newest message that says what happened and why,
+   offers to ask again, and keeps everything as it came behind "Details". */
+.ds-chapter .ds-ch-failed:empty { display: none; }
+.ds-chapter .ds-fail { margin: 6px 16px 4px; padding: 10px 14px 12px; background: var(--ds-danger-soft); border: 1px solid var(--ds-danger-line); border-radius: var(--ds-radius-small); color: var(--ds-text); line-height: 1.45; }
+.ds-chapter .ds-fail p { margin: 0; }
+.ds-chapter .ds-fail-head { color: var(--ds-danger); font-weight: 600; }
+.ds-chapter .ds-fail-said { margin-top: 6px; color: var(--ds-muted); font-size: 0.92em; overflow-wrap: anywhere; }
+.ds-chapter .ds-fail-ways { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ds-chapter .ds-fail-details { margin-top: 10px; color: var(--ds-muted); font-size: 0.88em; }
+.ds-chapter .ds-fail-details summary { display: list-item; width: fit-content; padding: 4px 0; cursor: pointer; }
+.ds-chapter .ds-fail-raw { margin-top: 4px; padding: 8px 10px; max-height: 40dvh; overflow-y: auto; background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: var(--ds-radius-small); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--ds-font-mono); font-size: 0.92em; user-select: text; -webkit-user-select: text; }
+.ds-chapter .ds-tool-again { color: var(--ds-text); border: 1px solid var(--ds-line-strong); margin-right: 4px; }
+
+/* Changing a message */
+.ds-ch-editform { display: grid; gap: 8px; padding: 0 16px; }
+.ds-chapter .ds-ch-editbox { width: 100%; min-height: 140px; max-height: 60dvh; resize: vertical; line-height: 1.45; font-size: max(16px, 1em); field-sizing: content; }
+
+/* Waiting for the first words */
+.ds-typing { display: inline-flex; align-items: center; gap: 5px; padding: 10px 19px; }
+.ds-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--ds-muted); }
+@media (prefers-reduced-motion: no-preference) {
+    .ds-typing i { animation: ds-typing 1.2s ease-in-out infinite; }
+    .ds-typing i:nth-child(2) { animation-delay: 0.15s; }
+    .ds-typing i:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes ds-typing { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+}
+
+/* The message box */
+.ds-chapter .ds-ch-error { flex: none; margin: 8px 12px 0; }
+.ds-ch-compose { flex: none; display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 844px; margin: 0 auto; padding: 8px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.ds-chapter .ds-ch-box { flex: 1 1 auto; min-width: 0; min-height: 44px; max-height: 40dvh; padding: 10px 14px; border-radius: var(--ds-radius); resize: none; line-height: 1.4; font-size: max(16px, 1em); field-sizing: content; scrollbar-width: thin; }
+.ds-chapter .ds-ch-send, .ds-chapter .ds-ch-stop { flex: none; min-height: 44px; min-width: 72px; border-radius: var(--ds-radius); }
+
+/* A finished chapter, only read: a tag by its title, more of it on asking, and a note where the message box would be */
+.ds-ch-finished { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 1px 8px 1px 7px; border: 1px solid var(--ds-line-strong); border-radius: 999px; color: var(--ds-muted); font-size: 0.66em; font-weight: 600; letter-spacing: 0.05em; line-height: 1.5; text-transform: uppercase; vertical-align: 0.15em; }
+.ds-ch-lock { flex: none; }
+.ds-ch-reading .ds-msg-foot { display: none; }    /* nothing about a finished chapter can be changed */
+.ds-chapter .ds-ch-shown { margin: 16px 16px 0; text-align: center; }
+.ds-chapter .ds-ch-later { margin: 8px 16px 0; width: calc(100% - 32px); }
+.ds-ch-closed { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; width: 100%; max-width: 844px; margin: 0 auto; padding: 10px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.ds-ch-closed-text { flex: 1 1 260px; display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ds-muted); }
+
+@media (min-width: 700px) {
+    .ds-ch-list { padding-top: 20px; }
+    .ds-ch-where .ds-ch-top { display: inline-block; }
+    .ds-ch-where .ds-ch-top + .ds-ch-top + .ds-crumb { margin-left: 0; }
+}
+
+/* The button back to the chapter belongs over SillyTavern's chat, not under the open app */
+body.ds-open #ds-back { display: none; }
+
+/* A chapter's chat is being opened: the tap was taken, wait a moment */
+#ds-root.ds-opening { cursor: progress; }
+#ds-root.ds-opening .ds-body { opacity: 0.55; pointer-events: none; }
+
+/* == Cast View ==
+   From Dooms World Engine's cast-view.css (see docs/from-dwe.md), renamed dwe- to ds-. */
+
+/* Cast View (src/castView.js, src/castViewScreens.js): the scene and who is
+   in it, as portrait cards. A column to the left of the chat on a wide screen (the
+   right edge is where the D button waits, and where other panels open); a
+   row of faces between the messages and the message box on a narrow one, where
+   a swipe from the left also brings it in as a page of its own. Part of
+   doom-scroll.css. Every class starts with ds-cv. No colour is
+   named here: each one is a --ds-… variable from the top of this sheet, and a
+   character's own colour arrives on their card as --ds-char.
+
+   The panel lives inside the chapter's frame (.ds-chapter), in
+   .ds-ch-main beside the messages; data-cv on the frame says whether it
+   is unfolded ("open") or folded away ("closed").
+
+   Nothing here moves on its own while a reply is written: the one who is
+   speaking gets a still ring, not a pulse. */
+
+.ds-chapter {
+    --ds-cv-w: 284px;       /* the column, on a wide screen */
+    --ds-cv-face-w: 44px;   /* a face in the row, on a narrow one */
+    --ds-cv-face-h: 56px;
+    --ds-cv-row: 69px;      /* the row's height: a face, the room above and below it, and its top edge */
+}
+
+/* The button in the chapter's header is a chapter tool's button (ds-ch-tool, chapter.css); its number is drawn quieter than a count of new things */
+.ds-chapter .ds-cv-badge { border: 1px solid var(--ds-line-strong); background: var(--ds-raised); color: var(--ds-text); font-variant-numeric: tabular-nums; }
+
+/* ── Narrow screens: a row of faces ─────────────────────────────────────── */
+.ds-chapter[data-cv] .ds-ch-main { flex-direction: column; }
+.ds-chapter[data-cv="closed"] .ds-cv { display: none; }
+.ds-cv { position: relative; flex: none; display: flex; min-width: 0; border-top: 1px solid var(--ds-line); background: var(--ds-bar); }
+.ds-cv-head { display: none; }
+.ds-cv-scroll { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
+.ds-cv-cards { display: flex; gap: 6px; }
+.ds-cv .ds-cv-was, .ds-cv .ds-cv-was-toggle { display: none; }    /* on a narrow screen those who were here earlier are in the sheet */
+.ds-chapter[data-cv="open"] .ds-ch-latest { bottom: calc(var(--ds-cv-row) + 10px); }
+
+/* The scene: what the tracker last said of it. In the row, a tile of three short lines. */
+.ds-cv-scene { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 108px; height: var(--ds-cv-face-h); margin: 0; padding: 3px 8px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-raised); color: var(--ds-text); font: inherit; font-size: 0.72em; line-height: 1.3; text-align: left; cursor: pointer; overflow: hidden; }
+.ds-cv-scene:hover, .ds-cv-scene:focus-visible, .ds-cv-scene[aria-expanded="true"] { border-color: var(--ds-accent); }
+.ds-cv-scene[hidden] { display: none; }
+.ds-cv-fact { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv-fact:nth-child(n+4), .ds-cv-fact-label, .ds-cv-scene-more { display: none; }
+.ds-cv-scene-word { font-weight: 600; }
+.ds-cv-scene-none { color: var(--ds-muted); white-space: normal; }
+
+/* A card: a face, a name and a word. The row shows the face alone. */
+.ds-cv-card { position: relative; flex: none; display: block; width: var(--ds-cv-face-w); height: var(--ds-cv-face-h); margin: 0; padding: 0; border: 0; border-bottom: 3px solid var(--ds-char, var(--ds-line-strong)); border-radius: 8px; background: var(--ds-cc-pic); color: inherit; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.ds-cv-pic { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; }
+.ds-cv-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 15%; }
+.ds-cv-letter { color: var(--ds-char, var(--ds-cc-letter)); font-size: 1.35em; font-weight: 600; line-height: 1; }
+.ds-cv-name, .ds-cv-tag { display: none; }
+.ds-cv-card.ds-cv-speaking { box-shadow: 0 0 0 2px var(--ds-char, var(--ds-accent)); }
+.ds-cv-card.ds-cv-arriving { box-shadow: 0 0 0 2px var(--ds-info); }
+.ds-cv-card[aria-current="true"] { box-shadow: 0 0 0 2px var(--ds-accent); }
+.ds-cv-stranger { border-bottom-style: dashed; }
+.ds-cv-plus { flex: none; width: var(--ds-cv-face-w); height: var(--ds-cv-face-h); margin: 0; padding: 0; border: 1px dashed var(--ds-line-strong); border-radius: 8px; background: none; color: var(--ds-muted); font: inherit; font-size: 1.4em; line-height: 1; cursor: pointer; }
+.ds-cv-plus:hover, .ds-cv-plus:focus-visible, .ds-cv-plus[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+
+/* ── The sheet: one character, or bringing someone in ───────────────────── */
+.ds-cv-sheet { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 3; display: flex; flex-direction: column; max-height: min(54dvh, 520px); border-top: 1px solid var(--ds-line-strong); border-radius: 14px 14px 0 0; background: var(--ds-surface); box-shadow: var(--ds-shadow); overflow: hidden; }
+.ds-cv-sheet-in { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ds-cv-sheet-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 12px 10px 8px 12px; }
+.ds-cv-pic-big { flex: none; width: 60px; height: 77px; border-bottom: 3px solid var(--ds-char, var(--ds-line-strong)); border-radius: 8px; background: var(--ds-cc-pic); }
+.ds-cv-pic-big .ds-cv-letter { font-size: 1.8em; }
+.ds-cv-who { flex: 1; min-width: 0; padding-top: 2px; }
+.ds-cv-sheet-name { margin: 0; color: var(--ds-char, var(--ds-text)); font-family: inherit; font-size: 1.12em; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.ds-cv-manage .ds-cv-sheet-name { color: var(--ds-text); }
+.ds-cv .ds-cv-meta { margin: 3px 0 0; color: var(--ds-muted); font-size: 0.85em; line-height: 1.35; }
+.ds-cv-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -4px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-muted); font: inherit; line-height: 1; cursor: pointer; }
+.ds-cv-x:hover, .ds-cv-x:focus-visible { background: var(--ds-hover); color: var(--ds-text); }
+.ds-cv-sheet-body { flex: 1; min-height: 0; padding: 0 12px 12px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; font-size: 0.93em; line-height: 1.5; overflow-wrap: anywhere; }
+.ds-cv .ds-cv-about p { margin: 0 0 8px; }
+.ds-cv-looks h4, .ds-cv-sub { margin: 12px 0 4px; color: var(--ds-muted); font-family: inherit; font-size: 0.78em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+.ds-cv .ds-cv-none { margin: 0 0 8px; color: var(--ds-muted); }
+.ds-cv-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; }
+.ds-cv-stat { margin: 0; padding: 5px 4px; border: 1px solid var(--ds-line); border-radius: 8px; text-align: center; }
+.ds-cv-stat dt { color: var(--ds-muted); font-size: 0.72em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ds-cv-stat dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ds-cv-mod { margin-left: 4px; color: var(--ds-muted); font-size: 0.85em; font-weight: 500; }
+.ds-cv-sheet-foot { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--ds-line); }
+.ds-cv-sheet-foot .ds-btn { flex: 1 1 auto; }
+.ds-cv-detail > .ds-error, .ds-cv-error > .ds-error { margin: 0 12px 8px; }
+.ds-cv .ds-cv-find { flex: none; width: auto; margin: 0 12px 8px; }
+
+/* What the tracker says: of one character, or of the scene */
+.ds-cv-now { display: grid; gap: 6px; margin: 0 0 12px; padding: 9px 10px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-raised); }
+.ds-cv-now-row { display: grid; grid-template-columns: minmax(0, 5.2em) minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.ds-cv-now dt { color: var(--ds-muted); font-size: 0.78em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv-now dd { margin: 0; overflow-wrap: anywhere; }
+.ds-cv-thinks dd { font-style: italic; }
+
+/* The scene's sheet: what is tracked, as tick boxes */
+.ds-cv .ds-cv-keeps { margin-top: 14px; }
+.ds-cv-fields { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.ds-cv .ds-cv-field { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin: 0; padding: 4px 11px 4px 9px; border: 1px solid var(--ds-line); border-radius: 999px; cursor: pointer; }
+.ds-cv .ds-cv-field-on { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
+.ds-cv-add-field { display: flex; gap: 8px; margin-top: 10px; }
+.ds-cv .ds-cv-add-field .ds-input { flex: 1; min-width: 0; width: auto; margin: 0; }
+.ds-cv .ds-cv-keeps-note { margin: 10px 0 0; }
+
+/* A line in the sheet's lists: a small face and a name */
+.ds-cv-rows { display: grid; gap: 2px; }
+.ds-cv-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0; padding: 3px 8px 3px 4px; border: 0; border-radius: 8px; background: none; color: var(--ds-text); font: inherit; text-align: left; cursor: pointer; }
+.ds-cv-row:hover, .ds-cv-row:focus-visible { background: var(--ds-hover); }
+.ds-cv-row:disabled { opacity: 0.55; cursor: wait; }
+.ds-cv-pic-small { flex: none; width: 30px; height: 38px; border-bottom: 2px solid var(--ds-char, var(--ds-line-strong)); border-radius: 6px; background: var(--ds-cc-pic); }
+.ds-cv-pic-small .ds-cv-letter { font-size: 1em; }
+.ds-cv-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-cv-row-note { flex: none; color: var(--ds-muted); font-size: 0.82em; }
+.ds-cv .ds-cv-from { margin-top: 16px; }
+
+/* While the message box is being typed in on a phone the row steps aside: the keyboard has left little room. */
+@media (max-width: 999px) and (pointer: coarse) {
+    .ds-chapter[data-cv-typing] .ds-cv { display: none; }
+    .ds-chapter[data-cv-typing] .ds-ch-latest { bottom: 10px; }
+    .ds-chapter[data-cv-full][data-cv-typing] .ds-ch-main { padding-bottom: 0; }    /* no row to keep room for (the whole-screen page, below) */
+}
+
+/* ── Wide screens: a column of portrait cards beside the chat ───────────── */
+@media (min-width: 1000px) {
+    .ds-chapter[data-cv] .ds-ch-main { flex-direction: row; }
+    .ds-chapter[data-cv="open"] .ds-ch-latest { bottom: 10px; left: calc(50% + var(--ds-cv-w) / 2); }
+    .ds-cv { order: -1; flex-direction: column; width: var(--ds-cv-w); border-top: 0; border-right: 1px solid var(--ds-line); }
+    .ds-cv-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 10px 6px 14px; }
+    .ds-cv-title { margin: 0; color: var(--ds-muted); font-family: inherit; font-size: 0.78em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+    .ds-cv-count { flex: 1; min-width: 0; color: var(--ds-faint); font-size: 0.82em; white-space: nowrap; }
+    .ds-cv-add { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin: 0; padding: 4px 10px; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-small); background: var(--ds-raised); color: var(--ds-text); font: inherit; font-size: 0.86em; font-weight: 500; white-space: nowrap; cursor: pointer; }
+    .ds-cv-add:hover, .ds-cv-add:focus-visible { background: var(--ds-pressed); }
+    .ds-cv-add[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+    .ds-cv-scroll { display: block; min-height: 0; padding: 4px 12px 14px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; touch-action: pan-y; }
+    .ds-cv-scene { display: grid; gap: 4px; width: 100%; height: auto; margin: 0 0 10px; padding: 9px 10px; border-radius: 10px; font-size: 0.86em; line-height: 1.35; }
+    .ds-cv-fact, .ds-cv-fact:nth-child(n+4) { display: grid; grid-template-columns: minmax(0, 5.2em) minmax(0, 1fr); gap: 10px; align-items: baseline; white-space: normal; }
+    .ds-cv-fact-label { display: block; color: var(--ds-muted); font-size: 0.82em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ds-cv-fact-value { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+    .ds-cv-scene-more { display: block; color: var(--ds-muted); font-size: 0.86em; }
+    .ds-cv-scene-empty { grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; }
+    .ds-cv-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .ds-cv-card { width: auto; height: auto; aspect-ratio: 100 / 128; border-radius: 10px; }
+    .ds-cv-letter { font-size: 2.4em; }
+    .ds-cv-name { display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 20px 8px 5px; background: linear-gradient(transparent, var(--ds-cv-scrim)); color: var(--ds-cv-on-pic); font-size: 0.86em; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ds-cv-tag { display: block; position: absolute; top: 6px; left: 6px; max-width: calc(100% - 12px); padding: 2px 7px; border-radius: 999px; background: var(--ds-cv-scrim); color: var(--ds-cv-on-pic); font-size: 0.64em; font-weight: 700; letter-spacing: 0.06em; line-height: 1.4; text-transform: uppercase; }
+    .ds-cv-you .ds-cv-tag { background: var(--ds-accent-fill); color: var(--ds-on-accent); }
+    .ds-cv-arriving .ds-cv-tag { background: var(--ds-info); color: var(--ds-bg); }
+    .ds-cv-speaking .ds-cv-tag { background: var(--ds-char, var(--ds-accent-fill)); color: var(--ds-bg); }
+    .ds-cv .ds-cv-plus { display: none; }
+    .ds-cv .ds-cv-was-toggle { display: block; width: 100%; margin: 14px 0 8px; padding: 6px 2px; border: 0; border-top: 1px solid var(--ds-line); background: none; color: var(--ds-muted); font: inherit; font-size: 0.82em; font-weight: 600; text-align: left; cursor: pointer; }
+    .ds-cv .ds-cv-was-toggle::after { content: "\203A"; float: right; font-size: 1.3em; line-height: 0.9; }
+    .ds-cv .ds-cv-was-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+    .ds-cv .ds-cv-was-toggle:hover, .ds-cv .ds-cv-was-toggle:focus-visible { color: var(--ds-text); }
+    .ds-cv .ds-cv-was { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .ds-cv-was .ds-cv-card { opacity: 0.62; border-radius: 8px; }
+    .ds-cv-was .ds-cv-card:hover, .ds-cv-was .ds-cv-card:focus-visible, .ds-cv-was .ds-cv-card[aria-current="true"] { opacity: 1; }
+    .ds-cv-was .ds-cv-name { padding: 14px 5px 4px; font-size: 0.72em; }
+    .ds-cv-was .ds-cv-letter { font-size: 1.6em; }
+    .ds-cv-sheet { position: static; flex: none; max-height: 64%; border-radius: 0; box-shadow: none; }
+    .ds-cv-facts-few { display: none; }    /* the panel shows these, just above */
+}
+
+/* ── The whole screen: Cast View as a page of its own ─────────────────────
+   On a narrow screen a swipe from the left brings the panel in over the chat
+   (src/sidePages.js slides it; side-pages.css is the page's shell: where it
+   stands and how it moves). The panel is the same element: while it is the
+   page it carries ds-side, and the chapter's frame data-cv-full. Here it is
+   laid out to be scrolled through: the scene in full, then a large card for
+   everyone in it, each saying what the tracker last said of them. */
+.ds-chapter[data-cv-full][data-cv="open"] .ds-ch-main { padding-bottom: var(--ds-cv-row); }    /* the row's room is kept while its faces are up on the page, so the chat under it doesn't jump */
+.ds-chapter[data-cv] .ds-cv.ds-side[data-slide] { display: flex; }    /* also while the row is folded away or stepped aside for the keyboard */
+.ds-cv-full-x { display: none; }
+.ds-cv.ds-side { flex-direction: column; border-top: 0; background: var(--ds-bg); }
+.ds-cv.ds-side .ds-cv-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px max(8px, env(safe-area-inset-right)) 6px max(16px, env(safe-area-inset-left)); border-bottom: 1px solid var(--ds-line); background: var(--ds-bar); }
+.ds-cv.ds-side .ds-cv-title { margin: 0; color: var(--ds-text); font-family: inherit; font-size: 1.05em; font-weight: 650; line-height: 1.3; white-space: nowrap; }
+.ds-cv.ds-side .ds-cv-count { flex: 1; min-width: 0; color: var(--ds-muted); font-size: 0.86em; white-space: nowrap; }
+.ds-cv.ds-side .ds-cv-add { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; margin: 0; padding: 4px 12px; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-small); background: var(--ds-raised); color: var(--ds-text); font: inherit; font-size: 0.9em; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.ds-cv.ds-side .ds-cv-add[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
+.ds-cv.ds-side .ds-cv-full-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-muted); font: inherit; font-size: 1.05em; line-height: 1; cursor: pointer; }
+.ds-cv.ds-side .ds-cv-full-x:focus-visible { background: var(--ds-hover); color: var(--ds-text); }
+.ds-cv.ds-side .ds-cv-scroll { flex: 1; display: block; min-height: 0; padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; touch-action: pan-y; }
+.ds-cv.ds-side .ds-cv-plus { display: none; }    /* "Bring in" is in the head */
+/* the scene, every fact on a line of its own */
+.ds-cv.ds-side .ds-cv-scene { display: grid; gap: 5px; width: 100%; height: auto; margin: 0 0 12px; padding: 11px 12px; border-radius: 12px; font-size: 0.92em; line-height: 1.4; }
+.ds-cv.ds-side .ds-cv-fact, .ds-cv.ds-side .ds-cv-fact:nth-child(n+4) { display: grid; grid-template-columns: minmax(0, 5.4em) minmax(0, 1fr); gap: 10px; align-items: baseline; white-space: normal; }
+.ds-cv.ds-side .ds-cv-fact-label { display: block; color: var(--ds-muted); font-size: 0.82em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv.ds-side .ds-cv-fact-value { overflow-wrap: anywhere; }
+.ds-cv.ds-side .ds-cv-scene-more { display: block; color: var(--ds-muted); font-size: 0.86em; }
+.ds-cv.ds-side .ds-cv-scene-empty { grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; }
+/* everyone in the scene: a large card each, the picture beside the name and what the tracker said */
+.ds-cv.ds-side .ds-cv-here { display: grid; gap: 10px; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-card { display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: 12px; width: auto; height: auto; min-height: 133px; padding: 0 12px 0 0; border: 1px solid var(--ds-line); border-bottom: 3px solid var(--ds-char, var(--ds-line-strong)); border-radius: 12px; background: var(--ds-surface); color: var(--ds-text); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-pic { grid-column: 1; grid-row: 1 / -1; align-self: stretch; min-height: 130px; background: var(--ds-cc-pic); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-letter { font-size: 2.6em; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-name { display: block; grid-column: 2; grid-row: 1; padding-top: 10px; color: var(--ds-char, var(--ds-text)); font-size: 1.1em; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-tag { display: inline-block; grid-column: 2; grid-row: 2; justify-self: start; margin-top: 4px; padding: 1px 8px; border: 1px solid var(--ds-line-strong); border-radius: 999px; color: var(--ds-muted); font-size: 0.68em; font-weight: 700; letter-spacing: 0.06em; line-height: 1.5; text-transform: uppercase; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-you .ds-cv-tag { border-color: var(--ds-accent-fill); background: var(--ds-accent-fill); color: var(--ds-on-accent); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-arriving .ds-cv-tag { border-color: var(--ds-info); color: var(--ds-info); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-speaking .ds-cv-tag { border-color: var(--ds-char, var(--ds-accent)); color: var(--ds-char, var(--ds-accent)); }
+.ds-cv-told { display: none; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-told { display: grid; align-content: start; gap: 4px; grid-column: 2; grid-row: 3; padding: 8px 0 11px; font-size: 0.9em; line-height: 1.4; }
+.ds-cv-told-row { display: grid; grid-template-columns: minmax(0, 4.6em) minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.ds-cv-told-label { color: var(--ds-muted); font-size: 0.8em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv-told-value { overflow-wrap: anywhere; }
+.ds-cv-told .ds-cv-thinks .ds-cv-told-value { font-style: italic; }
+/* those who were here earlier: smaller cards under a line that unfolds them, as on a wide screen */
+.ds-cv.ds-side .ds-cv-was-toggle { display: block; width: 100%; min-height: 44px; margin: 16px 0 8px; padding: 8px 2px; border: 0; border-top: 1px solid var(--ds-line); background: none; color: var(--ds-muted); font: inherit; font-size: 0.86em; font-weight: 600; text-align: left; cursor: pointer; }
+.ds-cv.ds-side .ds-cv-was-toggle::after { content: "\203A"; float: right; font-size: 1.3em; line-height: 0.9; }
+.ds-cv.ds-side .ds-cv-was-toggle[aria-expanded="true"]::after { transform: rotate(90deg); }
+.ds-cv.ds-side .ds-cv-was { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-card { width: auto; height: auto; aspect-ratio: 100 / 128; opacity: 0.7; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-card[aria-current="true"] { opacity: 1; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-letter { font-size: 1.7em; }
+.ds-cv.ds-side .ds-cv-was .ds-cv-name { display: block; position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 5px 4px; background: linear-gradient(transparent, var(--ds-cv-scrim)); color: var(--ds-cv-on-pic); font-size: 0.74em; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a sheet comes up from the foot of the page, over the cards */
+.ds-cv.ds-side .ds-cv-sheet { top: auto; bottom: 0; max-height: 84%; }
+
+/* Someone new steps in, once. */
+@media (prefers-reduced-motion: no-preference) {
+    .ds-cv-new { animation: ds-cv-in 0.45s ease-out; }
+    @keyframes ds-cv-in { from { opacity: 0; transform: scale(0.82); } to { opacity: 1; transform: none; } }
+}
+
+/* A UI setup's shapes reach Cast View too. */
+body[data-dooms-ui] #ds-root .ds-cv-card,
+body[data-dooms-ui] #ds-root .ds-cv-scene,
+body[data-dooms-ui] #ds-root .ds-cv-sheet-in { border-radius: var(--ds-radius-small); }
+/* DES's tracker names its own fields, some longer than the scene tracker's ("Relationship", "Appearance"): give the label room. */
+#ds-root .ds-cv-now-row { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+#ds-root .ds-cv-now dt { white-space: nowrap; max-width: 9.5em; }

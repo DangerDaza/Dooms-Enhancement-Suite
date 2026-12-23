@@ -29,7 +29,7 @@ import { saveSettings } from '../../core/persistence.js';
 import { deletePortraitsIfUnreferenced, isDataUrl, persistPortrait, stashCurrentPortraitToHistory } from '../../utils/avatars.js';
 import { BASE_VERSION, getActiveCampaignId, hasProfile, portraitRefCount, readVersion, writeVersion } from '../lorebook/campaignProfiles.js';
 import { generateAvatarPromptGenerationPrompt, generateAutoPortraitPromptGenerationPrompt, generateDescriptionPortraitPrompt } from '../generation/promptBuilder.js';
-import { getCurrentPresetName, switchToPreset, generateWithExternalAPI } from '../generation/apiClient.js';
+import { generateWithExternalAPI } from '../generation/apiClient.js';
 import { hasPendingAliasDecision } from './characterAliases.js';
 // Generation state - tracks characters currently being generated
 const pendingGenerations = new Set();
@@ -210,20 +210,6 @@ function stripReasoning(text) {
  */
 export function isGenerating(characterName) {
     return pendingGenerations.has(characterName);
-}
-/**
- * Checks if any avatars are currently being generated
- * @returns {boolean} True if any generation is in progress
- */
-export function isAnyGenerating() {
-    return pendingGenerations.size > 0;
-}
-/**
- * Gets all characters currently pending generation
- * @returns {string[]} Array of character names
- */
-export function getPendingGenerations() {
-    return [...pendingGenerations];
 }
 /**
  * Helper to check if two character names match (case-insensitive, handles partial matches)
@@ -514,7 +500,6 @@ async function generateSingleAutoPortrait(characterName, prompt, stateHash) {
 /**
  * Regenerates avatar for a specific character
  * Clears existing avatar and prompt, then generates new ones
- * Handles preset switching if useSeparatePreset is enabled
  *
  * @param {string} characterName - Name of character to regenerate
  * @param {{ isUser?: boolean }} [opts] isUser: the player's card — its own
@@ -750,18 +735,31 @@ async function generateSingleAvatar(characterName, prompt = null, { isUser = fal
     }
 }
 /**
- * Clears all pending generations and resets state
+ * Extracts image URL from /sd command result
+ * Handles various result formats
+ *
+ * @param {any} result - Result from executeSlashCommandsOnChatInput
+ * @returns {string|null} Image URL or null
  */
-export function clearPendingGenerations() {
-    pendingGenerations.clear();
-}
-/**
- * Gets the current generation status for display
- * @returns {{pending: number, names: string[]}}
- */
-export function getGenerationStatus() {
-    return {
-        pending: pendingGenerations.size,
-        names: [...pendingGenerations]
-    };
+function extractImageUrl(result) {
+    if (!result) return null;
+    // Handle string result
+    if (typeof result === 'string') {
+        // Validate it looks like a URL or data URI
+        if (result.startsWith('http') || result.startsWith('data:') || result.startsWith('/')) {
+            return result;
+        }
+        return null;
+    }
+    // Handle object result with various possible properties
+    if (typeof result === 'object') {
+        // Try common properties
+        const url = result.pipe || result.output || result.image || result.url || result.result;
+        if (url && typeof url === 'string') {
+            if (url.startsWith('http') || url.startsWith('data:') || url.startsWith('/')) {
+                return url;
+            }
+        }
+    }
+    return null;
 }

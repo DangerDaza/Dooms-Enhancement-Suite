@@ -13,7 +13,7 @@ import { chat, chat_metadata, saveChatDebounced, saveChatConditional, setExtensi
 import * as ST from '../../../../../../../script.js';    // is_send_press read by name: a build without it reads undefined, not a link error
 import { SlashCommandParser } from '../../../../../../../scripts/slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../../../../../../scripts/slash-commands/SlashCommand.js';
-import { extensionSettings, lastGeneratedData, committedTrackerData, addDebugLog } from '../../core/state.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData } from '../../core/state.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, DOOMS_TRACKER_UPDATE_COMPLETE, parseCharacterEntriesFromThoughts } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
 import { sceneFactsFrom } from '../../utils/questCut.js';
@@ -50,7 +50,6 @@ export function isCanonOn() {
 }
 
 function log(message, data = null) {
-    try { addDebugLog(`[Canon] ${message}`, data); } catch (e) { /* no log */ }
     if (cfg().debug) { try { console.debug(`[Canon] ${message}`, data ?? ''); } catch (e) { /* no console */ } }
 }
 

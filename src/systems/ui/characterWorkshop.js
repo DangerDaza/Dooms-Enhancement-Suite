@@ -44,7 +44,6 @@ import { callGenericPopup, POPUP_TYPE } from '../../../../../../popup.js';
 import { getBase64Async } from '../../../../../../utils.js';
 import { getSafeThumbnailUrl, deletePortraitsIfUnreferenced, takePortraitHistoryValues } from '../../utils/avatars.js';
 import { migrateAvatarsToFiles } from '../../utils/avatarMigration.js';
-import { renderThoughts } from '../rendering/thoughts.js';
 import { generateKnifeSuggestions } from '../generation/doomCounter.js';
 // Attribute scores (Project Short Fuse, Phase 2): one sheet per name, not
 // per version, kept in extensionSettings.characterAttributes.
@@ -65,6 +64,10 @@ import {
     deleteCharacterEverywhere,
     removeFromLive,
     listProfileCampaigns,
+    countVersions,
+    userVersionsWithoutOwnPortrait,
+    isPersonaFileRef,
+    portraitRefKey,
 } from '../lorebook/campaignProfiles.js';
 import { getCampaignsInOrder } from '../lorebook/campaignManager.js';
 import {
@@ -273,7 +276,6 @@ export function setCharacterBanished(name, banished) {
         saveOrWarn(saveSettings, 'settings');
         refreshBanPrompt();
         try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-        try { renderThoughts(); } catch (e) {}
     } else if (!banished && isCurrentlyBanned) {
         for (let i = banned.length - 1; i >= 0; i--) {
             if (typeof banned[i] === 'string' && banned[i].toLowerCase() === lower) {
@@ -477,12 +479,26 @@ export function closeCharacterWorkshop() {
     try { voicePaneModule?.onWorkshopClosed?.(); } catch (e) {}
 }
 
+/**
+ * The card on the stage was deleted from somewhere else (the Roster, which
+ * can sit on top of an open Workshop). Closes the Workshop, so a later Save
+ * cannot bring the card back from the draft, pointing at portrait files the
+ * delete removed.
+ * @returns {boolean} true when it was showing that card
+ */
+export function closeWorkshopIfShowing(name, isUser = false) {
+    if (!$modal || !draft) return false;
+    if (draft.name !== name || !!draft.isUser !== !!isUser) return false;
+    closeCharacterWorkshop();
+    return true;
+}
+
 // ─── Versions (Base + campaigns) ────────────────────────────────────────────
 
 /** The version the chat currently sees for `name`: the active campaign's if it has one, else Base. */
-function defaultVersionFor(name) {
+function defaultVersionFor(name, isUser = false) {
     const active = getActiveCampaignId();
-    return active && hasProfile(active, name) ? active : BASE_VERSION;
+    return active && hasProfile(active, name, isUser) ? active : BASE_VERSION;
 }
 
 function campaignById(id) {
@@ -515,7 +531,8 @@ function motionDisabled() {
  *   fullReset: also clear the knife/alias inputs, suggestions and jump to
  *   the Identity pane (opening the card). A version switch keeps the pane
  *   and the half-typed inputs. carry: dirty version-independent fields
- *   (colour, aliases) from the previous draft to keep across the switch.
+ *   (colour, aliases; pronouns and the linked persona on the player's card)
+ *   from the previous draft to keep across the switch.
  */
 function loadVersion(name, isUser, versionId, { fullReset = false, carry = null } = {}) {
     draft = buildDraft(name, isUser, versionId);
@@ -529,6 +546,9 @@ function loadVersion(name, isUser, versionId, { fullReset = false, carry = null 
         }
         if (carry.dirty?.aliases) { draft.aliases = [...(carry.aliases || [])]; draft.dirty.aliases = true; }
         if (carry.dirty?.attributes) { draft.attributes = { ...(carry.attributes || {}) }; draft.proficiencies = [...(carry.proficiencies || [])]; draft.dirty.attributes = true; }
+        // The player's card: pronouns and the linked persona are the card's own too.
+        if (carry.dirty?.pronouns) { draft.pronouns = carry.pronouns || ''; draft.dirty.pronouns = true; }
+        if (carry.dirty?.linkedPersona) { draft.linkedPersona = carry.linkedPersona || ''; draft.dirty.linkedPersona = true; }
     }
     // Stamp the modal with a mode attribute so CSS can flip NPC-only vs
     // user-only sections without a JS class-toggle on every section.
@@ -599,13 +619,26 @@ function hasVersionedEdits() {
     return false;
 }
 
+/** The draft's version-independent edits, to hand to the next version's draft (see loadVersion). */
+function carryOf(d) {
+    return {
+        color: d.color, aliases: d.aliases, attributes: d.attributes, proficiencies: d.proficiencies,
+        bubbleFill: d.bubbleFill, bubbleFillColor: d.bubbleFillColor, bubbleInkColor: d.bubbleInkColor,
+        pronouns: d.pronouns, linkedPersona: d.linkedPersona,
+        dirty: {
+            color: d.dirty.color, aliases: d.dirty.aliases, attributes: d.dirty.attributes, bubbleFill: d.dirty.bubbleFill,
+            pronouns: d.dirty.pronouns, linkedPersona: d.dirty.linkedPersona,
+        },
+    };
+}
+
 /**
  * Puts another version of the open character on the stage. Unsaved edits
  * to the current version are saved or discarded on the user's say-so;
  * colour and alias edits (version-independent) travel along either way.
  */
 async function switchVersion(versionId) {
-    if (!draft || draft.isUser) return;
+    if (!draft) return;
     if (versionId === draft.versionId) return;
     if (hasVersionedEdits()) {
         const ok = window.confirm(t(
@@ -622,48 +655,62 @@ async function switchVersion(versionId) {
             $modal.find('#cw-alias-input').val('');
         }
     }
-    const carry = { color: draft.color, aliases: draft.aliases, attributes: draft.attributes, proficiencies: draft.proficiencies, bubbleFill: draft.bubbleFill, bubbleFillColor: draft.bubbleFillColor, bubbleInkColor: draft.bubbleInkColor, dirty: { color: draft.dirty.color, aliases: draft.dirty.aliases, attributes: draft.dirty.attributes, bubbleFill: draft.dirty.bubbleFill } };
+    const carry = carryOf(draft);
     const name = draft.name;
+    const isUser = draft.isUser;
     const $editor = $modal.find('.cw-editor');
     const animate = !motionDisabled();
     if (animate) {
         $editor.addClass('is-switching');
         await new Promise(resolve => setTimeout(resolve, VERSION_SWITCH_MS / 2));
         // The card may have closed or changed character while we waited.
-        if (!draft || draft.name !== name) { $editor.removeClass('is-switching'); return; }
+        if (!draft || draft.name !== name || draft.isUser !== isUser) { $editor.removeClass('is-switching'); return; }
     }
-    loadVersion(name, false, versionId, { carry });
+    loadVersion(name, isUser, versionId, { carry });
     if (animate) {
         // Let the new content paint before sliding it back in.
         requestAnimationFrame(() => requestAnimationFrame(() => $editor.removeClass('is-switching')));
     }
-    updateRelationshipArrows();
-    scrollSelectedRelationshipIntoView();
+    if (!isUser) {
+        updateRelationshipArrows();
+        scrollSelectedRelationshipIntoView();
+    }
 }
 
 /** Creates a campaign version (a clone of the version on the stage) and switches to it. */
 async function addVersion(campaignId) {
-    if (!draft || draft.isUser || !campaignById(campaignId)) return;
+    if (!draft || !campaignById(campaignId)) return;
     const name = draft.name;
-    if (hasProfile(campaignId, name)) { await switchVersion(campaignId); return; }
-    if (hasVersionedEdits()) {
-        // The clone is taken from the saved version, so save what is on the
-        // stage first — that is what the user is looking at and expects to copy.
+    const isUser = draft.isUser;
+    if (hasProfile(campaignId, name, isUser)) { await switchVersion(campaignId); return; }
+    // The clone is taken from the saved version, so save what is on the
+    // stage first — that is what the user is looking at and expects to copy.
+    // A player's card opened for the first time is not stored until its
+    // first save, and only a stored card can be given a version.
+    const cardMissing = isUser && !extensionSettings.userCharacters?.[name];
+    if (hasVersionedEdits() || cardMissing) {
         pushPendingInputs();
         commitDraft();
     }
-    addProfile(campaignId, name, { from: draft.versionId });
+    const livePortrait = () => (isUser ? portraitRefKey(extensionSettings.userCharacters?.[name]?.avatar) : '');
+    const livePortraitBefore = livePortrait();
+    addProfile(campaignId, name, { from: draft.versionId, isUser });
+    if (!hasProfile(campaignId, name, isUser)) return;
     // A new campaign version always starts with Base's voice, even when it
     // was cloned from another campaign's version (every other field copies
     // the version on the stage).
     if (draft.versionId !== BASE_VERSION) {
-        const created = readVersion(campaignId, name) || {};
-        const baseVoice = readVersion(BASE_VERSION, name)?.voice;
+        const created = readVersion(campaignId, name, isUser) || {};
+        const baseVoice = readVersion(BASE_VERSION, name, isUser)?.voice;
         if (baseVoice) created.voice = { ...baseVoice };
         else delete created.voice;
-        writeVersion(campaignId, name, created);
+        writeVersion(campaignId, name, created, isUser);
     }
     saveOrWarn(saveSettings, 'settings');
+    // A version of the ACTIVE campaign is live the moment it exists. Cloned
+    // from another campaign's saved copy it puts that copy's portrait on the
+    // card: the linked persona's avatar file follows, as after a switch.
+    if (isUser && livePortrait() !== livePortraitBefore) mirrorLivePersonaAvatars([name]).catch(() => {});
     await switchVersion(campaignId);
     try { refreshRosterBadges(); } catch (e) {}
     try {
@@ -673,28 +720,39 @@ async function addVersion(campaignId) {
 
 /** Drops a campaign version; the character falls back to Base in that campaign. */
 async function removeVersion(campaignId) {
-    if (!draft || draft.isUser || !campaignId || campaignId === BASE_VERSION) return;
+    if (!draft || !campaignId || campaignId === BASE_VERSION) return;
     const name = draft.name;
-    if (!hasProfile(campaignId, name)) return;
+    const isUser = draft.isUser;
+    if (!hasProfile(campaignId, name, isUser)) return;
     const ok = window.confirm(t(
         'characterWorkshop.confirmRemoveVersion',
         'Remove the {version} version of {name}?\n\nThe character falls back to Base in that campaign. Portrait files still used by another version are kept.',
         { version: versionLabel(campaignId), name },
     ));
     if (!ok) return;
-    const candidates = removeProfile(campaignId, name);
+    const wasActive = campaignId === getActiveCampaignId();
+    const heldBefore = isUser ? personaFileHeldBy(name) : [];
+    const candidates = removeProfile(campaignId, name, isUser);
     saveOrWarn(saveSettings, 'settings');
     deletePortraitsIfUnreferenced(candidates).catch(() => {});
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
     try { refreshRosterBadges(); } catch (e) {}
+    // The linked persona's avatar file follows when the card's live portrait
+    // went back to Base's, and when the version removed was the last one
+    // keeping the file from following at all (it had no portrait of its own).
+    if (isUser && (wasActive || (heldBefore.length && !personaFileHeldBy(name).length))) {
+        mirrorLivePersonaAvatars([name]).catch(() => {});
+    }
     if (draft.versionId === campaignId) {
-        loadVersion(name, false, null, {});
+        // Unsaved edits to the card's own fields (colour, pronouns, the
+        // linked persona, attributes) are not the removed version's to lose.
+        loadVersion(name, isUser, null, { carry: carryOf(draft) });
     } else {
         // Removing the active campaign's version while Base is on the stage
         // makes Base live again: refresh the badge and the Render button
         // without rebuilding the draft (unsaved edits stay untouched).
-        draft.isLive = isLiveVersion(draft.versionId, name);
-        $modal.toggleClass('cw-version-readonly-portrait', !draft.isLive);
+        draft.isLive = isLiveVersion(draft.versionId, name, isUser);
+        $modal.toggleClass('cw-version-readonly-portrait', !draft.isLive && !isUser);
         renderCampaignBadge();
         renderAppearance();
         renderVoice();
@@ -711,8 +769,17 @@ async function removeVersion(campaignId) {
  * land in the version they were made on), then reloads the live version.
  */
 export function refreshWorkshopIfOpen() {
-    if (!$modal || !$modal.hasClass('is-open') || !draft || draft.isUser) return;
+    if (!$modal || !$modal.hasClass('is-open') || !draft) return;
     const name = draft.name;
+    // The player's card, and a switch that did not touch it: the version on
+    // the stage was live and still is (the card has no version in either
+    // campaign). The draft still matches the card, so it stays as it is,
+    // unsaved edits included; there is nothing to ask about.
+    if (draft.isUser && draft.isLive && defaultVersionFor(name, true) === draft.versionId && isLiveVersion(draft.versionId, name, true)) {
+        renderCampaignBadge();
+        renderVersionStrip();
+        return;
+    }
     if (hasVersionedEdits()) {
         const ok = window.confirm(t(
             'characterWorkshop.confirmSwitch',
@@ -726,8 +793,32 @@ export function refreshWorkshopIfOpen() {
         $modal.find('#cw-knife-input').val('');
         $modal.find('#cw-alias-input').val('');
     }
-    const carry = { color: draft.color, aliases: draft.aliases, attributes: draft.attributes, proficiencies: draft.proficiencies, bubbleFill: draft.bubbleFill, bubbleFillColor: draft.bubbleFillColor, bubbleInkColor: draft.bubbleInkColor, dirty: { color: draft.dirty.color, aliases: draft.dirty.aliases, attributes: draft.dirty.attributes, bubbleFill: draft.dirty.bubbleFill } };
-    loadVersion(name, false, null, { carry });
+    loadVersion(name, draft.isUser, null, { carry: carryOf(draft) });
+}
+
+/**
+ * Called by campaignManager after a campaign was deleted (the Lore Library
+ * can sit on top of an open Workshop). Its version of the open character
+ * went with it: a version on the stage is replaced by the live one, with
+ * nothing offered to save (there is nowhere left to save it), and the
+ * strip loses the campaign's tile either way. When the campaign was the
+ * active one its deactivation has already put the live version on the
+ * stage, asking first like any switch, and only the tile is left to go.
+ */
+export function onCampaignDeleted(campaignId) {
+    if (!$modal || !$modal.hasClass('is-open') || !draft || !campaignId) return;
+    if (draft.versionId !== campaignId) {
+        renderCampaignBadge();
+        renderVersionStrip();
+        return;
+    }
+    const name = draft.name;
+    $modal.find('#cw-knife-input').val('');
+    $modal.find('#cw-alias-input').val('');
+    loadVersion(name, draft.isUser, null, { carry: carryOf(draft) });
+    try {
+        if (window.toastr) window.toastr.info(`The version of "${name}" you had open was deleted with its campaign.`, 'Character Workshop', { timeOut: 5000 });
+    } catch (e) {}
 }
 
 /** Repaints the Roster's version badges if it is open (dynamic — the roster imports nothing from here). */
@@ -759,8 +850,8 @@ function renderCampaignBadge() {
     if (!$badge.length) return;
     const campaigns = getCampaignsInOrder();
     // No campaign anywhere: nothing to version, and the header says where one is made.
-    $modal.find('#cw-nocampaign-hint').prop('hidden', !(draft && !draft.isUser && !campaigns.length));
-    if (!draft || draft.isUser || !campaigns.length) {
+    $modal.find('#cw-nocampaign-hint').prop('hidden', !(draft && !campaigns.length));
+    if (!draft || !campaigns.length) {
         $badge.prop('hidden', true).empty();
         applyVersionAccent();
         return;
@@ -789,23 +880,24 @@ function renderVersionStrip() {
     const hadFocus = typeof document !== 'undefined' && $strip[0].contains(document.activeElement);
     closeVersionAddMenu();
     const campaigns = getCampaignsInOrder();
-    if (!draft || draft.isUser || !campaigns.length) {
+    if (!draft || !campaigns.length) {
         $strip.prop('hidden', true).empty();
         return;
     }
     const name = draft.name;
+    const isUser = draft.isUser;
     const active = getActiveCampaignId();
     const versions = [{ id: BASE_VERSION, label: versionLabel(BASE_VERSION), icon: 'fa-layer-group', color: '' }];
     const missing = [];
     for (const { id, campaign } of campaigns) {
-        if (hasProfile(id, name)) versions.push({ id, label: campaign.name, icon: campaign.icon || 'fa-folder', color: campaign.color || '' });
+        if (hasProfile(id, name, isUser)) versions.push({ id, label: campaign.name, icon: campaign.icon || 'fa-folder', color: campaign.color || '' });
         else missing.push({ id, label: campaign.name, icon: campaign.icon || 'fa-folder' });
     }
     const html = versions.map(v => {
-        const profile = readVersion(v.id, name);
+        const profile = readVersion(v.id, name, isUser);
         const avatar = typeof profile?.avatar === 'string' ? profile.avatar : '';
         const isCurrent = v.id === draft.versionId;
-        const isLive = isLiveVersion(v.id, name);
+        const isLive = isLiveVersion(v.id, name, isUser);
         const isActive = v.id !== BASE_VERSION && v.id === active;
         const classes = ['cw-version-tile', isCurrent ? 'is-current' : '', isLive ? 'is-live' : '', isActive ? 'is-active-campaign' : ''].filter(Boolean).join(' ');
         const style = v.color && /^#[0-9a-f]{3,8}$/i.test(v.color) ? ` style="--cw-tile-accent: ${escapeHtml(v.color)};"` : '';
@@ -1074,15 +1166,6 @@ function setStagePortrait(src) {
     img.decode().then(swap).catch(swap);
 }
 
-/**
- * Is this character currently mid-inject (post-click, pre-AI-reply)?
- * Case-insensitive. Used by portraitBar to decide whether to show the
- * INJECTING overlay + Cancel Injection context-menu item.
- */
-export function isInjectPending(name) {
-    if (!name) return false;
-    return pendingInjects.has(String(name).toLowerCase());
-}
 
 /**
  * Cancel a pending inject for this character:
@@ -1182,7 +1265,6 @@ export function ejectFromScene(name) {
     }
 
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
     try {
         if (window.toastr) {
             window.toastr.info(
@@ -1246,7 +1328,6 @@ export function clearAllInjects() {
     // already triggered a re-render, run one final pass so the panel +
     // thoughts surface settle on a clean state regardless of order.
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
 
     try {
         if (window.toastr) {
@@ -1327,15 +1408,23 @@ function setSideField(field, value) {
 function buildVersionDraft(name, isUser = false, versionId = null) {
     if (isUser) {
         const u = extensionSettings?.userCharacters?.[name] || {};
-        const inj = u.injection || {};
+        // The portrait, description, knives and voice belong to the version
+        // on the stage: the card itself when that version is live, else its
+        // saved copy (the parked Base or an inactive campaign's). Colour,
+        // pronouns and the linked persona are the card's own, the same
+        // whichever version is on the stage.
+        const version = versionId || defaultVersionFor(name, true);
+        const live = isLiveVersion(version, name, true);
+        const p = live ? u : (readVersion(version, name, true) || {});
+        const inj = p.injection && typeof p.injection === 'object' ? p.injection : {};
         return {
             name,
             isUser: true,
-            versionId: BASE_VERSION,
-            isLive: true,
+            versionId: version,
+            isLive: live,
             color: typeof u.color === 'string' ? u.color : '',
-            avatar: typeof u.avatar === 'string' ? u.avatar : '',
-            avatarFullRes: typeof u.avatarFullRes === 'string' ? u.avatarFullRes : '',
+            avatar: typeof p.avatar === 'string' ? p.avatar : '',
+            avatarFullRes: typeof p.avatarFullRes === 'string' ? p.avatarFullRes : '',
             pronouns: typeof u.pronouns === 'string' ? u.pronouns : '',
             linkedPersona: typeof u.linkedPersona === 'string' ? u.linkedPersona : '',
             cards: cardsOf(u),    // the character cards this one is played on (D230)
@@ -1351,12 +1440,10 @@ function buildVersionDraft(name, isUser = false, versionId = null) {
                 promptTemplate: typeof inj.promptTemplate === 'string' ? inj.promptTemplate : '',
                 dialogue: typeof inj.dialogue === 'string' ? inj.dialogue : '',    // example lines of how they speak (D212)
             },
-            knives: Array.isArray(u.knives) ? u.knives.map(k => ({ ...k })) : [],
+            knives: Array.isArray(p.knives) ? p.knives.map(k => ({ ...k })) : [],
             attributes: getSheet(extensionSettings, name, true, attributeDefs(extensionSettings, { all: true })),
             proficiencies: getProficiencies(extensionSettings, name, true),
-            // Personas have no campaign versions, so their voice is stored
-            // on the userCharacters entry itself.
-            voice: cloneVoice(u.voice),
+            voice: cloneVoice(p.voice),
             // Aliases are NPC-only (a persona's name is the player's own);
             // kept on the draft so shared render code can no-op safely.
             aliases: [],
@@ -1619,7 +1706,7 @@ function renderVoice() {
         name: draft.name,
         isUser: draft.isUser,
         isLive: draft.isLive,
-        versionLabel: draft.isUser ? '' : versionLabel(draft.versionId),
+        versionLabel: versionLabel(draft.versionId),
         isBase: draft.versionId === BASE_VERSION,
         voice: draft.voice,
         isCardCharacter,
@@ -2354,6 +2441,12 @@ function bindStaticListeners() {
                 count: 5,
                 existingKnives: (draft.knives || []).map(k => k.text),
                 theme,
+                // A saved copy on the stage is written for from its own
+                // description, not the live version's.
+                ...(draft.isLive ? {} : {
+                    description: draft.injection?.description || '',
+                    ...(draft.isUser ? {} : { relationship: draft.relationship || '' }),
+                }),
             });
             // Modal may have closed or switched character/version during the API call
             if (draft !== startDraft) return;
@@ -2958,16 +3051,16 @@ function bindStaticListeners() {
     $modal.on('click.cw', '#cw-delete', () => {
         if (!draft) return;
         const name = draft.name;
-        const versions = draft.isUser ? [] : listProfileCampaigns(name);
+        const versions = listProfileCampaigns(name, draft.isUser);
         const ok = window.confirm(versions.length
             ? t(
                 'characterWorkshop.confirmDeleteVersions',
-                `Delete "{name}" everywhere?\n\nThis removes the portrait, dialogue color, known-character entry AND {count} campaign version(s) of this character ({campaigns}). Sheet data is kept.`,
+                `Delete "{name}" everywhere?\n\nThis removes the portrait, dialogue color, known-character entry, attribute sheet AND {count} campaign version(s) of this character ({campaigns}). This cannot be undone.`,
                 { name, count: String(versions.length), campaigns: versions.map(versionLabel).join(', ') },
             )
             : t(
                 'characterWorkshop.confirmDelete',
-                `Delete "{name}" from this chat's roster?\n\nThis removes the portrait, dialogue color, and known-character entry. Sheet data is kept.`,
+                `Delete "{name}" from every chat and campaign?\n\nThis removes the portrait, dialogue color, known-character entry and attribute sheet. This cannot be undone.`,
                 { name },
             ));
         if (!ok) return;
@@ -2975,6 +3068,12 @@ function bindStaticListeners() {
         closeCharacterWorkshop();
     });
 }
+
+/** The last write queued for each persona file (see mirrorAvatarToPersonaFile). */
+const personaFileWrites = new Map();
+
+/** One write may take this long before it is given up on, so a request that never answers cannot hold the queue. */
+const PERSONA_WRITE_TIMEOUT_MS = 120000;
 
 /**
  * Mirror a freshly-uploaded user-character portrait into ST's persona
@@ -2998,10 +3097,33 @@ function bindStaticListeners() {
  *
  * @param {string} personaFilename - exact ST persona filename (the key
  *   in power_user.personas, e.g. "Yashiro.png")
- * @param {string} dataUrl - PNG data URL produced by upscaleImage
+ * @param {string} dataUrl - PNG data URL produced by upscaleImage, or the
+ *   URL of a portrait already on disk
+ * @param {{quiet?: boolean}} [options] - quiet: no success toast (a campaign
+ *   switch has its own; a failure is still shown)
+ * @returns {Promise<void>} settles when this write is done; never rejects
  */
-async function mirrorAvatarToPersonaFile(personaFilename, dataUrl) {
-    if (!personaFilename || !dataUrl) return;
+function mirrorAvatarToPersonaFile(personaFilename, dataUrl, options = {}) {
+    if (!personaFilename || !dataUrl) return Promise.resolve();
+    // A persona has one avatar file and several things write it (Save, a
+    // campaign switch, a version being removed). They run one at a time in
+    // the order they were asked for, so the file ends up holding the last
+    // portrait asked for however long an earlier upload takes. A write that
+    // is no longer the last one waiting when its turn comes is not run: the
+    // one behind it decides what the file holds, and its own portrait may
+    // be gone by then (a version removed in between takes its file along).
+    const previous = personaFileWrites.get(personaFilename) || Promise.resolve();
+    const tail = previous
+        .then(() => (personaFileWrites.get(personaFilename) === tail
+            ? writePersonaFile(personaFilename, dataUrl, options)
+            : undefined))
+        .catch(() => {});
+    personaFileWrites.set(personaFilename, tail);
+    tail.then(() => { if (personaFileWrites.get(personaFilename) === tail) personaFileWrites.delete(personaFilename); });
+    return tail;
+}
+
+async function writePersonaFile(personaFilename, dataUrl, { quiet = false } = {}) {
     // Refuse to write if the user's linkedPersona points at a filename
     // that ST doesn't actually have registered. Otherwise we'd create
     // an orphaned avatar file with no corresponding persona entry.
@@ -3010,8 +3132,15 @@ async function mirrorAvatarToPersonaFile(personaFilename, dataUrl) {
         console.warn(`[Dooms Tracker] Workshop: linkedPersona "${personaFilename}" not in power_user.personas — skipping mirror`);
         return;
     }
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const signal = controller ? controller.signal : undefined;
+    const timer = controller ? setTimeout(() => controller.abort(), PERSONA_WRITE_TIMEOUT_MS) : null;
     try {
-        const blob = await (await fetch(dataUrl)).blob();
+        const source = await fetch(dataUrl, { signal });
+        // A portrait file that is gone answers 404 with a text body; sending
+        // that on would only be refused as "not a valid image".
+        if (!source.ok) throw new Error(`the portrait could not be read (HTTP ${source.status})`);
+        const blob = await source.blob();
         const file = new File([blob], personaFilename, { type: blob.type || 'image/png' });
         const fd = new FormData();
         // ST's persona client uses field name `avatar` (not `file`).
@@ -3021,6 +3150,7 @@ async function mirrorAvatarToPersonaFile(personaFilename, dataUrl) {
             method: 'POST',
             headers: getRequestHeaders({ omitContentType: true }),
             body: fd,
+            signal,
         });
         if (!resp.ok) {
             const text = await resp.text().catch(() => '');
@@ -3059,15 +3189,15 @@ async function mirrorAvatarToPersonaFile(personaFilename, dataUrl) {
         // Best-effort HTTP cache reload too, so any future render reads
         // the new bytes.
         try {
-            await fetch(`/User Avatars/${encodeURIComponent(personaFilename)}`, { cache: 'reload' });
+            await fetch(`/User Avatars/${encodeURIComponent(personaFilename)}`, { cache: 'reload', signal });
         } catch (e) {}
         try {
             const thumbUrl = getSafeThumbnailUrl('persona', personaFilename);
-            if (thumbUrl) await fetch(thumbUrl, { cache: 'reload' });
+            if (thumbUrl) await fetch(thumbUrl, { cache: 'reload', signal });
         } catch (e) {}
         console.log(`[Dooms Tracker] Workshop: mirrored portrait to ST persona "${personaFilename}"`);
         try {
-            if (window.toastr) window.toastr.success(
+            if (!quiet && window.toastr) window.toastr.success(
                 `Saved and synced "${personaFilename}" in the Persona Manager.`,
                 'Persona avatar sync',
                 { timeOut: 2500 },
@@ -3075,20 +3205,99 @@ async function mirrorAvatarToPersonaFile(personaFilename, dataUrl) {
         } catch (e) {}
     } catch (err) {
         console.warn(`[Dooms Tracker] Workshop: failed to mirror portrait to ST persona "${personaFilename}":`, err);
+        const reason = err?.name === 'AbortError'
+            ? `no answer after ${Math.round(PERSONA_WRITE_TIMEOUT_MS / 1000)} seconds`
+            : String(err?.message || err);
         try {
+            // A quiet write follows a campaign switch or a version being
+            // removed, not a Save: nothing was "saved locally" just now.
             if (window.toastr) window.toastr.warning(
-                `Saved locally but couldn't update the linked SillyTavern persona avatar: ${String(err?.message || err)}`,
+                quiet
+                    ? `Couldn't update the SillyTavern persona avatar "${personaFilename}": ${reason}`
+                    : `Saved locally but couldn't update the linked SillyTavern persona avatar: ${reason}`,
                 'Persona avatar sync',
                 { timeOut: 4000 },
             );
         } catch (e) {}
+    } finally {
+        if (timer) clearTimeout(timer);
     }
+}
+
+/**
+ * The versions of a player's card that stand in the way of writing a
+ * portrait into its linked persona's avatar file, by their labels ("Base",
+ * a campaign's name); empty = go ahead.
+ *
+ * The persona has ONE avatar file and every version of the card shares it.
+ * A version with no portrait of its own (none, or the persona's file itself,
+ * which is what an imported persona's card holds) shows whatever that file
+ * contains, so putting another version's portrait there would change that
+ * version's picture too, and the persona's original picture would be gone.
+ * The file is therefore written only when every version has its own
+ * portrait. A card with Base alone keeps the rule Save has always had.
+ * @returns {string[]}
+ */
+function personaFileHeldBy(name) {
+    try {
+        if (countVersions(name, true) <= 1) return [];
+        return userVersionsWithoutOwnPortrait(name).map(versionLabel);
+    } catch (e) {
+        // Not being able to tell is a reason to leave the file alone.
+        return ['?'];
+    }
+}
+
+/**
+ * After the live version of a player's card changed without a Workshop save
+ * (a campaign switch, the active campaign's version being added from
+ * another version or removed), or after the last version that kept the file
+ * from following got a portrait of its own or went away: puts the portrait
+ * now on each card into its linked SillyTavern persona's avatar file, so the
+ * picture on the player's messages is the live version's. A card with no
+ * linked persona or no portrait is left alone, as on Save; so is one with a
+ * version that has no portrait of its own (personaFileHeldBy), and one whose
+ * live portrait IS the persona's file (there is nothing to write).
+ *
+ * Every card is read now, when this is called, and its write queued behind
+ * any other for the same file: what the file ends up holding is what the
+ * card showed at the latest call.
+ * @param {string[]} names - player's cards whose live version changed
+ * @returns {Promise<void>} settles when the writes are done; never rejects
+ */
+export async function mirrorLivePersonaAvatars(names) {
+    // No await before the loop: the cards are read as this is called.
+    const writes = [];
+    for (const name of Array.isArray(names) ? names : []) {
+        const card = extensionSettings.userCharacters?.[name];
+        if (!card || typeof card !== 'object') continue;
+        if (!card.linkedPersona || !card.avatar) continue;
+        if (isPersonaFileRef(card.avatar, card.linkedPersona)) continue;
+        const heldBy = personaFileHeldBy(name);
+        if (heldBy.length) {
+            console.log(`[Dooms Tracker] Workshop: persona avatar of "${name}" left alone (no portrait of its own: ${heldBy.join(', ')})`);
+            continue;
+        }
+        writes.push(mirrorAvatarToPersonaFile(card.linkedPersona, card.avatar, { quiet: true }));
+    }
+    await Promise.all(writes);
 }
 
 function commitDraft() {
     if (!draft) return;
     const name = draft.name;
     let changed = false;
+
+    // A safety net: the version on the stage belongs to a campaign that no
+    // longer exists (onCampaignDeleted reloads the card when that happens).
+    // There is nowhere to save it; writing it would leave a version no list
+    // shows, dropped at the next load.
+    if (draft.versionId !== BASE_VERSION && !campaignById(draft.versionId)) {
+        try {
+            if (window.toastr) window.toastr.warning(`Not saved: this version of "${name}" was deleted with its campaign.`, 'Character Workshop', { timeOut: 6000 });
+        } catch (e) {}
+        return;
+    }
 
     // User-character mode: write the whole entry into a single namespace.
     if (draft.isUser) {
@@ -3098,24 +3307,45 @@ function commitDraft() {
         const tpl = (tplRaw && tplRaw !== DEFAULT_INJECT_PROMPT.trim()) ? tplRaw : '';
         const desc = (draft.injection.description || '').trim();
         const book = (draft.injection.lorebook || '').trim();
-        const next = {
+        // The portrait, description, knives and voice go to the version on
+        // the stage. Where that version lives is decided NOW, not when the
+        // draft was built: the active campaign can change while the card is
+        // open. Live = the card itself; otherwise its saved copy.
+        const live = isLiveVersion(draft.versionId, name, true);
+        // For a saved copy: what kept the persona's file from following
+        // before this save, and whether the save changes the link (below).
+        const heldBefore = live ? [] : personaFileHeldBy(name);
+        const linkChanged = !!draft.dirty.linkedPersona;
+        // The card's own fields, the same whichever campaign is active.
+        extensionSettings.userCharacters[name] = {
             ...existing,
             color: draft.color || '',
-            avatar: draft.avatar || '',
-            avatarFullRes: draft.avatarFullRes || draft.avatar || '',
             pronouns: draft.pronouns || '',
             linkedPersona: draft.linkedPersona || '',
-            injection: { description: desc, lorebook: book, ...(tpl ? { promptTemplate: tpl } : {}) },
-            knives: Array.isArray(draft.knives) ? draft.knives.map(k => ({ ...k })) : [],
         };
-        if (draft.voice) next.voice = { ...draft.voice };
-        else delete next.voice;
-        // Portrait prompt and LoRAs (D91): kept when set, dropped when blank.
+        const profile = readVersion(draft.versionId, name, true) || {};
+        // The portrait is the draft's, unless it was not edited here and the
+        // stored one has changed since the draft was built. That happens to
+        // a fresh upload: the background migration swaps its data URL for a
+        // file, and writing the draft's copy back would upload the picture
+        // again and leave the first file with nothing pointing at it.
+        const storedMovedOn = (key) => typeof profile[key] === 'string' && profile[key] !== (draft[key] || '');
+        if (draft.dirty.avatar || !(storedMovedOn('avatar') || storedMovedOn('avatarFullRes'))) {
+            profile.avatar = draft.avatar || '';
+            profile.avatarFullRes = draft.avatarFullRes || draft.avatar || '';
+        }
+        profile.injection = { description: desc, lorebook: book, ...(tpl ? { promptTemplate: tpl } : {}) };
+        profile.knives = Array.isArray(draft.knives) ? draft.knives.map(k => ({ ...k })) : [];
+        if (draft.voice) profile.voice = { ...draft.voice };
+        else delete profile.voice;
+        writeVersion(draft.versionId, name, profile, true);
+        // Portrait prompt and LoRAs (D91) stay on the card itself, the same in
+        // every campaign: kept when set, dropped when blank.
+        const card = extensionSettings.userCharacters[name];
         const appearance = String(draft.appearance || '').trim();
-        if (appearance) next.appearance = appearance; else delete next.appearance;
+        if (appearance) card.appearance = appearance; else delete card.appearance;
         const loras = String(draft.loras || '').trim();
-        if (loras) next.loras = loras; else delete next.loras;
-        extensionSettings.userCharacters[name] = next;
+        if (loras) card.loras = loras; else delete card.loras;
         // The cards this one is played on (D230): a card taken here is let go by whoever had it.
         setCardsOf(extensionSettings.userCharacters, name, draft.cards);
         if (draft.dirty.attributes) setSheet(extensionSettings, name, true, draft.attributes, null, draft.proficiencies || []);
@@ -3124,6 +3354,7 @@ function commitDraft() {
         // Who is played on which card may have changed: the hub reads its anchor again, and the continuity books follow (D230).
         import('../features/hub.js').then(m => m.onHubPlayerChanged()).catch(() => { /* no hub */ });
         try { updatePortraitBar(); } catch (e) {}
+        try { renderVersionStrip(); } catch (e) {}
         // Pass-2 perf: catch a just-saved data:URL avatar and migrate it to
         // the on-disk URL in the background. Idempotent + locked.
         Promise.resolve()
@@ -3144,7 +3375,36 @@ function commitDraft() {
         // was ever written by anything other than DES. Mirror is idempotent
         // (writes the same bytes), so just always run it. If the network
         // call fails, mirrorAvatarToPersonaFile already toasts a warning.
-        if (draft.linkedPersona && draft.avatar) {
+        // Only the version the chat is using reaches the persona file: a
+        // saved copy's portrait gets there when its campaign becomes active
+        // (mirrorLivePersonaAvatars, after the switch).
+        const heldBy = live && draft.linkedPersona && draft.avatar ? personaFileHeldBy(name) : [];
+        if (!live) {
+            console.log(`[Dooms Tracker] Workshop: persona mirror skipped (${versionLabel(draft.versionId)} is not the live version)`);
+            // This version's portrait never goes to the file from here. But
+            // the save may have given the last version in the file's way a
+            // portrait of its own, or changed which persona the card is
+            // linked to: then the card's LIVE portrait goes to the file.
+            if ((heldBefore.length && !personaFileHeldBy(name).length) || linkChanged) {
+                mirrorLivePersonaAvatars([name]).catch(() => {});
+            }
+        } else if (heldBy.length && isPersonaFileRef(draft.avatar, draft.linkedPersona)) {
+            // The portrait being saved is the persona's own picture: there
+            // is nothing to put in the file, and nothing to tell anyone.
+            console.log('[Dooms Tracker] Workshop: persona mirror skipped (this version shows the persona\'s own picture)');
+        } else if (heldBy.length) {
+            // Another version of this card has no portrait of its own and
+            // shows the persona's picture: writing this portrait into the
+            // persona's file would change that version too.
+            console.log(`[Dooms Tracker] Workshop: persona mirror skipped (no portrait of its own: ${heldBy.join(', ')})`);
+            try {
+                if (window.toastr) window.toastr.info(
+                    `Saved locally. Persona file not updated: ${heldBy.join(', ')} ${heldBy.length === 1 ? 'has' : 'have'} no portrait of ${heldBy.length === 1 ? 'its' : 'their'} own and ${heldBy.length === 1 ? 'uses' : 'use'} the persona's picture, which this would replace. Give every version its own portrait to keep the persona in step.`,
+                    'Persona avatar sync',
+                    { timeOut: 7000 },
+                );
+            } catch (e) {}
+        } else if (draft.linkedPersona && draft.avatar) {
             mirrorAvatarToPersonaFile(draft.linkedPersona, draft.avatar).catch(() => {});
         } else {
             // Surface why the mirror skipped so the user knows whether to
@@ -3518,7 +3778,14 @@ function copyUserToNpcCharacter(name) {
         } catch (e) {}
         return;
     }
-    const u = extensionSettings.userCharacters?.[trimmed] || {};
+    const card = extensionSettings.userCharacters?.[trimmed] || {};
+    // Copy the version on the stage (the draft was just committed), not
+    // whatever happens to be on the card — they differ when a saved-copy
+    // version is open. The same rule copyNpcToUserCharacter follows.
+    const fromDraft = draft && draft.isUser && draft.name === trimmed ? draft : null;
+    const u = fromDraft
+        ? { ...card, avatar: fromDraft.avatar, avatarFullRes: fromDraft.avatarFullRes, injection: fromDraft.injection, voice: fromDraft.voice }
+        : card;
     // Resolve the canonical avatar URL — u.avatar comes from a Workshop
     // upload OR persona-import; if those are blank, derive it from the
     // linkedPersona's avatar filename; if THAT's blank, ask resolvePortrait
@@ -3544,9 +3811,9 @@ function copyUserToNpcCharacter(name) {
     }
     if (avatar) extensionSettings.npcAvatars[trimmed] = avatar;
     if (avatarFullRes) extensionSettings.npcAvatarsFullRes[trimmed] = avatarFullRes;
-    const desc = typeof u.injection?.description === 'string' ? u.injection.description : '';
+    const desc = typeof u.injection?.description === 'string' ? u.injection.description.trim() : '';
     if (desc) extensionSettings.characterInjection[trimmed] = { description: desc, lorebook: '' };
-    if (u.voice && typeof u.voice.id === 'string' && u.voice.id) {
+    if (u.voice && typeof u.voice === 'object' && typeof u.voice.id === 'string' && u.voice.id) {
         if (!extensionSettings.characterVoices) extensionSettings.characterVoices = {};
         extensionSettings.characterVoices[trimmed] = { ...u.voice };
     }
@@ -3567,7 +3834,13 @@ function deleteCharacter(name) {
     // and clears activeUserCharacter if it was pointing at this entry.
     if (draft?.isUser) {
         const userEntry = extensionSettings.userCharacters?.[name];
-        const candidates = userEntry ? [userEntry.avatar, userEntry.avatarFullRes, ...takePortraitHistoryValues(name, { isUser: true })] : [];
+        // The card's portrait and its Regenerate history, and every campaign
+        // version's (and the parked Base's): collected first, the settings
+        // cleared, and only the files nothing else references deleted after the save.
+        const candidates = [
+            ...(userEntry ? [userEntry.avatar, userEntry.avatarFullRes, ...takePortraitHistoryValues(name, { isUser: true })] : []),
+            ...deleteCharacterEverywhere(name, true),
+        ];
         if (extensionSettings.userCharacters) delete extensionSettings.userCharacters[name];
         deleteSheet(extensionSettings, name, true);
         if (extensionSettings.activeUserCharacter === name) {
@@ -3940,7 +4213,6 @@ function markCharacterPresentNow(name) {
 
     saveOrWarn(saveChatData, 'chat data');
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
     return true;
 }
 
@@ -3988,7 +4260,6 @@ function unmarkCharacterPresentNow(name) {
     try { updateLastGeneratedData({ characterThoughts: serialized }); } catch (e) {}
     saveOrWarn(saveChatData, 'chat data');
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
 }
 
 /**
@@ -4054,7 +4325,7 @@ function exportDraft() {
         name: draft.name,
         // Which version was on the stage when exported (Base or a campaign
         // name). Informational; import ignores it.
-        version: draft.isUser ? undefined : versionLabel(draft.versionId),
+        version: versionLabel(draft.versionId),
         color: draft.color || '',
         bubbleFill: !!draft.bubbleFill,
         bubbleFillColor: draft.bubbleFillColor || '',

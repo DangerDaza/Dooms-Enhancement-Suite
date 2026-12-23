@@ -11,7 +11,7 @@
  */
 import { chat_metadata, saveChatDebounced } from '../../../../../../../script.js';
 import * as ST from '../../../../../../../script.js';    // is_send_press read by name: a build without it reads undefined, not a link error
-import { extensionSettings, addDebugLog } from '../../core/state.js';
+import { extensionSettings } from '../../core/state.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, backgroundHolder } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
 import { normalizeBook, buildTidyPrompt, parseTidy } from '../../utils/atlas.js';
@@ -116,7 +116,6 @@ export async function proposeTidy(model, { world = '' } = {}) {
         if (result === BACKGROUND_BUSY) return { ok: false, reason: 'busy', items: [], error: 'Another request is running; try again in a moment.' };
         const text = typeof result === 'string' ? result : (result && typeof result === 'object' && typeof result.text === 'string' ? result.text : String(result ?? ''));
         const r = parseTidy(text, model);
-        try { addDebugLog(`[Atlas] clean-up: ${r.ok ? `${r.items.length} proposal(s)` : r.error}`, r.ok ? null : { reply: text.slice(0, 400) }); } catch (e) { /* no log */ }
         return { ok: r.ok, reason: r.ok ? '' : 'invalid', items: r.items, error: r.error };
     } catch (e) {
         return { ok: false, reason: 'error', items: [], error: String(e && e.message || e) };
@@ -199,7 +198,7 @@ export async function draftSetup({ notes = '', reach = 'recent', model = null, w
                 if (setupStop) return { ok: false, reason: 'stopped', draft: null, error: 'Stopped: nothing was changed.', parts, skipped };
                 try { onProgress({ done: i, total: cut.chunks.length + 1, word: `Reading the chat: part ${i + 1} of ${cut.chunks.length}` }); } catch (e) { /* the window is gone */ }
                 // A part that fails is left out: the rest of the chat is still worth reading.
-                try { scans.push(parseScan(await ask(buildScanPrompt(cut.chunks[i], { part: i + 1, parts: cut.chunks.length }), 'scan', 'atlas-scan'))); parts++; } catch (e) { try { addDebugLog(`[Atlas] set-up: part ${i + 1} could not be read`, String(e && e.message || e)); } catch (x) { /* no log */ } }
+                try { scans.push(parseScan(await ask(buildScanPrompt(cut.chunks[i], { part: i + 1, parts: cut.chunks.length }), 'scan', 'atlas-scan'))); parts++; } catch (e) { /* a part that fails is left out */ }
             }
             found = mergeScans(scans);
             if (setupStop) return { ok: false, reason: 'stopped', draft: null, error: 'Stopped: nothing was changed.', parts, skipped };
@@ -210,7 +209,6 @@ export async function draftSetup({ notes = '', reach = 'recent', model = null, w
         const prompt = buildSetupPrompt({ notes, world, card: cardOfTheChat(), lore: await loreOfTheChat(), recent: recentLines(lines), found, model, players });
         const text = await ask(prompt, 'draft', 'atlas-setup');
         const r = parseSetup(text, model);
-        try { addDebugLog(`[Atlas] set-up: ${r.ok ? `${r.draft.places.length} place(s) drafted` : r.error}`, r.ok ? null : { reply: text.slice(0, 400) }); } catch (e) { /* no log */ }
         return { ok: r.ok, reason: r.ok ? '' : 'invalid', draft: r.draft, error: r.error, parts, skipped };
     } catch (e) {
         return { ok: false, reason: 'error', draft: null, error: String(e && e.message || e), parts, skipped };
@@ -234,7 +232,6 @@ export async function draftFill({ model = null, world = '', wish = '', count = 8
         const prompt = buildFillPrompt({ model, world, wish, count, what, lore: await loreOfTheChat(), card: cardOfTheChat() });
         const text = await ask(prompt, 'fill', 'atlas-fill');
         const r = parseFill(text, model, { what });
-        try { addDebugLog(`[Atlas] fill: ${r.ok ? `${r.places.length} place(s) suggested` : r.error}`, r.ok ? null : { reply: text.slice(0, 400) }); } catch (e) { /* no log */ }
         return { ok: r.ok, reason: r.ok ? '' : 'invalid', places: r.places, what: r.what, home: r.home, error: r.error };
     } catch (e) {
         return { ok: false, reason: 'error', places: [], what: '', home: '', error: String(e && e.message || e) };
@@ -258,7 +255,6 @@ export async function draftNames({ model = null, world = '', wish = '' } = {}) {
         if (!prompt.count) return { ok: false, reason: 'none', names: [], error: 'Every land on this map has a name of its own already.' };
         const text = await ask(prompt, 'names', 'atlas-names');
         const r = parseNames(text, model, prompt.lands);
-        try { addDebugLog(`[Atlas] names: ${r.ok ? `${r.names.length} of ${prompt.count} land(s) named` : r.error}`, r.ok ? null : { reply: text.slice(0, 400) }); } catch (e) { /* no log */ }
         return { ok: r.ok, reason: r.ok ? '' : 'invalid', names: r.names, error: r.error };
     } catch (e) {
         return { ok: false, reason: 'error', names: [], error: String(e && e.message || e) };

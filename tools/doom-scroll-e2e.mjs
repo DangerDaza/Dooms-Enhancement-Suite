@@ -1,0 +1,270 @@
+#!/usr/bin/env node
+/**
+ * End-to-end check of Doom Scroll in a real SillyTavern, with a stand-in model.
+ *
+ * Starts SillyTavern from ST_DIR on a spare port with throwaway data, installs
+ * this repo as a user extension, points SillyTavern at a small OpenAI-style
+ * stand-in on this machine (no key, nothing leaves the computer), turns Doom
+ * Scroll on, and checks: SillyTavern's chat area is hidden and Doom Scroll
+ * stands under its top bar; a reply streams in live, with a coloured line drawn
+ * as the speaker's row in the colour DES keeps for them; Regenerate and the
+ * version arrows work; a failed reply says why; the Doom button's menu leads to
+ * SillyTavern's own chat and back; turning Doom Scroll off gives the chat back.
+ *
+ * Setup:  npm pack sillytavern@1.19.1 && tar xzf sillytavern-*.tgz && (cd package && npm install --omit=dev)
+ * Usage:  ST_DIR=/path/to/package node tools/doom-scroll-e2e.mjs [--shots DIR]
+ * Exit:   0 = pass, 1 = a check failed
+ */
+import { spawn } from 'node:child_process';
+import { cp, mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
+import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const NAME = 'Dooms-Enhancement-Suite';
+const ST_DIR = process.env.ST_DIR;
+const SHOTS = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : '';
+if (!ST_DIR) { console.error('Set ST_DIR to a SillyTavern folder (see the top of this file).'); process.exit(1); }
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const sparePort = () => new Promise((resolve, reject) => { const s = net.createServer(); s.on('error', reject); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); }); });
+const answers = async (url) => { try { return (await fetch(url)).ok; } catch { return false; } };
+
+function chromium() {
+    const require = createRequire(import.meta.url);
+    for (const p of [process.env.NODE_PATH, '/opt/node22/lib/node_modules', '/opt/node-tools/node_modules'].filter(Boolean).flatMap(x => x.split(':'))) {
+        try { return require(path.join(p, 'playwright')).chromium; } catch { /* next */ }
+    }
+    return require('playwright').chromium;
+}
+
+/** The stand-in model: streams each reply in `replies` a few letters at a time; `fail` answers the next one with an error. */
+function standIn() {
+    const state = { replies: [], fallback: 'Nothing stirs.', fail: null, requests: 0, aside: '' };
+    const server = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', (c) => { body += c; });
+        req.on('end', async () => {
+            if (req.url.endsWith('/models')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'mock' }] })); return; }
+            state.requests++;
+            if (state.fail) { const f = state.fail; state.fail = null; res.writeHead(f.status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: f.message } })); return; }
+            let asked = {};
+            try { asked = JSON.parse(body || '{}'); } catch { /* not JSON */ }
+            if (!asked.stream) {    // a request outside the chat (DES asking for its tracker data apart): answered apart, never taking a queued reply
+                res.writeHead(200, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: state.aside || '' } }] }));
+                return;
+            }
+            const text = state.replies.length ? state.replies.shift() : state.fallback;
+            res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+            for (let i = 0; i < text.length; i += 6) {
+                res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: text.slice(i, i + 6) } }] })}\n\n`);
+                await sleep(25);
+            }
+            res.write('data: [DONE]\n\n');
+            res.end();
+        });
+    });
+    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ state, url: `http://127.0.0.1:${server.address().port}/v1`, close: () => server.close() })));
+}
+
+async function main() {
+    const model = await standIn();
+    const port = await sparePort();
+    const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'des-ds-'));
+    const st = spawn(process.execPath, ['server.js', '--port', String(port), '--dataRoot', dataRoot, '--browserLaunchEnabled', 'false', '--listen', 'false'], { cwd: ST_DIR, stdio: 'ignore' });
+    const url = `http://127.0.0.1:${port}`;
+    let browser = null;
+    try {
+        for (let i = 0; i < 240 && !await answers(url); i++) await sleep(500);
+        // Install this repo as a user extension, and point SillyTavern at the stand-in.
+        const dest = path.join(dataRoot, 'default-user', 'extensions', NAME);
+        await mkdir(dest, { recursive: true });
+        for (const name of ['index.js', 'manifest.json', 'style.css', 'styles', 'src', 'template.html', 'settings.html', 'icons', 'icon.png', 'whatsnew.json']) await cp(path.join(ROOT, name), path.join(dest, name), { recursive: true }).catch(() => {});
+        const file = path.join(dataRoot, 'default-user', 'settings.json');
+        const settings = JSON.parse(await readFile(file, 'utf8'));
+        settings.firstRun = false;
+        settings.main_api = 'openai';
+        settings.oai_settings = { ...settings.oai_settings, chat_completion_source: 'custom', custom_url: model.url, custom_model: 'mock', stream_openai: true };
+        settings.power_user = { ...settings.power_user, auto_connect: true };
+        await writeFile(file, JSON.stringify(settings, null, 4));
+
+        browser = await chromium().launch();
+        const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+        const errors = [];
+        page.on('pageerror', (e) => errors.push(String(e)));
+        page.on('console', (m) => { const t = m.text(); if (/Doom Scroll|ds-|doomScroll/.test(t) || m.type() === 'error') console.log('  [page]', m.type(), t.slice(0, 400)); });
+        await page.goto(url);
+        await page.waitForFunction(() => !document.getElementById('preloader') && window.SillyTavern, null, { timeout: 120000 });
+        await page.waitForSelector('#dooms-settings-fab', { state: 'attached', timeout: 60000 });
+        for (let i = 0; i < 40 && await page.evaluate(() => SillyTavern.getContext().onlineStatus === 'no_connection'); i++) {
+            if (i === 6) await page.evaluate(() => document.getElementById('api_button_openai')?.click());
+            await sleep(250);
+        }
+
+        // A character to talk to, and a colour DES knows for one speaker.
+        await page.evaluate(async () => {
+            const c = SillyTavern.getContext();
+            const fd = new FormData();
+            fd.append('ch_name', 'Storyteller'); fd.append('first_mes', 'The tavern is quiet.'); fd.append('description', 'A narrator.');
+            fd.append('avatar', new Blob([], { type: 'image/png' }), '');
+            await fetch('/api/characters/create', { method: 'POST', headers: { 'X-CSRF-Token': c.getRequestHeaders()['X-CSRF-Token'] }, body: fd });
+            await c.getCharacters();
+        });
+        await page.evaluate(async () => {
+            const c = SillyTavern.getContext();
+            const i = c.characters.findIndex(x => x.name === 'Storyteller');
+            await c.selectCharacterById(i);
+        });
+        await page.waitForFunction(() => SillyTavern.getContext().chat.length > 0);
+
+        const base = `/scripts/extensions/third-party/${NAME}/src`;
+        await page.evaluate(async (b) => {
+            const { getActiveCharacterColors } = await import(`${b}/core/persistence.js`);
+            getActiveCharacterColors().Mara = '#3fa9f5';
+            const boot = await import(`${b}/systems/doomScroll/boot.js`);
+            boot.chooseBubbleStyle('doomscroll');
+        }, base);
+
+        // Up, under SillyTavern's bar, with SillyTavern's chat area hidden.
+        await page.waitForSelector('#ds-root .ds-chapter', { timeout: 15000 });
+        await sleep(1500);
+        await page.evaluate(() => document.getElementById('dooms-whats-new')?.remove());    // DES's release notes, shown on a first start
+        assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('sheld')).display), 'none', 'SillyTavern\'s chat area is hidden');
+        assert.ok(await page.evaluate(() => document.body.classList.contains('ds-under')), 'Doom Scroll stands under SillyTavern\'s top bar');
+        assert.equal(await page.locator('#ds-root .ds-msg').count(), 1, 'the greeting is drawn');
+        assert.match(await page.locator('#ds-root .ds-msg').first().innerText(), /The tavern is quiet/);
+        console.log('ok  up, with the greeting');
+
+        // A reply streams in live: a line in Mara's colour is hers.
+        model.state.replies.push('Rain hammers the shutters.\n\n<font color=#3fa9f5>"You came back,"</font> Mara says.\n\nThe fire cracks.');
+        await page.fill('#ds-root .ds-ch-box', 'I shake off my coat.');
+        await page.click('#ds-root .ds-ch-send');
+        await page.waitForSelector('#ds-root .ds-chapter .ds-ch-list.ds-ch-busy', { timeout: 10000 }).catch(async (e) => {
+            console.log('debug', await page.evaluate(() => ({ root: !!document.getElementById('ds-root'), rootLen: document.getElementById('ds-root')?.innerHTML.length, rootHead: document.getElementById('ds-root')?.innerHTML.slice(0, 300), body: document.body.className, box: document.querySelector('#ds-root .ds-ch-box')?.value, msgs: [...document.querySelectorAll('#ds-root .ds-msg')].map((m) => m.className + ': ' + m.innerText.slice(0, 80)), chat: SillyTavern.getContext().chat.length, toasts: document.getElementById('toast-container')?.innerText })));
+            throw e;
+        });
+        const sawPart = await page.waitForFunction(() => {
+            const t = document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '';
+            return t.includes('Rain') && !t.includes('The fire cracks') ? t : false;
+        }, null, { timeout: 10000, polling: 20 }).then(() => true).catch(() => false);
+        assert.ok(sawPart, 'the reply shows while it is still being written');
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-ch-list.ds-ch-busy') && (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('The fire cracks'), null, { timeout: 15000 });
+        const say = page.locator('#ds-root .ds-msg-reply:last-child .ds-say');
+        assert.equal(await say.count(), 1, 'one spoken line');
+        assert.equal(await say.locator('.ds-row-name').innerText(), 'Mara');
+        assert.match(await say.getAttribute('style'), /--ds-char:#3fa9f5/);
+        assert.equal(await page.locator('#ds-root .ds-msg-own').count(), 1, 'the player\'s own message is drawn');
+        console.log('ok  a reply streams in live, Mara in her colour');
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-desktop.png') });
+
+        // Regenerate, then the version arrows.
+        model.state.replies.push('A second telling.');
+        await page.click('#ds-root .ds-msg-reply:last-child [data-action="chapter-regenerate"]');
+        await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('A second telling') && !document.querySelector('.ds-ch-busy'), null, { timeout: 15000 });
+        // A new version by the right arrow, then back to the one before by the left.
+        model.state.replies.push('A third telling.');
+        await page.click('#ds-root .ds-msg-reply:last-child [data-action="chapter-swipe"][data-way="right"]');
+        await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('A third telling') && !document.querySelector('.ds-ch-busy'), null, { timeout: 15000 });
+        await page.click('#ds-root .ds-msg-reply:last-child [data-action="chapter-swipe"][data-way="left"]');
+        await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('A second telling'), null, { timeout: 10000 });
+        console.log('ok  regenerate and the version arrows');
+
+        // A failed reply says why.
+        model.state.fail = { status: 500, message: 'The stand-in model is down for the test' };
+        await page.fill('#ds-root .ds-ch-box', 'Hello?');
+        await page.click('#ds-root .ds-ch-send');
+        await page.waitForSelector('#ds-root .ds-ch-failed .ds-fail', { timeout: 15000 });
+        console.log('ok  a failed reply says so:', (await page.locator('#ds-root .ds-ch-failed .ds-fail').innerText()).split('\n')[0]);
+        await page.click('#ds-root [data-action="chapter-fail-dismiss"]').catch(() => {});
+
+        // Cast View: DES's tracker says who is here and what the scene is like.
+        await page.evaluate(async (b) => {
+            const { lastGeneratedData } = await import(`${b}/core/state.js`);
+            const { getActiveKnownCharacters } = await import(`${b}/core/persistence.js`);
+            getActiveKnownCharacters().Tobin = { emoji: '🧔' };
+            lastGeneratedData.characterThoughts = JSON.stringify({ characters: [{ name: 'Mara', emoji: '🗡️', thoughts: { content: 'He came back. Good.' }, relationship: 'Friend', details: { appearance: 'Wet cloak, a scar on one cheek' } }] });
+            lastGeneratedData.infoBox = JSON.stringify({ location: { value: 'The Drowned Lantern' }, time: { start: '21:00', end: '21:30' }, weather: { emoji: '🌧️', forecast: 'Heavy rain' } });
+            (await import(`${b}/systems/ui/portraitBar.js`)).updatePortraitBar();
+        }, base);
+        await page.waitForSelector('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]', { timeout: 10000 });
+        assert.match(await page.locator('#ds-root .ds-cv-scene').innerText(), /Drowned Lantern/);
+        await page.click('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]');
+        await page.waitForSelector('#ds-root .ds-cv-detail');
+        assert.match(await page.locator('#ds-root .ds-cv-detail').innerText(), /He came back\. Good\./);
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'cast-view-desktop.png') });
+        await page.click('#ds-root .ds-cv-detail [data-action="cast-hide"]');
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]'));
+        await page.click('#ds-root .ds-cv-add');
+        await page.click('#ds-root .ds-cv-manage [data-action="cast-show"][data-key="Mara"]');
+        await page.waitForSelector('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]');
+        await page.click('#ds-root .ds-cv-manage [data-action="cast-bring"][data-id="Tobin"]');
+        await page.waitForSelector('#ds-root .ds-cv-here .ds-cv-card.ds-cv-arriving[data-key="Tobin"]');
+        const told = await page.evaluate(() => SillyTavern.getContext().extensionPrompts?.dooms_scroll_arrivals?.value || '');
+        assert.match(told, /Tobin has just arrived/, 'the narrator is told who was brought in');
+        model.state.replies.push('Tobin shoulders through the door.');
+        await page.fill('#ds-root .ds-ch-box', 'I wave Tobin over.');
+        await page.click('#ds-root .ds-ch-send');
+        await page.waitForFunction(() => !(SillyTavern.getContext().extensionPrompts?.dooms_scroll_arrivals?.value), null, { timeout: 15000 });
+        console.log('ok  Cast View: the scene, a card\'s details, hide and show again, bring someone in');
+
+        // The Doom button's menu: to SillyTavern's own chat, and back.
+        await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
+        await page.click('.dooms-fab-menu-item[data-action="doom-scroll-own"]');
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-chapter') && getComputedStyle(document.getElementById('sheld')).display !== 'none');
+        await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
+        assert.match(await page.locator('.dooms-fab-menu-item[data-action="doom-scroll-own"]').innerText(), /Show Doom Scroll/);
+        await page.click('.dooms-fab-menu-item[data-action="doom-scroll-own"]');
+        await page.waitForSelector('#ds-root .ds-chapter');
+        console.log('ok  the Doom button leads to SillyTavern\'s chat and back');
+
+        // Phone size.
+        await page.setViewportSize({ width: 390, height: 844 });
+        await sleep(300);
+        const wide = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, over: [...document.querySelectorAll('#ds-root, #ds-root *')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 391 && r.width > 0 && getComputedStyle(e).visibility !== 'hidden'; }).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${String(e.className).slice(0, 60)} ${Math.round(e.getBoundingClientRect().right)}`) }));
+        assert.ok(wide.over.length === 0, `nothing of Doom Scroll runs off the side on a phone: ${JSON.stringify(wide)}`);
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone.png') });
+        assert.ok(await page.locator('#ds-root .ds-cv-here .ds-cv-card').count() >= 1, 'Cast View is a row of faces on a phone');
+        console.log('ok  fits a phone');
+
+        // DES's theme and UI setup reach it: the cyberpunk theme under Grimoire, then Arcade.
+        for (const [theme, setup] of [['cyberpunk', 'grimoire'], ['fantasy', 'arcade']]) {
+            const accent = await page.evaluate(async ([b, theme, setup]) => {
+                const { extensionSettings } = await import(`${b}/core/state.js`);
+                extensionSettings.theme = theme;
+                extensionSettings.uiSetup = setup;
+                (await import(`${b}/systems/ui/theme.js`)).applyTheme();
+                await new Promise((r) => setTimeout(r, 400));
+                return document.getElementById('ds-root').style.getPropertyValue('--ds-theme-accent');
+            }, [base, theme, setup]);
+            assert.ok(accent, `the ${theme} theme's accent is on Doom Scroll`);
+            if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `doom-scroll-phone-${theme}-${setup}.png`) });
+        }
+        await page.setViewportSize({ width: 1280, height: 860 });
+        await sleep(300);
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-desktop-fantasy-arcade.png') });
+        console.log('ok  follows DES\'s theme and UI setup');
+
+        // Off again: SillyTavern's chat comes back.
+        await page.evaluate(async (b) => { (await import(`${b}/systems/doomScroll/boot.js`)).chooseBubbleStyle('off'); }, base);
+        await page.waitForFunction(() => !document.getElementById('ds-root') && getComputedStyle(document.getElementById('sheld')).display !== 'none');
+        console.log('ok  turned off, SillyTavern\'s chat is back');
+
+        const ours = errors.filter(e => /doomScroll|Doom Scroll|ds-/.test(e));
+        assert.deepEqual(ours, [], 'no page errors from Doom Scroll');
+        console.log('PASS');
+    } finally {
+        if (browser) await browser.close();
+        model.close();
+        st.kill();
+        await sleep(300);
+        await rm(dataRoot, { recursive: true, force: true }).catch(() => {});
+    }
+}
+
+main().catch((err) => { console.error('FAIL', err); process.exit(1); });

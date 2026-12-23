@@ -1695,6 +1695,11 @@ export function applyChatBubbleSettings() {
     root.style.setProperty('--cb-avatar-height', `${Math.round((s.avatarSize ?? 40) * 1.28)}px`);
     root.style.setProperty('--cb-border-radius', `${s.borderRadius ?? 6}px`);
     root.style.setProperty('--cb-spacing', `${s.spacing ?? 12}px`);
+
+    // The switches, for Doom Scroll (styles/doom-scroll.css), which draws its own rows from the same settings.
+    root.dataset.cbAvatars = s.showAvatars === false ? 'off' : 'on';
+    root.dataset.cbNames = s.showAuthorNames === false ? 'off' : 'on';
+    root.dataset.cbNarratorLabel = s.showNarratorLabel === false ? 'off' : 'on';
 }
 
 // ─────────────────────────────────────────────

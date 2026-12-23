@@ -18,7 +18,6 @@
  * front. When it is not, the handlers are run then.
  */
 import { getContext } from '../../../../../extensions.js';
-import { addDebugLog } from './state.js';
 
 let loaders = [];     // the chat-change handlers, in the order they are registered
 let loaded = null;    // the chat they last ran to the end for: { who, id }; null before any
@@ -80,7 +79,6 @@ export function ensureChatState({ wait = 1500 } = {}) {
         }
         // Only when the chat in front is still the one the handlers ran for: another opened meanwhile is its own run.
         if (sameChat(chatNow(), now)) loaded = now;
-        try { addDebugLog(`[Chat] the extension's data was for "${was}" and the chat in front is "${nameOf(now)}": loaded again for it`); } catch (e) { /* no log */ }
         console.warn(`[Dooms Tracker] The extension's per-chat data was for "${was}", not the chat in front ("${nameOf(now)}"). SillyTavern did not reach the extension's chat-change handlers (a listener before them did not finish); they were run now.`);
         return { reloaded: true, was, now: nameOf(now) };
     })().finally(() => { running = null; });

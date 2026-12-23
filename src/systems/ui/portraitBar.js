@@ -28,7 +28,7 @@
  * roster actions; portrait upload + dialogue color editing live in the
  * Workshop now.
  */
-import { extensionSettings, lastGeneratedData, committedTrackerData, FALLBACK_AVATAR_DATA_URI, getSyncedExpressionLabel, addDebugLog } from '../../core/state.js';
+import { extensionSettings, lastGeneratedData, committedTrackerData, FALLBACK_AVATAR_DATA_URI, getSyncedExpressionLabel } from '../../core/state.js';
 import { extensionFolderPath, staleScriptsAdvice } from '../../core/config.js';
 import { saveSettings, getActiveKnownCharacters, getActiveRemovedCharacters, getActiveCharacterColors, saveCharacterRosterChange } from '../../core/persistence.js';
 import { callGenericPopup, POPUP_TYPE } from '../../../../../../popup.js';
@@ -61,12 +61,6 @@ import { isInventoryOn, INVENTORY_CHANGED_EVENT } from '../features/inventory.js
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_SLOP = 10;
 
-/** Logs to the debug panel only when debugMode is on — getCharacterList runs on every render. */
-function debugLog(message, data = null) {
-    if (extensionSettings.debugMode) {
-        addDebugLog(message, data);
-    }
-}
 
 /** Supported image extensions to probe for, in priority order */
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
@@ -573,6 +567,8 @@ function htmlToElement(html) {
  */
 export function updatePortraitBar() {
     schedule('portraitBar', renderPortraitBarNow);
+    // Doom Scroll's Cast View reads the same list; it is told here, since this is called whenever the list may have changed.
+    try { window.dispatchEvent(new CustomEvent('dooms:present-changed')); } catch (e) { /* no window */ }
 }
 
 // ─────────────────────────────────────────────
@@ -1184,113 +1180,7 @@ async function probePortraitFileUrl(name, basePath) {
 //  Upload & Remove actions
 // ─────────────────────────────────────────────
 
-/**
- * Opens a file picker → SillyTavern's crop dialog (circle preview, square save)
- * → stores the cropped image as a base64 npcAvatar.
- */
-function triggerPortraitUpload(characterName) {
-    const fileInput = $('<input type="file" accept="image/*" style="display:none;">');
-    fileInput.on('change', async function () {
-        const file = this.files[0];
-        if (!file) return;
 
-        try {
-            // Convert to base64 data URL
-            const dataUrl = await getBase64Async(file);
-
-            // Open SillyTavern's built-in crop popup (square aspect = circular preview)
-            const croppedImage = await callGenericPopup(
-                `<h3>Crop portrait for ${escapeHtml(characterName)}</h3>`,
-                POPUP_TYPE.CROP,
-                '',
-                { cropAspect: 3 / 4, cropImage: dataUrl }
-            );
-
-            if (!croppedImage) {
-                console.log(`[Dooms Tracker] Portrait crop cancelled for ${characterName}`);
-                return;
-            }
-
-            // Upscale the cropped image to a high-res size and re-encode as PNG.
-            // The built-in crop popup returns a low-res JPEG at the cropped pixel size,
-            // so we redraw it onto a larger canvas for crisp portrait display.
-            const PORTRAIT_W = 660;
-            const PORTRAIT_H = 880;
-            const hiResDataUrl = await upscaleImage(String(croppedImage), PORTRAIT_W, PORTRAIT_H);
-
-            // Store cropped portrait for portrait bar / chat bubbles
-            if (!extensionSettings.npcAvatars) {
-                extensionSettings.npcAvatars = {};
-            }
-            extensionSettings.npcAvatars[characterName] = hiResDataUrl;
-
-            // Store the original full-res image (pre-crop) for character sheets
-            if (!extensionSettings.npcAvatarsFullRes) {
-                extensionSettings.npcAvatarsFullRes = {};
-            }
-            extensionSettings.npcAvatarsFullRes[characterName] = dataUrl;
-
-            saveSettings();
-
-            // Pass-2 perf: migrate the just-saved data:URL to an on-disk file
-            // (same flow as the boot-time migration). Idempotent + locked.
-            Promise.resolve()
-                .then(() => migrateAvatarsToFiles(saveSettings))
-                .then((res) => {
-                    if (res?.migrated) {
-                        portraitFileCache.delete(characterName);
-                        try { updatePortraitBar(); } catch (e) {}
-                    }
-                })
-                .catch(() => {});
-
-            // Clear file cache so resolvePortrait picks up the new npcAvatar
-            portraitFileCache.delete(characterName);
-            // Remove from no-portrait localStorage cache so future file probing can resume
-            try {
-                const _noPortrait = JSON.parse(localStorage.getItem('dooms-portrait-no-file') || '[]');
-                localStorage.setItem('dooms-portrait-no-file', JSON.stringify(_noPortrait.filter(n => n !== characterName)));
-            } catch (e) { /* ignore */ }
-
-            // Re-render the portrait bar
-            updatePortraitBar();
-
-            console.log(`[Dooms Tracker] Portrait uploaded & cropped for ${characterName}`);
-        } catch (err) {
-            console.error(`[Dooms Tracker] Portrait upload failed for ${characterName}:`, err);
-        }
-    });
-    $('body').append(fileInput);
-    fileInput.trigger('click');
-    // Clean up the hidden input after use
-    setTimeout(() => fileInput.remove(), 60000);
-}
-
-/**
- * Removes a character's custom portrait (npcAvatar).
- */
-function removePortrait(characterName) {
-    if (extensionSettings.npcAvatars && extensionSettings.npcAvatars[characterName]) {
-        // Collect first, clear the entries, save, THEN delete from disk —
-        // only files no other character version still references go.
-        const candidates = [extensionSettings.npcAvatars[characterName], extensionSettings.npcAvatarsFullRes?.[characterName]];
-        delete extensionSettings.npcAvatars[characterName];
-        // Also remove the full-res original if stored
-        if (extensionSettings.npcAvatarsFullRes && extensionSettings.npcAvatarsFullRes[characterName]) {
-            delete extensionSettings.npcAvatarsFullRes[characterName];
-        }
-        saveSettings();
-        deletePortraitsIfUnreferenced(candidates).catch(() => {});
-        portraitFileCache.delete(characterName);
-        // Remove from no-portrait localStorage cache so file probing can resume for this character
-        try {
-            const _noPortrait = JSON.parse(localStorage.getItem('dooms-portrait-no-file') || '[]');
-            localStorage.setItem('dooms-portrait-no-file', JSON.stringify(_noPortrait.filter(n => n !== characterName)));
-        } catch (e) { /* ignore */ }
-        updatePortraitBar();
-        console.log(`[Dooms Tracker] Portrait removed for ${characterName}`);
-    }
-}
 
 /**
  * Opens the character's expression/sprite folder in the OS file explorer.
@@ -1323,29 +1213,7 @@ export async function openExpressionFolder(characterName) {
     }
 }
 
-/**
- * Sets a character's dialogue color.
- */
-function setCharacterColor(characterName, color) {
-    const colors = getActiveCharacterColors();
-    colors[characterName] = color;
-    saveCharacterRosterChange();
-    updatePortraitBar();
-    console.log(`[Dooms Tracker] Dialogue color set for ${characterName}: ${color}`);
-}
 
-/**
- * Clears a character's dialogue color (AI will pick its own).
- */
-function clearCharacterColor(characterName) {
-    const colors = getActiveCharacterColors();
-    if (colors[characterName]) {
-        delete colors[characterName];
-        saveCharacterRosterChange();
-        updatePortraitBar();
-        console.log(`[Dooms Tracker] Dialogue color cleared for ${characterName}`);
-    }
-}
 
 /**
  * Re-runs AI portrait generation for a character from the context menu.
@@ -1397,7 +1265,7 @@ function regeneratePortraitFor(characterName, isUser = false) {
  * Removes a character from the current chat's Present Characters panel
  * (soft remove — keeps their Workshop/Roster data intact).
  */
-function removeCharacter(characterName) {
+export function removeCharacter(characterName) {
     // Soft-remove: hide from the current chat's Present Characters panel
     // by adding to the removedCharacters blacklist. Preserves the
     // roster entry, portrait, color, and injection data so the character
@@ -1561,7 +1429,6 @@ export function getCharacterList() {
                     // Filter out characters whose thoughts indicate they're off-scene
                     // (shared with the voices so the panel and TTS agree).
                     if (isOffScene(c.thoughts)) {
-                        debugLog(`[Dooms Portrait Bar] Filtered off-scene: ${c.name}`);
                         return false;
                     }
                     return true;
@@ -1594,7 +1461,6 @@ export function getCharacterList() {
     // on settle and the card appears then.
     presentChars = presentChars.filter(c => {
         if (hasPendingAliasDecision(c.name)) {
-            debugLog(`[Dooms Portrait Bar] Holding pending duplicate-decision name: ${c.name}`);
             return false;
         }
         return true;
@@ -1607,13 +1473,11 @@ export function getCharacterList() {
     const beforeRemoval = presentChars.length;
     presentChars = presentChars.filter(c => {
         if (removedLower.has(c.name.toLowerCase())) {
-            debugLog(`[Dooms Portrait Bar] Filtered removed character: ${c.name}`);
             return false;
         }
         return true;
     });
     if (beforeRemoval !== presentChars.length) {
-        debugLog(`[Dooms Portrait Bar] removedCharacters list:`, removed);
     }
 
     // Update the persistent known-characters roster

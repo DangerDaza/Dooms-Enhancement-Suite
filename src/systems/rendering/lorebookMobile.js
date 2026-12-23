@@ -119,6 +119,10 @@ async function renderEntriesForBook(worldName, container, preloadedData = null) 
 
     // "Add Entry" button at the bottom
     html += `<button class="rpg-lb-btn-add-entry" data-world="${escapeHtml(worldName)}"><i class="fa-solid fa-plus"></i> Add Entry</button>`;
+    // Duplicate lives here on a phone, not on the book's row: the row is
+    // full, and one more button pushed Delete and Edit off its edge. The
+    // click handler is shared (registered in lorebook.js).
+    html += `<button class="rpg-lb-btn-duplicate-book" data-world="${escapeHtml(worldName)}" title="Duplicate — a copy of this lorebook with all its entries"><i class="fa-solid fa-copy"></i> Duplicate Lorebook</button>`;
 
     container.innerHTML = html;
 
@@ -1039,6 +1043,8 @@ export function initMobileLorebookEventDelegation() {
 
     // ── Mobile add-entry (uses .rpg-lb-lore-entries container) ──────────────
     $modal.on('click', '.rpg-lb-btn-add-entry', async function () {
+        // Only the phone list's button; the desktop New Entry is lorebook.js's.
+        if (!$(this).closest('.rpg-lb-lore-entries').length) return;
         const worldName = $(this).data('world');
         const data = await lorebookAPI.loadWorldData(worldName);
         if (!data) return;

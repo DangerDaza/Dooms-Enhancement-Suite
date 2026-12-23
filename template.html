@@ -283,9 +283,6 @@
                             <span class="rpg-toggle-slider"></span>
                         </label>
                     </div>
-                    <!-- Lock Icons toggle removed — lock UI is disabled until
-                         it can be wired into the scene tracker. Backend (lockManager.js)
-                         is preserved for future use. -->
                     <div class="rpg-setting-row">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Present Characters Panel</span>
@@ -491,6 +488,7 @@
                             <option value="off">Off</option>
                             <option value="discord">Discord Style</option>
                             <option value="cards">Card Style</option>
+                            <option value="doomscroll">Doom Scroll (new)</option>
                         </select>
                     </div>
                     <div class="rpg-subsection-label">Bubble Appearance</div>
@@ -928,23 +926,6 @@
 
                     </div>
                 </details>
-                    <!-- Per-Chat Character Tracking is always on now; row hidden but
-                         the input stays in the DOM so existing JS handlers don't
-                         break. Default value is forced true on settings load.
-                         The Roster subsection used to wrap this row, but with
-                         nothing else in it the drop-down was empty — section
-                         removed entirely. -->
-                    <div class="rpg-setting-row" style="display:none;" aria-hidden="true">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Per-Chat Character Tracking</span>
-                            <span class="rpg-setting-hint">Characters and removed list are tracked per-chat instead of
-                                globally</span>
-                        </div>
-                        <label class="rpg-toggle-switch">
-                            <input type="checkbox" id="rpg-pb-per-chat-tracking" />
-                            <span class="rpg-toggle-slider"></span>
-                        </label>
-                    </div>
                     <details class="rpg-subsection-collapse">
                         <summary class="rpg-subsection-collapse-header">
                             <span>Portraits</span>
@@ -3404,16 +3385,6 @@
                 <i class="fa-solid fa-info-circle"></i> <span
                     data-i18n-key="template.trackerEditorModal.tabs.infoBox">Scene Tracker</span>
             </button>
-            <!-- Present Characters tab removed: its only setting still in use
-                 (character thoughts wording) moved to the Scene Tracker tab.
-                 The relationship / custom character field / character stat
-                 config it held is commented out in trackerEditor.js and no
-                 longer sent to the AI.
-            <button class="rpg-editor-tab" data-tab="presentCharacters">
-                <i class="fa-solid fa-users"></i> <span
-                    data-i18n-key="template.trackerEditorModal.tabs.presentCharacters">Present Characters</span>
-            </button>
-            -->
 
             <button class="rpg-editor-tab" data-tab="historyPersistence">
                 <i class="fa-solid fa-clock-rotate-left"></i> <span
@@ -3424,7 +3395,6 @@
         <div class="rpg-settings-popup-body">
             <!-- Tab contents will be rendered by JavaScript -->
             <div id="rpg-editor-tab-infoBox" class="rpg-editor-tab-content"></div>
-            <!-- <div id="rpg-editor-tab-presentCharacters" class="rpg-editor-tab-content" style="display: none;"></div> -->
             <div id="rpg-editor-tab-historyPersistence" class="rpg-editor-tab-content" style="display: none;"></div>
         </div>
 
@@ -3934,11 +3904,11 @@
                 <!-- Which version of the character is on the stage: Base or a
                      campaign. Filled by renderCampaignBadge(); hidden when the
                      install has no campaigns. -->
-                <span class="cw-campaign-badge cw-npc-only" id="cw-campaign-badge" hidden></span>
+                <span class="cw-campaign-badge" id="cw-campaign-badge" hidden></span>
                 <!-- With no campaign anywhere there is nothing to version: the
                      header says where a campaign is made (the Lore Library's +
                      tab). Toggled by renderCampaignBadge(). -->
-                <span class="cw-nocampaign-hint cw-npc-only" id="cw-nocampaign-hint" hidden
+                <span class="cw-nocampaign-hint" id="cw-nocampaign-hint" hidden
                     title="A campaign is a tab in the Lore Library (the + tab beside its tabs). Each campaign gives this character a version of its own: portrait, description, knives, voice.">
                     <i class="fa-solid fa-circle-info" aria-hidden="true"></i> No campaigns yet: the Lore Library's + tab makes one, and each campaign gets its own version of this character.
                 </span>
@@ -3978,9 +3948,9 @@
                         <span id="cw-preview-rel"></span>
                     </div>
                     <!-- Version strip: Base + one tile per campaign version + "+".
-                         Built by renderVersionStrip(); hidden (and in user mode)
-                         when the install has no campaigns. -->
-                    <div class="cw-version-strip cw-npc-only" id="cw-version-strip" role="tablist"
+                         Built by renderVersionStrip() for NPCs and the player's
+                         cards alike; hidden when the install has no campaigns. -->
+                    <div class="cw-version-strip" id="cw-version-strip" role="tablist"
                         aria-label="Character versions" hidden></div>
                     <div class="cw-version-add-menu" id="cw-version-add-menu" role="menu" hidden></div>
                 </div>

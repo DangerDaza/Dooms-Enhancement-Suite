@@ -6,7 +6,6 @@ import { callGenericPopup, POPUP_TYPE, POPUP_RESULT } from '../../../popup.js';
 // Core modules
 import { extensionName, extensionFolderPath, getExtensionVersion, checkCodeVersion, staleScriptsAdvice } from './src/core/config.js';
 import { i18n } from './src/core/i18n.js';
-import { migrateToV3JSON } from './src/utils/jsonMigration.js';
 import {
     extensionSettings,
     lastGeneratedData,
@@ -14,20 +13,13 @@ import {
     lastActionWasSwipe,
     isGenerating,
     FALLBACK_AVATAR_DATA_URI,
-    $infoBoxContainer,
-    $thoughtsContainer,
-    $questsContainer,
     setExtensionSettings,
-    updateExtensionSettings,
     setLastGeneratedData,
     updateLastGeneratedData,
     setCommittedTrackerData,
     updateCommittedTrackerData,
     setLastActionWasSwipe,
     setIsGenerating,
-    setInfoBoxContainer,
-    setThoughtsContainer,
-    setQuestsContainer,
     clearSessionAvatarPrompts,
     applyNewPlayerProfile
 } from './src/core/state.js';
@@ -57,25 +49,17 @@ import { onGenerationStarted, refreshDiceInjection } from './src/systems/generat
 // Rendering modules
 import { getSafeThumbnailUrl } from './src/utils/avatars.js';
 import { isSyntheticTrackerMessage } from './src/utils/messageGuards.js';
-import { renderInfoBox, updateInfoBoxField, initInfoBoxEventDelegation } from './src/systems/rendering/infoBox.js';
 import {
-    renderThoughts,
-    updateCharacterField,
-    removeCharacter,
-    updateChatThoughts,
-    createThoughtPanel,
-    initThoughtsEventDelegation
+    updateChatThoughts
 } from './src/systems/rendering/thoughts.js';
-import { renderQuests, initQuestEventDelegation } from './src/systems/rendering/quests.js';
+import { notifyQuestsChanged } from './src/systems/rendering/quests.js';
 // UI Systems modules
 import {
     applyTheme,
     applyCustomTheme,
     toggleCustomColors,
     toggleAnimations,
-    updateFeatureTogglesVisibility,
     updateSettingsPopupTheme,
-    applyCustomThemeToSettingsPopup,
     applyUiSetup
 } from './src/systems/ui/theme.js';
 import {
@@ -86,9 +70,6 @@ import {
 import {
     initPromptsEditor
 } from './src/systems/ui/promptsEditor.js';
-import {
-    updateSectionVisibility
-} from './src/systems/ui/layout.js';
 import {
     initPortraitBar,
     updatePortraitBar,
@@ -129,7 +110,7 @@ import {
 // Lorebook Manager modules
 // Feature modules
 import { ensureHtmlCleaningRegex, detectConflictingRegexScripts, ensureTrackerCleaningRegex } from './src/systems/features/htmlCleaning.js';
-import { ensureJsonCleaningRegex, removeJsonCleaningRegex } from './src/systems/features/jsonCleaning.js';
+import { ensureJsonCleaningRegex } from './src/systems/features/jsonCleaning.js';
 import { DEFAULT_HTML_PROMPT } from './src/systems/generation/promptBuilder.js';
 // Scene headers (inline chat rendering)
 import { updateChatSceneHeaders, applySceneTrackerSettings, resetSceneHeaderCache } from './src/systems/rendering/sceneHeaders.js';
@@ -149,7 +130,6 @@ import {
 } from './src/systems/integration/sillytavern.js';
 import {
     initExpressionSync,
-    queueExpressionCaptureForSpeaker,
     syncExpressionFromLatestMessage,
     onExpressionSyncSettingChanged,
     onHideDefaultExpressionDisplaySettingChanged,
@@ -202,6 +182,7 @@ import {
     onChatChangedVoices,
 } from './src/systems/voices/voiceBoot.js';
 import { initMobileQuickJump, refreshMobileQuickJump } from './src/systems/ui/mobileQuickJump.js';
+import { startDoomScroll, chooseBubbleStyle, bubbleChoice, doomScrollOn, doomScrollUp, showDoomScroll, showSillyTavernChat } from './src/systems/doomScroll/boot.js';
 import { escapeHtml } from './src/utils/html.js';
 // Vitals (Project Short Fuse): the Settings → Stats page edits the sheet
 import { vitalsConfig, defaultVitalsConfig, migrateVitalsConfig, normalizeVitalDef, vitalSlug, clampVital, isHexColor, VITAL_PRESETS, EXTRA_VITAL_COLORS, MAX_VITALS, setPlayedNamesSource, parseVitalNames, normalizeRungs, evenRungs, MAX_VITAL_RUNGS, normalizeLimit } from './src/utils/vitals.js';
@@ -1193,8 +1174,8 @@ function loadChatBubbleSettingsUI() {
     try { updateUserDialogOverrideUI(); } catch (e) {}
 
     // Mode selectors
-    $('#rpg-cb-bubble-mode').val(extensionSettings.chatBubbleMode || 'off');
-    $('#rpg-cb-badge').text((extensionSettings.chatBubbleMode || 'off') === 'off' ? 'off' : extensionSettings.chatBubbleMode);
+    $('#rpg-cb-bubble-mode').val(bubbleChoice());
+    $('#rpg-cb-badge').text(bubbleChoice() === 'off' ? 'off' : bubbleChoice() === 'doomscroll' ? 'Doom Scroll' : bubbleChoice());
 
     // Toggles
     $('#rpg-cb-show-avatars').prop('checked', cbs.showAvatars !== false);
@@ -1346,14 +1327,6 @@ async function loadSettingsTemplate() {
         _settingsTemplateAppended = true;
         console.log('[Dooms Tracker] Template appended to body');
     }
-    // Cache UI elements using state setters
-    setInfoBoxContainer($('#rpg-info-box'));
-    setThoughtsContainer($('#rpg-thoughts'));
-    setQuestsContainer($('#rpg-quests'));
-    // Register delegated event handlers ONCE (instead of re-attaching on every render)
-    initInfoBoxEventDelegation();
-    initThoughtsEventDelegation();
-    initQuestEventDelegation();
     // The modal-only modules (lorebook cluster, character sheet/workshop/
     // roster, tracker editor — ~9,000 lines) are dynamic imports so their
     // code never downloads or parses unless a DES modal is opened.
@@ -1433,7 +1406,7 @@ function bindSettingsUI() {
         const originalHtml = $btn.html();
         $btn.html('<i class="fa-solid fa-spinner fa-spin"></i> Generating...').prop('disabled', true);
         try {
-            await updateRPGData(renderInfoBox, renderThoughts, { force: true });
+            await updateRPGData({ force: true });
             updateChatSceneHeaders();
             updatePortraitBar();
             updateChatThoughts();
@@ -1703,12 +1676,6 @@ function bindSettingsUI() {
         $popup.prop('hidden', true);
         $('#rpg-expressions-info-btn').attr('aria-expanded', 'false');
     });
-    $('#rpg-pb-per-chat-tracking').on('change', function () {
-        extensionSettings.perChatCharacterTracking = $(this).prop('checked');
-        saveSettings();
-        loadChatData();
-        updatePortraitBar();
-    });
 
     // Card size sliders
     $('#rpg-pb-card-width').on('input', function () {
@@ -1871,7 +1838,7 @@ function bindSettingsUI() {
         syncRelationshipConfig(pc);
         try { saveSettings(); } catch (e) { console.warn('[Dooms Tracker] relationship save failed', e); }
         try { renderWorkshopRelationshipPreview(); } catch (e) { /* non-fatal */ }
-        try { renderThoughts(); clearPortraitCache(); updatePortraitBar(); } catch (e) {}
+        try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
     };
     // Example dialogue of the characters in play (docs/long-shot-plan.md D212).
     const _dialogueRules = () => { if (!extensionSettings.exampleDialogue || typeof extensionSettings.exampleDialogue !== 'object') extensionSettings.exampleDialogue = {}; return extensionSettings.exampleDialogue; };
@@ -1950,7 +1917,7 @@ function bindSettingsUI() {
     const _saveVitals = ({ rerender = true } = {}) => {
         try { saveSettings(); } catch (e) { console.warn('[Dooms Tracker] vitals save failed', e); }
         if (rerender) renderVitalsSettings();
-        try { renderThoughts(); updatePortraitBar(); } catch (e) { /* non-fatal */ }
+        try { updatePortraitBar(); } catch (e) { /* non-fatal */ }
         try { updateVitalCards(); } catch (e) { /* no chat open */ }    // the boxes under the replies follow the sheet (D233)
     };
     const _vitalFromRow = (el) => {
@@ -3104,10 +3071,10 @@ function bindSettingsUI() {
     // Bubble mode selector
     $('#rpg-cb-bubble-mode').on('change', function () {
         const oldMode = extensionSettings.chatBubbleMode;
-        extensionSettings.chatBubbleMode = $(this).val();
-        saveSettings();
-        onChatBubbleModeChanged(oldMode, extensionSettings.chatBubbleMode);
-        $('#rpg-cb-badge').text(extensionSettings.chatBubbleMode === 'off' ? 'off' : extensionSettings.chatBubbleMode);
+        // Doom Scroll is a choice in this list but its own setting (src/systems/doomScroll/boot.js): while it is on, the older bubbles are off.
+        const newMode = chooseBubbleStyle($(this).val());
+        if (newMode !== oldMode) onChatBubbleModeChanged(oldMode, newMode);
+        $('#rpg-cb-badge').text(bubbleChoice() === 'off' ? 'off' : bubbleChoice() === 'doomscroll' ? 'Doom Scroll' : bubbleChoice());
     });
 
     // Bubble appearance toggles
@@ -3603,7 +3570,6 @@ function bindSettingsUI() {
         extensionSettings.perChatCharacterTracking = true;
         try { saveSettings(); } catch (e) {}
     }
-    $('#rpg-pb-per-chat-tracking').prop('checked', true);
     $('#rpg-pb-card-width').val(pb.cardWidth ?? 110);
     $('#rpg-pb-card-width-value').text((pb.cardWidth ?? 110) + 'px');
     $('#rpg-pb-card-height').val(pb.cardHeight ?? 150);
@@ -4105,7 +4071,6 @@ async function initUI() {
     if (extensionSettings.chatBubbleSettings?.hideStAvatar) {
         document.body.classList.add('dooms-hide-st-avatar');
     }
-    updateSectionVisibility();
     // Early builds of this branch offered the UI setups as themes; move such
     // a saved value onto the setup axis so the colour theme stays valid.
     if (['grimoire', 'console', 'lumen', 'arcade', 'inked'].includes(extensionSettings.theme)) {
@@ -4118,9 +4083,7 @@ async function initUI() {
     toggleAnimations();
     // Render initial data if available (still needed to populate state for scene headers)
     console.log('[Dooms Tracker] About to render initial data...');
-    try { renderInfoBox(); console.log('[Dooms Tracker] renderInfoBox() OK'); } catch (e) { console.error('[Dooms Tracker] renderInfoBox() FAILED:', e); }
-    try { renderThoughts(); console.log('[Dooms Tracker] renderThoughts() OK'); } catch (e) { console.error('[Dooms Tracker] renderThoughts() FAILED:', e); }
-    try { renderQuests(); console.log('[Dooms Tracker] renderQuests() OK'); } catch (e) { console.error('[Dooms Tracker] renderQuests() FAILED:', e); }
+    try { notifyQuestsChanged(); } catch (e) { console.error('[Dooms Tracker] notifyQuestsChanged() FAILED:', e); }
     try { updateChatSceneHeaders(); console.log('[Dooms Tracker] updateChatSceneHeaders() OK'); } catch (e) { console.error('[Dooms Tracker] updateChatSceneHeaders() FAILED:', e); }
     // Info panel is now a scene tracker layout mode — no separate updateInfoPanel() needed
     try { initPortraitBar(); console.log('[Dooms Tracker] initPortraitBar() OK'); } catch (e) { console.error('[Dooms Tracker] initPortraitBar() FAILED:', e); }
@@ -4291,6 +4254,13 @@ async function initUI() {
                     ];
                 },
             });
+            // Doom Scroll (src/systems/doomScroll/): the way out to SillyTavern's own chat screen, and back. Never hidden:
+            // it is the way out when Doom Scroll itself is what broke.
+            if (doomScrollOn()) {
+                items.push(doomScrollUp()
+                    ? { id: 'doom-scroll-own', label: "Show SillyTavern's chat", iconClass: 'fa-solid fa-comments', action: showSillyTavernChat }
+                    : { id: 'doom-scroll-own', label: 'Show Doom Scroll', iconClass: 'fa-solid fa-scroll', action: showDoomScroll });
+            }
             items.push({
                 id: 'des-settings',
                 label: "Doom's Settings",
@@ -4305,7 +4275,7 @@ async function initUI() {
         const buildMenuItems = () => {
             const hidden = new Set(extensionSettings.fab.hiddenButtons || []);
             return buildAllMenuItems()
-                .filter(i => !hidden.has(i.id) && (typeof i.show !== 'function' || i.show()))
+                .filter(i => i.id === 'doom-scroll-own' || (!hidden.has(i.id) && (typeof i.show !== 'function' || i.show())))
                 .map(i => (typeof i.live === 'function' ? { ...i, ...i.live() } : i));
         };
         const fabMenu = mountFabMenu(fabEl, { items: buildMenuItems });
@@ -4518,17 +4488,6 @@ jQuery(async () => {
         } catch (error) {
             console.error('[Dooms Tracker] Settings load failed, continuing with defaults:', error);
         }
-        // Check if migration to v3 JSON format is needed
-        try {
-            if (extensionSettings.settingsVersion < 3) {
-                await migrateToV3JSON();
-                updateExtensionSettings({ settingsVersion: 3 });
-                await saveSettings();
-            }
-        } catch (error) {
-            console.error('[Dooms Tracker] Migration to v3 failed:', error);
-            // Non-critical - extension can still work with v2 format
-        }
         // Initialize i18n early for the settings panel
         await i18n.init();
         // Add extension settings to Extensions tab
@@ -4543,6 +4502,7 @@ jQuery(async () => {
             console.log('[Dooms Tracker] About to call initUI()...');
             await initUI();
             console.log('[Dooms Tracker] initUI() completed OK');
+            try { startDoomScroll(); } catch (e) { console.error('[Doom Scroll] start failed:', e); }
         } catch (error) {
             console.error('[Dooms Tracker] UI initialization failed:', error);
             console.error('[Dooms Tracker] UI error stack:', error.stack);
@@ -4633,9 +4593,7 @@ jQuery(async () => {
         try {
             loadChatData();
             // Re-render sidebar panels immediately (don't depend on #chat DOM)
-            try { renderInfoBox(); } catch (e) { console.error('[Dooms Tracker] Post-load renderInfoBox() FAILED:', e); }
-            try { renderThoughts(); } catch (e) { console.error('[Dooms Tracker] Post-load renderThoughts() FAILED:', e); }
-            try { renderQuests(); } catch (e) { console.error('[Dooms Tracker] Post-load renderQuests() FAILED:', e); }
+            try { notifyQuestsChanged(); } catch (e) { console.error('[Dooms Tracker] Post-load notifyQuestsChanged() FAILED:', e); }
             try { updatePortraitBar(); } catch (e) { console.error('[Dooms Tracker] Post-load updatePortraitBar() FAILED:', e); }
             console.log('[Dooms Tracker] Post-loadChatData sidebar re-render complete');
             // Note: DOM-dependent renders (scene headers, info panel, thoughts in chat)
@@ -4909,7 +4867,6 @@ jQuery(async () => {
                 }
                 const renderedMessage = chat[messageId];
                 if (renderedMessage && !renderedMessage.is_user && !renderedMessage.is_system) {
-                    queueExpressionCaptureForSpeaker(renderedMessage.name);
                     // Add fullsheet import button if message contains fullsheet data
                     injectFullSheetButtonForMessage(messageId);
                     // Inline Tracker Data dropdown (optional, default off)
@@ -5022,10 +4979,6 @@ jQuery(async () => {
                 // Re-insert inline character thoughts (editing replaces .mes_text
                 // contents, destroying any previously appended thought elements)
                 setTimeout(() => updateChatThoughts(), 100);
-                const updatedMessage = chat[messageId];
-                if (updatedMessage && !updatedMessage.is_user && !updatedMessage.is_system) {
-                    queueExpressionCaptureForSpeaker(updatedMessage.name);
-                }
                 // A sheet pasted in via edit needs an import button too —
                 // CHARACTER_MESSAGE_RENDERED doesn't fire for edits.
                 injectFullSheetButtonForMessage(messageId);
@@ -5056,10 +5009,6 @@ jQuery(async () => {
             // We wait 800ms because colored-dialogues recolors on swipe with a 600ms
             // debounce, and we need the <font color> tags in place before parsing.
             const onMessageSwipedBubbles = (messageIndex) => {
-                const swipedMessage = chat[messageIndex];
-                if (swipedMessage && !swipedMessage.is_user && !swipedMessage.is_system) {
-                    queueExpressionCaptureForSpeaker(swipedMessage.name);
-                }
                 if (!extensionSettings.enabled) return;
                 // onMessageSwiped re-inserts inline thoughts immediately, but the
                 // ~600ms recolor pass rewrites .mes_text after that and destroys
