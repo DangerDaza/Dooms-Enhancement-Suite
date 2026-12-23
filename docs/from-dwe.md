@@ -47,6 +47,18 @@ events), `src/systems/doomScroll/boot.js` (the setting and lazy loading), and
 The look of the chat rows was Dazia's own work in DES first (DES's bubble chat),
 brought into DWE on 10 Dec 2026, and comes back here with it.
 
+## Step 2: Cast View
+
+Copied from DWE `main` at the same commit, `98d970ab6ff122738be9a7ee9979991805fc2775`, with the same renaming.
+
+| DES file | From DWE | What changed on the way in |
+| --- | --- | --- |
+| `src/systems/doomScroll/castView.js` | `src/castView.js` | No scene tracker fields to tick (DES's tracker editor chooses them: `cast-tracker-setup`); "Open in the Workshop" opens DES's Workshop (`cast-workshop`); no "Add to the Workshop" (DES knows everyone the tracker names); a sheet opened while something saves stays open. |
+| `src/systems/doomScroll/castViewScreens.js` | `src/castViewScreens.js` | The scene and each card's details are rows from DES's tracker; no stats; the scene's sheet leads to DES's tracker editor; DWE's Settings section left out. |
+| `styles/doom-scroll.css` (the Cast View part) | `cast-view.css` | Colours from DES's theme; a UI setup's corners. |
+
+Written new in DES for it (not copied): `src/systems/doomScroll/castKeeper.js`. It answers who is here from DES's Present Characters list, the scene from DES's Info Box, uses DES's own soft remove for Hide, and keeps "Bring in" in the chat's metadata with a one-reply note to the narrator.
+
 ## Later steps
 
 Each later step that brings more of DWE adds its own section here, with the DWE
