@@ -6,7 +6,7 @@
  * Exit:   0 = pass, 1 = failure
  */
 import { strict as assert } from 'node:assert';
-import { pickActiveUser, setStoryAnchor, getStoryAnchor, userOfCard, cardsOf, setCardsOf, cardOptions } from '../src/utils/activeUser.js';
+import { pickActiveUser, inChargeUser, setStoryAnchor, getStoryAnchor, userOfCard, cardsOf, setCardsOf, cardOptions } from '../src/utils/activeUser.js';
 
 let failures = 0;
 let passes = 0;
@@ -34,8 +34,16 @@ test('the story\'s narrator card comes before the chat\'s own card', () => {
 test('a card tied to no one: the player the story remembers', () => {
     assert.equal(pickActiveUser({ userCharacters: users, cards: ['scene-card.png'], story: 'eli vega', avatar: 'jack.png', pin: 'Jack' }), 'Eli Vega');
 });
-test('no tie and no story: the persona in use, before the hand pick', () => {
-    assert.equal(pickActiveUser({ userCharacters: users, cards: ['other.png'], avatar: '1795401718528-EliVega.png', pin: 'Jack' }), 'Eli Vega');
+test('no tie and no story: the hand pick, before the persona in use (the Workshop is the boss)', () => {
+    assert.equal(pickActiveUser({ userCharacters: users, cards: ['other.png'], avatar: '1795401718528-EliVega.png', pin: 'Jack' }), 'Jack');
+    assert.equal(pickActiveUser({ userCharacters: users, cards: ['other.png'], avatar: '1795401718528-EliVega.png' }), 'Eli Vega');
+});
+test('in charge: a tied card, the story\'s player or the hand pick, never the persona or the only one', () => {
+    assert.equal(inChargeUser({ userCharacters: users, cards: [ELI_CARD], pin: 'Jack' }), 'Eli Vega');
+    assert.equal(inChargeUser({ userCharacters: users, cards: [], story: 'Jack', pin: 'Loose' }), 'Jack');
+    assert.equal(inChargeUser({ userCharacters: users, cards: [], pin: 'Loose' }), 'Loose');
+    assert.equal(inChargeUser({ userCharacters: users, cards: [], pin: '' }), '');
+    assert.equal(inChargeUser({ userCharacters: { Solo: {} }, cards: [] }), '');
 });
 test('the anchor set by the hub is used when none is handed in', () => {
     setStoryAnchor({ player: '  Jack  ', cards: ['', ELI_CARD, ELI_CARD, null] });

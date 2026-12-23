@@ -3338,7 +3338,12 @@ console.log('\n§37 the character card is the anchor: who is played, what the st
     await begin('Minotaur.png', 'Minotaur', 'Minotaur - a greeting of the card');
     check('a chat on a card that is no story\'s is anchored to none; with nothing else said it is played as the hand pick, and the one story\'s book stays on as before', hub.storyInFront() === '' && hub.anchorStory() === '' && dice.resolvePersonaName() === 'Jack' && same(hub.storyBooksHeldBack(), []), JSON.stringify([hub.anchorStory(), dice.resolvePersonaName(), hub.storyBooksHeldBack()]));
     persona('eli.png');
-    check('the persona in use comes before the hand pick; played as another of the player\'s characters, Jack\'s book is held back', dice.resolvePersonaName() === 'Eli Vega' && same(hub.storyBooksHeldBack(), [BOOK]), JSON.stringify([dice.resolvePersonaName(), hub.storyBooksHeldBack()]));
+    check('the hand pick comes before the persona in use (the Workshop is the boss)', dice.resolvePersonaName() === 'Jack', JSON.stringify([dice.resolvePersonaName()]));
+    // Picking Eli's persona in SillyTavern moves the hand pick to Eli (src/systems/integration/personaSync.js).
+    extensionSettings.activeUserCharacter = 'Eli Vega';
+    hub.onHubPlayerChanged();
+    check('played as another of the player\'s characters, Jack\'s book is held back', dice.resolvePersonaName() === 'Eli Vega' && same(hub.storyBooksHeldBack(), [BOOK]), JSON.stringify([dice.resolvePersonaName(), hub.storyBooksHeldBack()]));
+    extensionSettings.activeUserCharacter = 'Jack';
     persona('jack.png');
     extensionSettings.userCharacters['Eli Vega'].cards = ['Minotaur.png'];
     hub.onHubPlayerChanged();
