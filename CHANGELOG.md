@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- **The Workshop's active character wins over SillyTavern's persona.** "Set as active persona" used to try three ways of switching the persona that current SillyTavern doesn't have, so it said it worked while the old persona kept its name and description in every reply. Now, while a user character is set as active in the Workshop, SillyTavern's persona is switched to one of the same name (the linked one, else any of that name, else a new one made with just the name and picture, which the Workshop then links), and kept so: it is checked again when a chat opens, before every reply and whenever the persona changes, so a persona locked to a chat or tied to a card can't slip back in. The narrator gets the character's name, pronouns and Workshop description in place of the persona's own description, which is left out of the prompt but never changed. Picking another user character's persona in SillyTavern makes them the active one. Pressed on the character who is already active, the button reads **Stop being active** and lets go, and SillyTavern's personas work as normal again.
+
 ## [3.2.1-beta.1] - 2026-11-17 — Your own character's campaign versions, and Duplicate
 
 ### Added

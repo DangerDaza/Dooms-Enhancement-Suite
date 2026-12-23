@@ -170,6 +170,7 @@ import { vitalsConfig, defaultVitalsConfig, migrateVitalsConfig, normalizeVitalD
 import { attributesOn, attributesConfig, migrateAttributesConfig, normalizeAttributeDef, normalizeSkills, pruneProficiencies, clampProficiency, attributeDefs, attributeSlug, ATTRIBUTE_PRESETS, DIFFICULTIES, MAX_ATTRIBUTES } from './src/utils/d20.js';
 // Context Inspector — see what DES is injecting into the prompt
 import { initInspector } from './src/systems/generation/inspector.js';
+import { initPersonaSync } from './src/systems/integration/personaSync.js';
 // ============ DEBUG: Module loaded successfully ============
 console.log('[Dooms Tracker] ✅ All imports resolved successfully. Module body executing.');
 /**
@@ -4304,6 +4305,8 @@ jQuery(async () => {
         }
         // DES voices: pause SillyTavern's own auto-read if voices are on.
         syncVoicesState();
+        // The Workshop's active character keeps SillyTavern's persona in step.
+        try { initPersonaSync(); } catch (e) { console.error('[Dooms Tracker] initPersonaSync() FAILED:', e); }
         console.log('[Dooms Tracker] ✅ Extension loaded successfully.');
         // A browser (or a CDN in front of the host) can keep an older copy of the scripts after an update:
         // new settings then render from the fresh template and do nothing. Say so, once, with the fix.
