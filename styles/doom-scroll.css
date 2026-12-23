@@ -478,6 +478,9 @@ body.ds-open #ds-back { display: none; }
 .ds-cv-scene { flex: none; display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 108px; height: var(--ds-cv-face-h); margin: 0; padding: 3px 8px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-raised); color: var(--ds-text); font: inherit; font-size: 0.72em; line-height: 1.3; text-align: left; cursor: pointer; overflow: hidden; }
 .ds-cv-scene:hover, .ds-cv-scene:focus-visible, .ds-cv-scene[aria-expanded="true"] { border-color: var(--ds-accent); }
 .ds-cv-scene[hidden] { display: none; }
+/* On a phone the row of faces has no scene box (Dazia, 23 Dec 2026: "that tiny box can go too"): the scene is on the
+   PCP Side panel and the Scene panel. The column on a wide screen keeps it. */
+@media (max-width: 999px) { .ds-chapter .ds-cv:not(.ds-side) .ds-cv-scene { display: none; } }
 .ds-cv-fact { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-cv-fact:nth-child(n+4), .ds-cv-fact-label, .ds-cv-scene-more { display: none; }
 .ds-cv-scene-word { font-weight: 600; }
@@ -719,6 +722,10 @@ body[data-dooms-ui] #ds-root .ds-cv-sheet-in { border-radius: var(--ds-radius-sm
 .ds-chapter .ds-panels .ds-panel-empty { margin: 24px 8px; color: var(--ds-muted); text-align: center; line-height: 1.5; }
 /* Where a page is in its side's deck ("2 of 3"), at the foot of the PCP Side panel too */
 .ds-chapter .ds-cv.ds-side[data-deck]:not([data-deck=""])::after { content: attr(data-deck); position: absolute; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: var(--ds-raised); color: var(--ds-muted); font-size: 0.75em; pointer-events: none; }
+
+/* Read aloud (src/systems/doomScroll/voiceTool.js): the message DES's Voices are reading */
+#ds-root .ds-msg.ds-speaking { box-shadow: inset 3px 0 0 var(--ds-accent); }
+#ds-root .ds-voice-on { color: var(--ds-accent); }
 
 /* == The cleared view ==
    From Dooms World Engine's clear-view.css (see docs/from-dwe.md), renamed dwe- to ds-. */

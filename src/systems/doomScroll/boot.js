@@ -118,6 +118,13 @@ export function wireMobileSettings($ = globalThis.jQuery) {
         if (!on && running && running.backOff) running.backOff();    // Back leaves as it used to, at once
     });
     wirePanelSettings($);
+    // Rows or cards (Theme › Chat Bubbles, beside Bubble Style): it was in the bar over Doom Scroll, which is gone
+    $('#rpg-ds-look').val(settings().look === 'cards' ? 'cards' : 'rows').off('change.dsMobile').on('change.dsMobile', function () {
+        const look = $(this).val() === 'cards' ? 'cards' : 'rows';
+        settings().look = look;
+        saveSettings();
+        if (running && running.view && running.view.setLook) running.view.setLook(look);
+    });
     $('#rpg-mobile-back-in-chat').val(now.inChat).off('change.dsMobile').on('change.dsMobile', function () { keep({ inChat: $(this).val() === 'leave' ? 'leave' : 'stay' }); });
 }
 
