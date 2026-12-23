@@ -286,6 +286,9 @@ export let extensionSettings = {
         showScrollArrows: true,      // Show left/right scroll arrows on hover
     },
     chatBubbleMode: 'discord', // Chat bubble display mode: 'off', 'discord', or 'cards' (discord in the new-player profile)
+    // Doom Scroll (src/systems/doomScroll/): SillyTavern's chat drawn live by DES in place of its own chat area.
+    // A choice in the Bubble Style list; while on, chatBubbleMode is 'off'. look: 'rows' or 'cards'.
+    doomScroll: { on: false, look: 'rows' },
     chatBubbleSettings: {
         // Colors
         narratorTextColor: '#999999',     // Narrator text color
