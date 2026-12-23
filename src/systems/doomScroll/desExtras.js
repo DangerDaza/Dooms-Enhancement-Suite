@@ -1,0 +1,83 @@
+/*
+ * Doom's Enhancement Suite for SillyTavern — Doom Scroll: DES's own extras on a message
+ * Copyright (C) 2026 Jordan (DangerDaza)
+ *
+ * This file is part of Doom's Enhancement Suite and is licensed under the
+ * GNU Affero General Public License v3.0 or later. If you redistribute this
+ * file or a modified version of it, you must keep this notice intact, state
+ * your changes, and release your version under the same license.
+ *
+ * See the LICENSE file in the project root for the full terms and for
+ * additional copyright notices.
+ *
+ * https://github.com/DangerDaza/Dooms-Enhancement-Suite
+ */
+
+/**
+ * DES draws some of its features into SillyTavern's own chat: a box for each
+ * dice roll a reply answers, and the scene header under the newest reply.
+ * Doom Scroll hides that chat and draws its own, so this tool hands Doom
+ * Scroll the same markup, made by DES's own functions (`rollCardHtml`,
+ * `sceneHeaderHtmlForDoomScroll`), to put before and after a message's words
+ * (chapterView.js `extrasHtml`). DES's styles for them are global, so they
+ * look as they do on SillyTavern's chat, and follow the theme and UI setup.
+ *
+ * Display only, for now: the die can't be changed from Doom Scroll (it still
+ * can on SillyTavern's own chat, from the Doom button's menu).
+ *
+ * Written for DES; nothing here came from Dooms World Engine.
+ */
+
+import { rollsForReply, rollCardHtml, DICE_CHANGED_EVENT } from '../features/diceRolls.js';
+import { sceneHeaderHtmlForDoomScroll } from '../rendering/sceneHeaders.js';
+
+const LOG = '[Doom Scroll] DES extras';
+
+/** The newest message that is a reply (not the player's, not a note), by its number; -1 for none. */
+function newestReply(chat) {
+    for (let i = chat.length - 1; i >= 0; i--) {
+        const m = chat[i];
+        if (m && !m.is_user && !m.is_system) return i;
+    }
+    return -1;
+}
+
+/**
+ * @param {object} deps
+ * @param {() => object} deps.ctx   SillyTavern.getContext
+ */
+export function makeDesExtras({ ctx, win = globalThis.window, log = console }) {
+    let redraw = null;
+    let header = '';            // the scene header, worked out once per look at the chat
+    let headerAt = -1;
+    const again = () => { header = ''; headerAt = -1; if (redraw) redraw(); };
+
+    function sceneHeader() {
+        try { return sceneHeaderHtmlForDoomScroll(); } catch (err) { log.warn(LOG, 'the scene header could not be drawn', err); return ''; }
+    }
+
+    return {
+        name: 'des-extras',
+        mount(frame, current, c) { redraw = c && c.redraw ? c.redraw : null; header = ''; headerAt = -1; },
+        unmount() { redraw = null; },
+        renew: () => again(),
+        heard(what) { if (what !== 'STREAM_TOKEN_RECEIVED') { header = ''; headerAt = -1; } },
+        extrasHtml({ i, kind, m, streaming }) {
+            if (kind === 'own' || !m || m.is_user || m.is_system) return null;
+            let before = '';
+            try { before = rollsForReply(i).map(roll => rollCardHtml(roll)).join(''); } catch (err) { log.warn(LOG, 'a roll could not be drawn', err); }
+            let after = '';
+            const chat = ctx().chat || [];
+            if (!streaming && i === newestReply(chat)) {
+                if (headerAt !== i || !header) { header = sceneHeader(); headerAt = i; }
+                after = header;
+            }
+            return { before, after };
+        },
+        /** DES's tracker or dice changed between replies: what is drawn is looked at again. */
+        start() {
+            win.addEventListener('dooms:present-changed', again);
+            win.addEventListener(DICE_CHANGED_EVENT, again);
+        },
+    };
+}

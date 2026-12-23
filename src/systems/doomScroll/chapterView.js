@@ -69,7 +69,7 @@
  * small number on it).
  */
 
-import { chapterFrame, messageHtml, editHtml, partsOf, footHtml, kindOf, ownLook, thoughtsOf, versionsOf, sendingHtml, shownText, LOOKS, normalizeLook } from './chapterScreens.js';
+import { chapterFrame, messageHtml, editHtml, partsOf, footHtml, kindOf, ownLook, thoughtsOf, versionsOf, sendingHtml, shownText, readProgress, LOOKS, normalizeLook } from './chapterScreens.js';
 import { makeCast, makePresence } from './cast.js';
 import { failNoteHtml, unsentText } from './replyFailScreens.js';
 
@@ -254,6 +254,23 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
         return html;
     }
 
+    /**
+     * What the tools put before and after one message's words (DES's extras: a roll's box, the scene header), as
+     * markup. A tool's `extrasHtml({ i, kind, m, last, streaming })` answers `{ before, after }`, either ''.
+     */
+    function toolExtras(i, m, n, streaming) {
+        const out = { before: '', after: '' };
+        if (reading) return out;
+        const kind = kindOf(m);
+        eachTool((tool) => {
+            if (!tool.extrasHtml) return;
+            const got = tool.extrasHtml({ i, kind, m, last: i === n - 1, streaming }) || {};
+            out.before += got.before || '';
+            out.after += got.after || '';
+        });
+        return out;
+    }
+
     const footState = (i, m, n) => ({ i, kind: kindOf(m), last: i === n - 1, open: ui.open === i, confirming: ui.confirming === i, canSwipe: chat.canSwipe(), versions: versionsOf(m), locked: !!reading, tools: toolFeet(i, kindOf(m)), more: ui.open === i && !reading ? toolMore(i, kindOf(m)) : '', again: offersAgain && i === n - 1 });
 
     /** A drawn message's record, with what was last put on the page for it. */
@@ -276,7 +293,10 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
         if (ui.editing === i) return stamp({ el: fromHtml(editHtml(m, i)) }, m, i, null, streaming, '');
         const parts = partsOf(m, cast, { streaming, teller: teller(m) });
         const state = footState(i, m, n);
-        return stamp({ el: fromHtml(messageHtml(m, i, cast, { ...state, streaming, parts })) }, m, i, parts, streaming, footHtml(state));
+        const extras = toolExtras(i, m, n, streaming);
+        const item = stamp({ el: fromHtml(messageHtml(m, i, cast, { ...state, streaming, parts, ...extras })) }, m, i, parts, streaming, footHtml(state));
+        item.extras = extras;
+        return item;
     }
 
     /** Puts a message's blocks on the page, touching only those that differ from what is there. */
@@ -321,6 +341,17 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
             if (box) box.textContent = thoughts;
             item.thoughts = thoughts;
             touched = true;
+        }
+        if (footToo && kindOf(m) !== 'own') {
+            const extras = toolExtras(i, m, n, streaming);
+            const was = item.extras || { before: '', after: '' };
+            for (const where of ['before', 'after']) {
+                if (was[where] === extras[where]) continue;
+                const holder = item.el.querySelector(`:scope > .ds-msg-${where}`);
+                if (holder) holder.innerHTML = extras[where];
+                touched = true;
+            }
+            item.extras = extras;
         }
         if (footToo) {
             const foot = footHtml(footState(i, m, n));

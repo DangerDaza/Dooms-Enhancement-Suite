@@ -242,6 +242,22 @@ async function main() {
         await page.waitForFunction(() => !(SillyTavern.getContext().extensionPrompts?.dooms_scroll_arrivals?.value), null, { timeout: 15000 });
         console.log('ok  Cast View: the scene, a card\'s details, hide and show again, bring someone in');
 
+        // DES's own extras in Doom Scroll: a roll's box before the reply it answers, the scene header after the newest reply.
+        await page.evaluate(async (b) => {
+            const c = SillyTavern.getContext();
+            const user = [...c.chat].reverse().find((m) => m.is_user);
+            user.extra = user.extra || {};
+            user.extra.dooms_roll = { who: 'User', isUser: true, attribute: 'STR', attributeName: 'Strength', skill: '', kept: 17, rolls: [17], advantage: 'none', mod: 2, prof: 0, total: 19, dc: 15, success: true, critical: null, margin: 4, difficultyLabel: 'Medium' };
+            window.dispatchEvent(new CustomEvent('dooms:dice-changed'));
+        }, base);
+        await page.waitForFunction(() => document.querySelector('#ds-root .ds-ch-stop').hidden, null, { timeout: 15000 });    // the reply has finished
+        await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-msg-before .dooms-roll-card', { timeout: 5000 });
+        await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-msg-after .dooms-scene-header', { timeout: 5000 });
+        const headerShown = await page.locator('#ds-root .ds-msg-reply:last-child .ds-msg-after .dooms-scene-header, #ds-root .ds-msg-reply:last-child .ds-msg-after .dooms-info-banner').count();
+        assert.ok(headerShown >= 1, 'the scene header is under the newest reply');
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-extras.png') });
+        console.log('ok  DES extras: a roll\'s box and the scene header');
+
         // The Doom button's menu: to SillyTavern's own chat, and back.
         await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
         await page.click('.dooms-fab-menu-item[data-action="doom-scroll-own"]');
