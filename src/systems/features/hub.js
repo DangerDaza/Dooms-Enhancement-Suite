@@ -39,7 +39,7 @@ import {
     adoptScene, ADOPTED_ID, backupFileName, loreEntries, castLore, standingLore, LORE_BOOKS, sceneLength, sceneIsLong, continuationSeed,
     readConflicts, mergeConflicts, normalizeConflicts, MAX_WRAP, MAX_NOTE, MAX_CAST, MAX_LINE, readPlot, MAX_PLOT,
     openersCount, untouchedLore, loreSample, freshCount, asksForLore, openerLength, replyWarning, wordCount,
-    ownWorlds, campaignWorldId, campaignsOf, activeCampaignOf, worldsByCampaign, loreLibraryOn,
+    ownWorlds, campaignWorldId, campaignsOf, activeCampaignOf, worldsByCampaign, loreLibraryOn, carryCampaigns, storyCampaignOf, campaignsInWorld, campaignStoryIds,
     packOf, entryUntouched, storyIdsOf, heldBackBooks, storyBookBase, nextStoryId, storyOfChat, lastStoryOf, storiesOf, storyPlayedAt,
 } from '../../utils/hub.js';
 import { normalizeBook, bookIsEmpty } from '../../utils/atlas.js';
@@ -196,10 +196,26 @@ async function request(prompt, { transport, label, maxMs = 0, stop = null, onWai
 let normalised = false;
 function store() {
     if (!normalised || !extensionSettings.hub || typeof extensionSettings.hub !== 'object') {
-        extensionSettings.hub = normalizeHub(extensionSettings.hub);
+        // One world, many campaigns (D238): the links are carried over once, the old ones kept first.
+        const carried = carryCampaigns(extensionSettings.hub);
+        if (carried.changed) keepCampaignLinks(carried.before);
+        extensionSettings.hub = normalizeHub(carried.hub);
         normalised = true;
+        if (carried.changed && carried.before && (Object.keys(carried.before.worlds).length || Object.keys(carried.before.campaigns).length)) {
+            log('the campaigns were carried over to one world, many campaigns', { kept: HUB_LINKS_KEPT });
+            try { saveSettings(); } catch (e) { log('settings save failed', String(e && e.message || e)); }
+        }
     }
     return extensionSettings.hub;
+}
+
+/** Where the campaign links from before the carry-over are kept (D238): each entry's campaign and the campaigns' worlds as they were, to put back by hand if ever needed. */
+export const HUB_LINKS_KEPT = 'hubLinksBeforeCampaigns';
+
+/** The links as they were, kept once: a second carry-over never writes over the first one's copy. */
+function keepCampaignLinks(before) {
+    if (!before || extensionSettings[HUB_LINKS_KEPT]) return;
+    extensionSettings[HUB_LINKS_KEPT] = { at: Date.now(), ...JSON.parse(JSON.stringify(before)) };
 }
 
 function saveStore(detail) {
@@ -232,10 +248,9 @@ export function worldEntry(worldId) {
     return e ? JSON.parse(JSON.stringify(e)) : null;
 }
 
-/** The campaign a story's world is attached to (D213, D216): kept on the entry under the world's own id. '' when it is in none. */
+/** The campaign a story is part of (D238): kept on the story's own entry. '' when it is in none. */
 function campaignIdOf(storyId) {
-    const e = store().worlds[packOf(storyId)];
-    return e && e.campaign ? String(e.campaign) : '';
+    return storyCampaignOf(store().worlds, storyId);
 }
 
 /**
@@ -2579,10 +2594,13 @@ export function scenesPlan() {
     if (mine(state.pack)) {
         world = { id: state.pack, name: (pack && pack.name) || own[state.pack] || state.pack, made: false };
         if (campaign) {
-            // The chat's own world against the campaign that is on (D213).
-            const theirs = campaignOfWorld(state.pack);
-            if (theirs && theirs.id !== campaign.id) return { ok: false, reason: 'other-campaign', world, campaign, theirs };
+            // The chat's own world against the campaign that is on (D213, D238): a world holds many campaigns, so only a
+            // campaign that sits in another world, or a story this chat began in another campaign, stands in the way.
             if (had && had !== state.pack) return { ok: false, reason: 'other-world', world, campaign, other: { id: had, name: own[had] || had } };
+            const began = storyOfChat(worlds, state.pack, chatId(), card.avatar);
+            const theirsId = began ? storyCampaignOf(worlds, began) : '';
+            const theirs = theirsId ? campaignsOf(extensionSettings).find(c => c.id === theirsId) : null;
+            if (theirs && theirs.id !== campaign.id) return { ok: false, reason: 'other-campaign', world, campaign, theirs };
         }
     } else if (had) world = named(had);
     else {
@@ -2659,11 +2677,28 @@ export function worldOfCampaign(campaignId) {
     return campaignWorldId(extensionSettings, campaignId);
 }
 
-/** The campaign a world is attached to: { id, name }; null when it is in none. */
+/**
+ * The campaign a story is part of: { id, name }; null when it is in none
+ * (D238). Given a world's own id, that is its first story's.
+ */
 export function campaignOfWorld(worldId) {
+    const id = campaignIdOf(worldId);
+    if (id) return campaignsOf(extensionSettings).find(c => c.id === id) || null;
+    // A world's own id whose first story names none: the first campaign that sits in the world.
+    const sid = String(worldId || '');
+    return sid && packOf(sid) === sid ? worldCampaigns(sid)[0] || null : null;
+}
+
+/** The campaigns that sit in a world (D238): [{ id, name }], in the Lore Library's order. */
+export function worldCampaigns(worldId) {
     store();
-    const hit = worldsByCampaign(extensionSettings).find(w => w.id === packOf(worldId));
-    return hit && hit.campaign ? { id: hit.campaign, name: hit.campaignName } : null;
+    return campaignsInWorld(extensionSettings, packOf(worldId));
+}
+
+/** A campaign's stories (D238), in the order they were begun. */
+export function campaignStories(campaignId) {
+    store();
+    return campaignStoryIds(extensionSettings, campaignId);
 }
 
 /** Every world of the player's with the campaign it is attached to, by name: the list a campaign's world is chosen from. */
@@ -2673,14 +2708,14 @@ export function worldsWithCampaigns() {
 }
 
 /**
- * A campaign's world set (D213): `worldId` becomes the world of
- * `campaignId`. The world the campaign had is in no campaign afterwards,
- * with its scenes and its memory as they were; a world taken from another
- * campaign leaves that one without a world. With no `worldId` the
- * campaign's world is let go. A world's continuity book goes with it: out
- * of the books of the campaign it leaves, into those of the one it joins.
+ * The world a campaign sits in, set (D213, D238). A world holds many
+ * campaigns: putting a campaign in a world never takes another campaign
+ * out of it, and no story changes campaign. A campaign that already has
+ * stories in another world is refused ('has-stories'): its stories would
+ * be left behind. With no `worldId` the campaign is in no world (refused
+ * the same way while it has stories).
  * @returns {Promise<{ ok: boolean, reason: string, worldId?: string, was?: string, from?: string }>}
- *   `was`: the world the campaign had, when it was another; `from`: the campaign the world was taken from
+ *   `was`: the world the campaign was in, when it was another; `from` is always '' (nothing is taken from another campaign)
  */
 export async function attachWorld(campaignId, worldId) {
     const cid = String(campaignId || '').trim();
@@ -2692,22 +2727,57 @@ export async function attachWorld(campaignId, worldId) {
     if (ending || adopting || continuing) return { ok: false, reason: 'busy' };
     const s = store();
     const was = campaignWorldId(extensionSettings, cid);
-    const had = wid && s.worlds[wid] ? String(s.worlds[wid].campaign || '') : '';
-    const from = had && had !== cid && all.some(c => c.id === had) ? had : '';
-    const booksOfWorld = (id) => Object.keys(s.worlds).filter(k => packOf(k) === id).map(k => { const e = s.worlds[k]; return e && e.continuity && e.continuity.book ? e.continuity.book.name : ''; }).filter(Boolean);
-    // One campaign, one world: every other world that names the campaign lets it go.
-    const let_go = Object.keys(s.worlds).filter(id => id !== wid && s.worlds[id] && s.worlds[id].campaign === cid);
-    for (const id of let_go) s.worlds[id] = { ...s.worlds[id], campaign: '' };
-    if (wid) s.worlds[wid] = { ...entryOf(wid), campaign: cid };
+    if (was === wid) return { ok: true, reason: '', worldId: wid, was: '', from: '' };
+    const played = Object.keys(s.worlds).filter(id => packOf(id) !== wid && storyCampaignOf(s.worlds, id) === cid && !entryUntouched(s.worlds[id]));
+    if (played.length) return { ok: false, reason: 'has-stories', worldId: wid, was };
+    const campaigns = { ...(s.campaigns || {}) };
+    if (wid) campaigns[cid] = { world: wid }; else delete campaigns[cid];
+    s.campaigns = campaigns;
+    // The world's stories that are in no campaign join this one, with their continuity books (D189); a story of another campaign never moves.
+    const joining = wid ? storyIdsOf(s.worlds, wid).filter(id => !storyCampaignOf(s.worlds, id)) : [];
+    for (const id of joining) s.worlds[id] = { ...s.worlds[id], campaign: cid };
     saveStore({ source: 'campaign', world: wid || was });
-    // The continuity books follow their worlds (D189): best effort, a book that cannot be filed is still the world's.
     try {
         const api = books();
-        for (const id of let_go) for (const b of booksOfWorld(id)) if (typeof api.unfile === 'function') await bookStep(api.unfile(cid, b));
-        if (wid && had !== cid) for (const b of booksOfWorld(wid)) await bookStep(api.file(cid, b));
+        for (const id of joining) { const e = s.worlds[id]; const b = e && e.continuity && e.continuity.book ? e.continuity.book.name : ''; if (b) await bookStep(api.file(cid, b)); }
     } catch (e) { log('a continuity book could not be filed with its campaign', String(e && e.message || e)); }
-    log(`${cid} is attached to ${wid || 'no world'}`, { was, from });
-    return { ok: true, reason: '', worldId: wid, was: was && was !== wid ? was : '', from };
+    log(`${cid} sits in ${wid || 'no world'}`, { was, joined: joining });
+    return { ok: true, reason: '', worldId: wid, was: was && was !== wid ? was : '', from: '' };
+}
+
+/**
+ * A story moved to another campaign of its world (D238), as when a story
+ * was filed under the wrong one. The campaign must sit in the story's
+ * world, or in none (it is then put there). The story's continuity book
+ * goes with it: out of the old campaign's books, into the new one's. No
+ * other story changes.
+ * @returns {Promise<{ ok: boolean, reason: string, was?: string }>}
+ */
+export async function setStoryCampaign(storyId, campaignId) {
+    const sid = String(storyId || '').trim();
+    const cid = String(campaignId || '').trim();
+    const s = store();
+    if (!sid || !s.worlds[sid] || entryUntouched(s.worlds[sid])) return { ok: false, reason: 'no-story' };
+    if (cid && !campaignsOf(extensionSettings).some(c => c.id === cid)) return { ok: false, reason: 'no-campaign' };
+    if (ending || adopting || continuing) return { ok: false, reason: 'busy' };
+    const pack = packOf(sid);
+    const home = cid ? campaignWorldId(extensionSettings, cid) : '';
+    if (home && home !== pack) return { ok: false, reason: 'other-world', world: home };
+    const was = storyCampaignOf(s.worlds, sid);
+    if (was === cid) return { ok: true, reason: '', was };
+    s.worlds[sid] = { ...s.worlds[sid], campaign: cid };
+    if (cid && !home) s.campaigns = { ...(s.campaigns || {}), [cid]: { world: pack } };
+    saveStore({ source: 'campaign', world: sid });
+    const book = s.worlds[sid].continuity && s.worlds[sid].continuity.book ? s.worlds[sid].continuity.book.name : '';
+    if (book) {
+        try {
+            const api = books();
+            if (was && typeof api.unfile === 'function') await bookStep(api.unfile(was, book));
+            if (cid) await bookStep(api.file(cid, book));
+        } catch (e) { log('a continuity book could not be moved with its story', String(e && e.message || e)); }
+    }
+    log(`${sid} is part of ${cid || 'no campaign'}`, { was });
+    return { ok: true, reason: '', was };
 }
 
 /**
@@ -3058,8 +3128,12 @@ export async function commitAdopt({ recap = '', replace = false, continuity = nu
         const card = chatCard();
         const base = { ...entryOf(worldId) };
         if (!base.card || !cardOf(worldId)) base.card = plan.card.avatar;    // none yet, or the one it had is gone
-        // The campaign is the world's, kept under the world's own id whichever story this is (D213, D216).
-        if (plan.campaign) { if (worldId === packId) base.campaign = plan.campaign.id; else store().worlds[packId] = { ...entryOf(packId), campaign: plan.campaign.id }; }
+        // The story keeps its campaign, and the campaign sits in this world (D238); no other story or campaign is touched.
+        if (plan.campaign) {
+            base.campaign = plan.campaign.id;
+            const s = store();
+            if (!s.campaigns || !s.campaigns[plan.campaign.id]) s.campaigns = { ...(s.campaigns || {}), [plan.campaign.id]: { world: packId } };
+        }
         const r = adoptScene({ ...base, memory }, { chat: String(chatId() || ''), card: card ? card.avatar : '', recap, place: { label: facts.location || '' }, endDate: facts.date || '', endedAt: now });
         // Where the chat's people stand now and what it has left open (D188), as the panel has them.
         const cont = continuity ? applyContinuity(r.entry.continuity, continuity, { scene: ADOPTED_ID, at: now }) : r.entry.continuity;
@@ -3768,7 +3842,7 @@ export async function hubStatusLines() {
         for (const st of (stories.length ? stories : [{ id: pack, name: '' }])) {
             const card = cardOf(st.id);
             const name = stories.length > 1 ? `${worldName}, ${st.name}` : worldName;
-            out.push({ id: st.id, pack, name, card: card ? card.avatar : '', cardName: card ? card.name : '', line: hubStatusLine({ worldName: name, entry: store().worlds[st.id] || null, cardName: card ? card.name : '', sceneCards: cfg().sceneCards, campaign: campaignsOf(extensionSettings).length ? (campaignOfWorld(pack) || { name: '' }).name : undefined }) });
+            out.push({ id: st.id, pack, name, card: card ? card.avatar : '', cardName: card ? card.name : '', line: hubStatusLine({ worldName: name, entry: store().worlds[st.id] || null, cardName: card ? card.name : '', sceneCards: cfg().sceneCards, campaign: campaignsOf(extensionSettings).length ? (campaignOfWorld(st.id) || { name: '' }).name : undefined }) });
         }
     }
     return out;

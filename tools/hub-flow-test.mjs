@@ -2490,31 +2490,26 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     check('made again, the new one takes a free name; the world the campaign had is in no campaign, and is still there', again.ok && again.worldId === 'alpha-2' && again.was === 'alpha' && hub.worldOfCampaign('cA') === 'alpha-2' && hub.campaignOfWorld('alpha') === null && packsNow().includes('alpha') && worldOf('alpha').campaign === '', JSON.stringify(again));
     check('a campaign that is not there, a world that is not the player\'s: refused, nothing changed', (await hub.makeCampaignWorld('nobody')).reason === 'no-campaign' && (await hub.attachWorld('nobody', 'alpha')).reason === 'no-campaign' && (await hub.attachWorld('cA', 'nowhere')).reason === 'no-world' && (await hub.attachWorld('cA', 'blank')).reason === 'no-world' && hub.worldOfCampaign('cA') === 'alpha-2');
 
-    // Attached, taken, swapped.
+    // A world holds many campaigns (D240): putting one in a world takes nothing from another.
     const took = await hub.attachWorld('cB', 'alpha-2');
-    check('a world attached to another campaign is taken from the one it was in, which is left without a world', took.ok && took.from === 'cA' && took.was === '' && hub.worldOfCampaign('cB') === 'alpha-2' && hub.worldOfCampaign('cA') === '' && camp('cA').world === null, JSON.stringify(took));
+    check('a second campaign put in a world takes nothing from the first: both sit in it', took.ok && took.from === '' && took.was === '' && hub.worldOfCampaign('cB') === 'alpha-2' && hub.worldOfCampaign('cA') === 'alpha-2' && same(hub.worldCampaigns('alpha-2').map(c => c.id), ['cA', 'cB']) && same(worldOf('alpha-2').campaigns.map(c => c.id), ['cA', 'cB']), JSON.stringify(took));
     const back = await hub.attachWorld('cA', 'alpha');
-    check('a world in no campaign attached: nothing is taken from anyone', back.ok && back.from === '' && back.was === '' && hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cB') === 'alpha-2');
-    const swapped = await hub.attachWorld('cA', 'alpha-2');
-    check('a mix-up put right: the campaign is pointed at the other world; the one it had is in no campaign, the campaign the other was in has none', swapped.ok && swapped.was === 'alpha' && swapped.from === 'cB' && hub.worldOfCampaign('cA') === 'alpha-2' && hub.worldOfCampaign('cB') === '' && hub.campaignOfWorld('alpha') === null, JSON.stringify(swapped));
-    check('and the other way round', (await hub.attachWorld('cB', 'alpha')).ok && (await hub.attachWorld('cA', 'alpha')).from === 'cB' && (await hub.attachWorld('cB', 'alpha-2')).ok && hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cB') === 'alpha-2');
+    check('a campaign with no stories yet can be moved to another world: the other campaign stays where it is', back.ok && back.from === '' && back.was === 'alpha-2' && hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cB') === 'alpha-2' && same(hub.worldCampaigns('alpha-2').map(c => c.id), ['cB']));
     const same1 = await hub.attachWorld('cA', 'alpha');
-    check('attached to the world it has: nothing moves', same1.ok && same1.was === '' && same1.from === '' && hub.worldOfCampaign('cA') === 'alpha');
-    // From before one campaign had one world: a second world that names the campaign lets it go when the campaign's world is set.
-    extensionSettings.hub.worlds.cardland = { ...extensionSettings.hub.worlds.cardland, campaign: 'cA' };
-    await hub.attachWorld('cA', 'alpha');
-    check('one campaign, one world: another world that named the campaign lets it go', extensionSettings.hub.worlds.cardland.campaign === '' && hub.worldOfCampaign('cA') === 'alpha');
+    check('put in the world it is in: nothing moves', same1.ok && same1.was === '' && same1.from === '' && hub.worldOfCampaign('cA') === 'alpha');
 
-    // The continuity book goes with its world.
+    // A story in no campaign joins the campaign put in its world, with its continuity book; leaving moves no book.
     extensionSettings.hub.worlds.alpha = { ...extensionSettings.hub.worlds.alpha, continuity: { people: [], threads: [], seq: 0, book: { name: 'Alpha - Scenes Continuity', people: {}, threads: null } } };
-    lb.campaigns.cA.books = ['Alpha lore', 'Alpha - Scenes Continuity'];
+    lb.campaigns.cA.books = ['Alpha lore'];
     filed.length = 0;
+    unfiled.length = 0;
     const gone = await hub.attachWorld('cA', '');
-    check('a campaign left without a world: its world keeps everything, and its continuity book is taken out of the campaign\'s books', gone.ok && gone.was === 'alpha' && hub.worldOfCampaign('cA') === '' && hub.worldEntry('alpha').continuity.book.name === 'Alpha - Scenes Continuity' && same(unfiled, [['cA', 'Alpha - Scenes Continuity']]) && same(lb.campaigns.cA.books, ['Alpha lore']), JSON.stringify([gone, unfiled, lb.campaigns.cA.books]));
+    check('a campaign with no stories taken out of its world: the world keeps everything, and no book is taken out', gone.ok && gone.was === 'alpha' && hub.worldOfCampaign('cA') === '' && hub.worldEntry('alpha').continuity.book.name === 'Alpha - Scenes Continuity' && same(unfiled, []) && same(lb.campaigns.cA.books, ['Alpha lore']), JSON.stringify([gone, unfiled, lb.campaigns.cA.books]));
     const rejoined = await hub.attachWorld('cC', 'alpha');
-    check('attached to a campaign, its continuity book is filed with that campaign\'s books', rejoined.ok && same(filed, [['cC', 'Alpha - Scenes Continuity']]) && lb.campaigns.cC.books.includes('Alpha - Scenes Continuity'), JSON.stringify(filed));
+    check('a campaign put in a world whose stories are in none: nothing played there yet, so no story joins and no book is filed', rejoined.ok && same(filed, []) && hub.worldOfCampaign('cC') === 'alpha', JSON.stringify(filed));
+    await hub.attachWorld('cC', '');
     await hub.attachWorld('cA', 'alpha');
-    check('(back with Alpha: Gamma has no world again)', hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cC') === '' && filed[filed.length - 1][0] === 'cA');
+    check('(Alpha sits in its world again; Gamma in none)', hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cC') === '');
 
     // A new chat's world (D216): the blank one, whatever campaign is on; a chat is put into a world by hand.
     lw.__setNewChatWorld(null);
@@ -2532,7 +2527,7 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
 
     // Play as scenes: the campaign decides the world.
     const theirs = hub.scenesPlan();
-    check('a chat of another campaign\'s world is not played into this one: it says whose world it is', theirs.ok === false && theirs.reason === 'other-campaign' && same(theirs.theirs, { id: 'cA', name: 'Alpha' }) && theirs.world.id === 'alpha' && theirs.campaign.id === 'cB', JSON.stringify(theirs));
+    check('a chat of a world the campaign does not sit in is not played into it: it names the campaign\'s own world', theirs.ok === false && theirs.reason === 'other-world' && same(theirs.other, { id: 'alpha-2', name: 'Alpha' }) && theirs.world.id === 'alpha' && theirs.campaign.id === 'cB', JSON.stringify(theirs));
     lb.activeCampaignId = 'cA';
     const own = hub.scenesPlan();
     check('with its own campaign on it is: the campaign\'s world, nothing made', own.ok && own.world.id === 'alpha' && own.world.made === false && own.campaign.id === 'cA' && own.replaces === false, JSON.stringify(own));
@@ -2543,8 +2538,28 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     const joins = hub.scenesPlan();
     check('while the campaign has no world: the chat\'s own world becomes the campaign\'s', joins.ok && joins.world.id === 'alpha' && joins.world.made === false && joins.campaign.id === 'cC', JSON.stringify(joins));
     const taken = await hub.commitAdopt({ recap: 'The story so far.' });
-    check('played as scenes, the world is attached to the campaign that was on', taken.ok && taken.worldId === 'alpha' && hub.worldOfCampaign('cC') === 'alpha' && same(hub.campaignOfWorld('alpha'), { id: 'cC', name: 'Gamma' }), JSON.stringify([taken.ok, taken.reason, hub.worldOfCampaign('cC')]));
-    await hub.attachWorld('cC', '');
+    check('played as scenes, the story is the campaign\'s and the campaign sits in the world', taken.ok && taken.worldId === 'alpha' && hub.worldOfCampaign('cC') === 'alpha' && same(hub.campaignOfWorld('alpha'), { id: 'cC', name: 'Gamma' }) && same(hub.campaignStories('cC'), ['alpha']), JSON.stringify([taken.ok, taken.reason, hub.worldOfCampaign('cC')]));
+    // A story filed under the wrong campaign is moved to another of its world, with its continuity book (D238).
+    extensionSettings.hub.worlds.alpha = { ...extensionSettings.hub.worlds.alpha, continuity: { ...(extensionSettings.hub.worlds.alpha.continuity || { people: [], threads: [], seq: 0 }), book: { name: 'Alpha - Scenes Continuity', people: {}, threads: null } } };
+    lb.campaigns.cC.books = ['Alpha - Scenes Continuity'];
+    filed.length = 0;
+    unfiled.length = 0;
+    const toB = await hub.setStoryCampaign('alpha', 'cB');
+    check('a story cannot be moved to a campaign that sits in another world', toB.reason === 'other-world' && hub.campaignOfWorld('alpha').id === 'cC', JSON.stringify(toB));
+    lb.campaigns.cF = { id: 'cF', name: 'Phi', books: [] };
+    const toF = await hub.setStoryCampaign('alpha', 'cF');
+    check('moved to a campaign in no world: the story is its, the campaign sits in the story\'s world, and the book goes with it', toF.ok && toF.was === 'cC' && hub.campaignOfWorld('alpha').id === 'cF' && hub.worldOfCampaign('cF') === 'alpha' && hub.worldOfCampaign('cC') === 'alpha' && same(unfiled, [['cC', 'Alpha - Scenes Continuity']]) && same(filed, [['cF', 'Alpha - Scenes Continuity']]), JSON.stringify([toF, unfiled, filed]));
+    check('a story that is not one is not moved', (await hub.setStoryCampaign('nowhere', 'cC')).reason === 'no-story' && (await hub.setStoryCampaign('alpha', 'nobody')).reason === 'no-campaign');
+    await hub.setStoryCampaign('alpha', 'cC');
+    delete lb.campaigns.cF;
+    delete extensionSettings.hub.campaigns.cF;
+    const stuck = await hub.attachWorld('cC', '');
+    const moved = await hub.attachWorld('cC', 'alpha-2');
+    check('a campaign with a story in its world is never moved out of it: refused, nothing changes', stuck.reason === 'has-stories' && moved.reason === 'has-stories' && hub.worldOfCampaign('cC') === 'alpha' && hub.campaignOfWorld('alpha').id === 'cC', JSON.stringify([stuck, moved]));
+    // Another campaign, with no world yet, for what follows.
+    lb.campaigns.cE = { id: 'cE', name: 'Epsilon', books: [] };
+    lb.campaignOrder.push('cE');
+    lb.activeCampaignId = 'cE';
     // (The card of the chat just taken narrates that world now: one card, one world. Another card's chat.)
     ctxTarget.characters.push({ name: 'Drifter', avatar: 'Drifter.png', chat: 'Drifter - plain' });
     ctxTarget.characterId = at('Drifter.png');
@@ -2552,7 +2567,7 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     files.set('Drifter - a blank one', { header: { chat_metadata: {} }, messages: [], avatar: 'Drifter.png', chName: 'Drifter' });
     await openPlain('Drifter - a blank one');
     const fresh = hub.scenesPlan();
-    check('a chat with no world of the player\'s, in a campaign with none: a new world named after the campaign, under a free name', fresh.ok && fresh.world.made === true && fresh.world.name === 'Gamma' && fresh.world.id === 'gamma' && fresh.campaign.id === 'cC', JSON.stringify(fresh));
+    check('a chat with no world of the player\'s, in a campaign with none: a new world named after the campaign, under a free name', fresh.ok && fresh.world.made === true && fresh.world.name === 'Epsilon' && fresh.world.id === 'epsilon' && fresh.campaign.id === 'cE', JSON.stringify(fresh));
     // A chat on a card that narrates another world (D214): with a card for every scene it is taken all the same.
     ctxTarget.characterId = at('Teller.png');
     ctxTarget.name2 = 'Teller';
@@ -2567,7 +2582,6 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     const takenBound = await hub.commitAdopt({ recap: 'So far.' });
     const gw = takenBound.ok ? hub.worldEntry(takenBound.worldId) : null;
     check('taken: the new world has no narrator card of its own, the card stays the other world\'s, and the chat is kept as scene 0 on its own card', takenBound.ok && takenBound.sceneCards === true && gw.card === '' && hub.worldEntry('cardland').card === 'Teller.png' && gw.scenes[0].id === 's0' && gw.scenes[0].card === 'Teller.png' && hub.startPlanFor(takenBound.worldId).ok && hub.startPlanFor(takenBound.worldId).newCard === true, JSON.stringify([takenBound.ok, takenBound.reason, gw && gw.card, gw && gw.scenes[0]]));
-    await hub.attachWorld('cC', '');
     await hub.attachWorld('cA', 'alpha');
     await hub.attachWorld('cB', 'alpha-2');
     lb.activeCampaignId = 'cA';
@@ -2588,8 +2602,8 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     check('with a campaign on, the scene to go back to is its world\'s', hub.sceneAway().worldId === 'alpha' && hub.sceneMenu().worldId === 'alpha');
     lb.activeCampaignId = 'cB';
     check('with the other campaign on, the other world\'s', hub.sceneAway().worldId === 'alpha-2' && hub.sceneMenu().worldId === 'alpha-2');
-    lb.activeCampaignId = 'cC';
-    check('a campaign with no world has no scene to go back to: another campaign\'s scene is not its own', hub.sceneAway() === null && hub.sceneMenu() === null);
+    lb.activeCampaignId = 'cE';
+    check('a campaign whose world has no scene being played has none to go back to: another world\'s scene is not its own', hub.sceneAway() === null && hub.sceneMenu() === null);
     lb.activeCampaignId = null;
     check('with no campaign on, the scene started last, as before', hub.sceneAway().worldId === 'alpha-2');
     await openFile(fileA);
@@ -2608,9 +2622,9 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     extensionSettings.liveWorld.customPacks.loose = JSON.stringify({ ...example, id: 'loose', name: 'Looseland' });
     const mk = await hub.makeCampaign('  Delta  ', { worldId: 'loose' });
     check('a campaign made with a world: made in the Lore Library, the world attached, and switched to', mk.ok && mk.id === 'c_delta' && mk.name === 'Delta' && hub.campaignNow().id === 'c_delta' && hub.worldOfCampaign('c_delta') === 'loose' && same(hub.campaignOfWorld('loose'), { id: 'c_delta', name: 'Delta' }), JSON.stringify(mk));
-    check('one with no name, or the name of one there is, is not made', (await hub.makeCampaign('   ')).reason === 'no-name' && (await hub.makeCampaign('alpha')).reason === 'taken' && Object.keys(lb.campaigns).length === 4);
+    check('one with no name, or the name of one there is, is not made', (await hub.makeCampaign('   ')).reason === 'no-name' && (await hub.makeCampaign('alpha')).reason === 'taken' && Object.keys(lb.campaigns).length === 5);
     const lines = await hub.hubStatusLines();
-    check('the status lines say whose world each is', lines.find(l => l.id === 'alpha').line.startsWith('Alpha (Alpha\'s world): ') && lines.find(l => l.id === 'loose').line.startsWith('Looseland (Delta\'s world): ') && lines.find(l => l.id === 'cardland').line.startsWith('Cardland (in no campaign): '), JSON.stringify(lines.map(l => l.line.slice(0, 40))));
+    check('the status lines say which campaign each story is in', lines.find(l => l.id === 'alpha').line.includes('(Gamma): ') && lines.find(l => l.id === 'loose').line.startsWith('Looseland (Delta): ') && lines.find(l => l.id === 'cardland').line.startsWith('Cardland (in no campaign): '), JSON.stringify(lines.map(l => l.line.slice(0, 40))));
     // The Lore Library switched off: no campaign decides anything.
     lb.enabled = false;
     check('with the Lore Library off no campaign decides the world: none is on, and the scene to go back to is the one started last, as before', hub.campaignsDecide() === false && hub.campaignNow() === null && (await (async () => { await openPlain('Wanderer - library off'); return hub.sceneAway(); })()).worldId === 'alpha-2' && lw.getWorldState().pack === (extensionSettings.liveWorld.pack || 'blank'), JSON.stringify([hub.campaignsDecide(), hub.campaignNow(), lw.getWorldState().pack]));

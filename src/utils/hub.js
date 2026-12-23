@@ -353,7 +353,7 @@ export function normalizeWorldEntry(raw) {
     const e = emptyWorldEntry();
     e.card = clean(r.card, 200);
     e.name = clean(r.name, 80);            // the story's own name (D216); '' for one named after where it began
-    e.campaign = clean(r.campaign, 80);    // the Lore Library campaign this world is the scenes of (D172); '' for a world of its own
+    e.campaign = clean(r.campaign, 80);    // the Lore Library campaign this story is part of (D172, D238: kept on each story); '' for none
     e.style = normalizeStyle(r.style);     // the phrases held against the next scenes (D179)
     e.continuity = normalizeContinuity(r.continuity);    // where each person stands now, and the threads left open (D188)
     e.plot = clean(r.plot, MAX_PLOT);      // the overarching plot: the story so far and where it is heading, as the last End left it (D236)
@@ -374,7 +374,9 @@ export function normalizeWorldEntry(raw) {
 /** extensionSettings.hub made safe: the rules and every world's entry. */
 export function normalizeHub(raw) {
     const r = isObj(raw) ? raw : {};
-    const out = { v: 1, ...hubConfig({ hub: r }), worlds: {}, maps: {}, news: {} };
+    const out = { v: 1, ...hubConfig({ hub: r }), worlds: {}, maps: {}, news: {}, campaigns: {}, campaignsCarried: r.campaignsCarried === 1 ? 1 : 0 };
+    // The world each campaign sits in (D238), by the campaign's id: a world holds many campaigns, a campaign sits in one world.
+    if (isObj(r.campaigns)) for (const [id, c] of Object.entries(r.campaigns)) { const k = clean(id, 80); const w = isObj(c) ? clean(c.world, 60) : ''; if (k && w) out.campaigns[k] = { world: w }; }
     if (isObj(r.worlds)) for (const [id, w] of Object.entries(r.worlds)) { const k = clean(id, 70); if (k) out.worlds[k] = normalizeWorldEntry(w); }    // a story's id is its world's and a number (D216)
     // A world's one map (D217), by the world's id: shared by its stories and by every chat of it.
     if (isObj(r.maps)) for (const [id, b] of Object.entries(r.maps)) { const k = clean(id, 60); if (k && isObj(b)) out.maps[k] = normalizeBook(b); }
@@ -1717,7 +1719,7 @@ export function lastRecaps(entry, count = 2) {
 /** One line for the hub's foot and the Settings status (D128). */
 export function hubStatusLine({ worldName = '', entry = null, cardName = '', sceneCards = false, campaign } = {}) {
     // With the campaign it is attached to (D213), where the caller says which: '' is a world in no campaign.
-    const whose = campaign === undefined ? '' : clean(campaign, 80) ? ` (${clean(campaign, 80)}'s world)` : ' (in no campaign)';
+    const whose = campaign === undefined ? '' : clean(campaign, 80) ? ` (${clean(campaign, 80)})` : ' (in no campaign)';
     const name = `${clean(worldName, 80) || 'This world'}${whose}`;
     // With a card made for every scene (D209) a world needs none of its own to be played.
     if (!sceneCards && (!entry || !entry.card)) return `${name}: no narrator card yet; pick one to play it from the hub.`;
@@ -1868,9 +1870,8 @@ export function describeDirection(read) {
 // A story is an entry of the hub's store, as a world's one memory was.
 // The first story of a world is kept under the world's own id, so that
 // everything made before stories is a first story as it stands; the
-// ones after it under the world's id, a `~` and a number. The world's
-// campaign is kept on the entry under the world's own id, whichever
-// story that is.
+// ones after it under the world's id, a `~` and a number. Each story
+// keeps the campaign it is part of on its own entry (D238).
 
 export const STORY_SEP = '~';    // never in a world's id (letters, digits and hyphens)
 
@@ -2015,12 +2016,13 @@ export function storiesOf(worlds, packId, cardName = null) {
     });
 }
 
-// ─── A campaign's world (D213) ──────────────────────────────────────────
+// ─── A campaign's world (D213, D238) ────────────────────────────────────
 //
 // The Lore Library's active campaign decides the world, as it decides which
-// version of a character is in play: one campaign, one world. The link is
-// kept on the world's entry in the hub (`campaign`), so a world carries its
-// campaign with its scenes and its memory.
+// version of a character is in play. A world holds many campaigns; a
+// campaign sits in one world (`hub.campaigns`), and each story keeps the
+// campaign it is part of on its own entry (`campaign`). Nothing a campaign
+// does takes another campaign out of its world.
 
 /** The player's own worlds, id → name, as the World Builder keeps them (the blank world and the template are no one's). */
 export function ownWorlds(settings) {
@@ -2035,22 +2037,88 @@ export function ownWorlds(settings) {
     return out;
 }
 
-const hubWorldsOf = (settings) => (settings && isObj(settings.hub) && isObj(settings.hub.worlds) ? settings.hub.worlds : {});
+/** Of several worlds, the one most played (scenes, then the last played, then by id). */
+function mostPlayed(worlds, ids) {
+    const weight = (w) => { const s = storyIdsOf(worlds, w); return [s.reduce((n, sid) => n + worlds[sid].scenes.length, 0), s.reduce((m, sid) => Math.max(m, storyPlayedAt(worlds[sid])), 0)]; };
+    return ids.slice().sort((a, b) => { const x = weight(a); const y = weight(b); return (y[0] - x[0]) || (y[1] - x[1]) || a.localeCompare(b); })[0] || '';
+}
 
 /**
- * The world a campaign is attached to; '' when it has none. One campaign,
- * one world: where several worlds name the same campaign (from before
- * that held), the one most played is its world.
+ * The carry-over to one world, many campaigns (D238). Before it, a world
+ * held one campaign, kept on the entry under the world's own id, and every
+ * story of the world was that campaign's. After it, each story keeps its
+ * own campaign, and `campaigns` says which world each campaign sits in.
+ *
+ * Only fills what is blank: a story that already names a campaign keeps
+ * it, and a campaign already given a world keeps that one. Done once
+ * (`campaignsCarried`), so running it again changes nothing. Nothing is
+ * taken away. `before` is what the links were, to put back by hand.
+ * @returns {{ hub: object, changed: boolean, before: { worlds: Object<string,string>, campaigns: object }|null }}
+ */
+export function carryCampaigns(raw) {
+    const hub = isObj(raw) ? raw : {};
+    if (hub.campaignsCarried === 1) return { hub, changed: false, before: null };
+    const worlds = isObj(hub.worlds) ? hub.worlds : {};
+    const campaigns = isObj(hub.campaigns) ? { ...hub.campaigns } : {};
+    const before = { worlds: {}, campaigns: JSON.parse(JSON.stringify(campaigns)) };
+    for (const [id, e] of Object.entries(worlds)) if (isObj(e) && e.campaign) before.worlds[id] = String(e.campaign);
+    const out = { ...worlds };
+    // A campaign's world: the world whose own entry names it; of several (from before one campaign, one world), the most played.
+    const byCampaign = {};
+    for (const [id, e] of Object.entries(worlds)) if (packOf(id) === id && isObj(e) && typeof e.campaign === 'string' && e.campaign) (byCampaign[e.campaign] = byCampaign[e.campaign] || []).push(id);
+    for (const [cid, ids] of Object.entries(byCampaign)) if (!isObj(campaigns[cid]) || !campaigns[cid].world) campaigns[cid] = { world: mostPlayed(worlds, ids) };
+    // Each story of a world with a campaign takes that campaign, unless it names one already.
+    for (const [id, e] of Object.entries(worlds)) {
+        const pack = packOf(id);
+        if (id === pack || !isObj(e) || e.campaign) continue;
+        const head = worlds[pack];
+        if (isObj(head) && typeof head.campaign === 'string' && head.campaign) out[id] = { ...e, campaign: head.campaign };
+    }
+    return { hub: { ...hub, worlds: out, campaigns, campaignsCarried: 1 }, changed: true, before };
+}
+
+/** The settings' hub as it is after the carry-over (D238): what every reader below goes by, so a hub not carried over yet reads the same. */
+function carriedHub(settings) {
+    return carryCampaigns(settings && isObj(settings.hub) ? settings.hub : {}).hub;
+}
+
+/** The campaign a story is part of (D238); '' for none. */
+export function storyCampaignOf(worlds, storyId) {
+    const e = isObj(worlds) ? worlds[String(storyId || '')] : null;
+    return isObj(e) && typeof e.campaign === 'string' ? e.campaign : '';
+}
+
+/**
+ * The world a campaign sits in; '' when it has none (D238): the one the
+ * hub names for it, else the world of its stories (the most played of
+ * them). Only a world that is still the player's counts.
  */
 export function campaignWorldId(settings, campaignId) {
     const id = String(campaignId || '').trim();
     if (!id) return '';
     const own = ownWorlds(settings);
-    const worlds = hubWorldsOf(settings);
-    const hits = Object.keys(worlds).filter(w => own[w] !== undefined && isObj(worlds[w]) && worlds[w].campaign === id);
-    if (hits.length < 2) return hits[0] || '';
-    const weight = (w) => { const ids = storyIdsOf(worlds, w); return [ids.reduce((n, sid) => n + worlds[sid].scenes.length, 0), ids.reduce((m, sid) => Math.max(m, storyPlayedAt(worlds[sid])), 0)]; };
-    return hits.sort((a, b) => { const x = weight(a); const y = weight(b); return (y[0] - x[0]) || (y[1] - x[1]) || a.localeCompare(b); })[0];
+    const hub = carriedHub(settings);
+    const named = isObj(hub.campaigns) && isObj(hub.campaigns[id]) ? String(hub.campaigns[id].world || '') : '';
+    if (named && own[named] !== undefined) return named;
+    const worlds = isObj(hub.worlds) ? hub.worlds : {};
+    const packs = [...new Set(Object.keys(worlds).filter(k => isObj(worlds[k]) && worlds[k].campaign === id).map(packOf))].filter(w => own[w] !== undefined);
+    return packs.length < 2 ? packs[0] || '' : mostPlayed(worlds, packs);
+}
+
+/** The campaigns that sit in a world (D238), in the Lore Library's order: [{ id, name }]. A campaign the Lore Library no longer has is left out. */
+export function campaignsInWorld(settings, packId) {
+    const pack = String(packId || '');
+    if (!pack) return [];
+    return campaignsOf(settings).filter(c => campaignWorldId(settings, c.id) === pack);
+}
+
+/** The stories of a world that are part of a campaign (D238), in the order they were begun. */
+export function campaignStoryIds(settings, campaignId) {
+    const id = String(campaignId || '');
+    const pack = campaignWorldId(settings, id);
+    if (!id || !pack) return [];
+    const worlds = carriedHub(settings).worlds || {};
+    return storyIdsOf(worlds, pack).filter(sid => storyCampaignOf(worlds, sid) === id);
 }
 
 /** Whether the Lore Library is switched on (it is unless switched off): with it off there are no campaigns to follow, and a world is the chat's own, as before. */
@@ -2081,22 +2149,20 @@ export function activeCampaignWorldId(settings) {
 }
 
 /**
- * Every world of the player's with the campaign it is attached to, for the
- * list a campaign's world is chosen from: by name. A world several entries
- * make the same campaign's counts as that campaign's only where it is the
- * one the campaign uses.
- * @returns {{ id: string, name: string, campaign: string, campaignName: string, scenes: number }[]}
+ * Every world of the player's with the campaigns that sit in it (D238),
+ * by name. `campaign` is the first of them (the one its first story is
+ * part of, when that one sits here), kept for the screens that show one.
+ * @returns {{ id: string, name: string, campaign: string, campaignName: string, campaigns: { id: string, name: string }[], scenes: number, stories: number }[]}
  */
 export function worldsByCampaign(settings) {
     const own = ownWorlds(settings);
-    const worlds = hubWorldsOf(settings);
-    const names = Object.fromEntries(campaignsOf(settings).map(c => [c.id, c.name]));
+    const worlds = carriedHub(settings).worlds || {};
     return Object.keys(own).map(id => {
-        const e = isObj(worlds[id]) ? worlds[id] : null;
-        const named = e && typeof e.campaign === 'string' && names[e.campaign] !== undefined ? e.campaign : '';
-        const campaign = named && campaignWorldId(settings, named) === id ? named : '';
+        const campaigns = campaignsInWorld(settings, id);
+        const head = storyCampaignOf(worlds, id);
+        const first = campaigns.find(c => c.id === head) || campaigns[0] || null;
         const stories = storyIdsOf(worlds, id);
-        return { id, name: own[id], campaign, campaignName: campaign ? names[campaign] : '', scenes: stories.reduce((n, sid) => n + worlds[sid].scenes.filter(x => isObj(x) && x.id !== ADOPTED_ID).length, 0), stories: stories.length };
+        return { id, name: own[id], campaign: first ? first.id : '', campaignName: first ? first.name : '', campaigns, scenes: stories.reduce((n, sid) => n + worlds[sid].scenes.filter(x => isObj(x) && x.id !== ADOPTED_ID).length, 0), stories: stories.length };
     }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 

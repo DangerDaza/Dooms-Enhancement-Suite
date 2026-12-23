@@ -649,14 +649,14 @@ console.log('\na campaign\'s world (D213)');
     check('played as much: the one remembered last', campaignWorldId(tie, 'c_eld') === 'redward');
     const list = worldsByCampaign(settings);
     check('every world of the player\'s with its campaign, by name; the chat it began from is no scene of it', same(list, [
-        { id: 'nightcity', name: 'Night City', campaign: 'c_nc', campaignName: 'Nightcity', scenes: 0, stories: 0 },
-        { id: 'redward', name: 'Redward', campaign: '', campaignName: '', scenes: 1, stories: 1 },
-        { id: 'spare', name: 'spare', campaign: '', campaignName: '', scenes: 0, stories: 0 },
-        { id: 'the-eld', name: 'The Eld', campaign: 'c_eld', campaignName: 'Eld', scenes: 2, stories: 1 },
+        { id: 'nightcity', name: 'Night City', campaign: 'c_nc', campaignName: 'Nightcity', campaigns: [{ id: 'c_nc', name: 'Nightcity' }], scenes: 0, stories: 0 },
+        { id: 'redward', name: 'Redward', campaign: '', campaignName: '', campaigns: [], scenes: 1, stories: 1 },
+        { id: 'spare', name: 'spare', campaign: '', campaignName: '', campaigns: [], scenes: 0, stories: 0 },
+        { id: 'the-eld', name: 'The Eld', campaign: 'c_eld', campaignName: 'Eld', campaigns: [{ id: 'c_eld', name: 'Eld' }], scenes: 2, stories: 1 },
     ]), JSON.stringify(list));
     check('of two worlds that name one campaign only the one it uses is said to be its world', same(worldsByCampaign(two).filter(w => w.campaign === 'c_eld').map(w => w.id), ['the-eld']));
     check('a world whose campaign is gone is in no campaign', worldsByCampaign({ ...settings, lorebook: { ...settings.lorebook, campaigns: { c_eld: settings.lorebook.campaigns.c_eld } } }).find(w => w.id === 'nightcity').campaign === '');
-    check('the status line says whose world it is where it is told; untold, the line is as it was', hubStatusLine({ worldName: 'The Eld', entry: null, sceneCards: true, campaign: 'Eld' }).startsWith('The Eld (Eld\'s world): ') && hubStatusLine({ worldName: 'Redward', entry: null, sceneCards: true, campaign: '' }).startsWith('Redward (in no campaign): ') && hubStatusLine({ worldName: 'The Eld', entry: null, sceneCards: true }).startsWith('The Eld: '));
+    check('the status line says which campaign it is in where it is told; untold, the line is as it was', hubStatusLine({ worldName: 'The Eld', entry: null, sceneCards: true, campaign: 'Eld' }).startsWith('The Eld (Eld): ') && hubStatusLine({ worldName: 'Redward', entry: null, sceneCards: true, campaign: '' }).startsWith('Redward (in no campaign): ') && hubStatusLine({ worldName: 'The Eld', entry: null, sceneCards: true }).startsWith('The Eld: '));
 }
 
 console.log('\na world\'s stories (D216)');
@@ -687,7 +687,7 @@ console.log('\na world\'s stories (D216)');
     const hub = normalizeHub({ worlds: { [`${'w'.repeat(60)}~12`]: {} } });
     check('a story of a world with the longest id there can be is kept under its own id, and a scene\'s mark names it whole', Object.keys(hub.worlds)[0] === `${'w'.repeat(60)}~12` && readMark({ [HUB_META_KEY]: hubMark({ world: `${'w'.repeat(60)}~12`, scene: 's1' }) }).world === `${'w'.repeat(60)}~12`);
     const settings = { liveWorld: { customPacks: { 'night-city': '{"name":"Night City"}' } }, lorebook: { campaigns: { c1: { name: 'Nightcity' } }, campaignOrder: ['c1'] }, hub: { worlds } };
-    check('a world is listed with the scenes of all its stories and how many stories it has; its campaign is the one kept under its own id', same(worldsByCampaign(settings), [{ id: 'night-city', name: 'Night City', campaign: 'c1', campaignName: 'Nightcity', scenes: 2, stories: 3 }]) && campaignWorldId(settings, 'c1') === 'night-city', JSON.stringify(worldsByCampaign(settings)));
+    check('a world is listed with the scenes of all its stories and how many stories it has; its campaign is the one its first story is part of', same(worldsByCampaign(settings), [{ id: 'night-city', name: 'Night City', campaign: 'c1', campaignName: 'Nightcity', campaigns: [{ id: 'c1', name: 'Nightcity' }], scenes: 2, stories: 3 }]) && campaignWorldId(settings, 'c1') === 'night-city', JSON.stringify(worldsByCampaign(settings)));
 }
 
 console.log('\nwhat the player says happens next: the main word on a scene (D218)');
