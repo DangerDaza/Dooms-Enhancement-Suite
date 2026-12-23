@@ -48,6 +48,7 @@ import { makeGestures, normalizeGesturePrefs } from './gestures.js';
 import { makeClearView } from './clearView.js';
 import { makePhoneBack, sillyTavernBack } from './phoneBack.js';
 import { makePanels } from './panels.js';
+import { makeVoiceTool } from './voiceTool.js';
 import { normalizePanels } from './panelPrefs.js';
 
 const LOG = '[Doom Scroll]';
@@ -178,8 +179,9 @@ export function initDoomScroll() {
         pages: sidePages,
         play: { current: () => ({ library: libraryFromDes() }) },
         place: {
-            get: () => { try { const v = localStorage.getItem('ds-cast-open'); return v === null ? null : v === '1'; } catch (e) { return null; } },
-            set: (v) => { try { localStorage.setItem('ds-cast-open', v ? '1' : '0'); } catch (e) { /* no storage */ } },
+            // Always shown: the button that folded it was in the bar over the chat, which is gone (Dazia, 23 Dec 2026)
+            get: () => true,
+            set: () => {},
         },
     });
 
@@ -197,7 +199,7 @@ export function initDoomScroll() {
 
     const view = makeChapterView({
         st,
-        tools: [panels, castView, extras],
+        tools: [panels, castView, extras, makeVoiceTool({})],    // makeVoiceTool: DES's Voices, a Read aloud button on each message
         look: { get: () => doomScrollSettings().look, set: (v) => { doomScrollSettings().look = normalizeLook(v); saveSettings(); } },
         ownScreen: () => ownScreen(),
     });
@@ -235,6 +237,16 @@ export function initDoomScroll() {
     /** The view's buttons, forms and switches are handed to it from one set of listeners on the root (as DWE's app does). */
     function wire(root) {
         if (root.dataset.wired) return;
+        // A speaker's picture that can't be loaded shows their first letter instead of an empty box
+        root.addEventListener('error', (e) => {
+            const img = e.target;
+            if (!img || img.tagName !== 'IMG' || !img.parentElement || !img.parentElement.classList.contains('ds-row-pic')) return;
+            const letter = document.createElement('span');
+            letter.className = 'ds-row-letter';
+            letter.setAttribute('aria-hidden', 'true');
+            letter.textContent = img.dataset.initial || '';
+            img.replaceWith(letter);
+        }, true);
         root.addEventListener('click', (e) => {
             const btn = e.target.closest('[data-action]');
             if (!btn || btn.tagName === 'FORM') return;

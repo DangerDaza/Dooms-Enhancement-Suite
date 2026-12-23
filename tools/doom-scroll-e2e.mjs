@@ -52,9 +52,10 @@ function standIn() {
         req.on('end', async () => {
             if (req.url.endsWith('/models')) { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ data: [{ id: 'mock' }] })); return; }
             state.requests++;
-            if (state.fail) { const f = state.fail; state.fail = null; res.writeHead(f.status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: f.message } })); return; }
             let asked = {};
             try { asked = JSON.parse(body || '{}'); } catch { /* not JSON */ }
+            // only a chat reply fails on request: DES's tracker request apart must not take the error meant for it
+            if (state.fail && asked.stream) { const f = state.fail; state.fail = null; res.writeHead(f.status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: { message: f.message } })); return; }
             if (!asked.stream) {    // a request outside the chat (DES asking for its tracker data apart): answered apart, never taking a queued reply
                 res.writeHead(200, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: state.aside || '' } }] }));
@@ -257,6 +258,17 @@ async function main() {
         assert.ok(headerShown >= 1, 'the scene header is under the newest reply');
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-extras.png') });
         console.log('ok  DES extras: a roll\'s box and the scene header');
+
+        // Read aloud: with DES's Voices on, each message carries the Read aloud button.
+        await page.evaluate(async (b) => {
+            const { extensionSettings } = await import(`${b}/core/state.js`);
+            extensionSettings.voices = { ...(extensionSettings.voices || {}), enabled: true };
+            window.dispatchEvent(new CustomEvent('dooms:dice-changed'));    // anything that has the messages looked at again
+        }, base);
+        await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-voice[data-action="voice-read"]', { timeout: 5000 });
+        await page.evaluate(async (b) => { const { extensionSettings } = await import(`${b}/core/state.js`); extensionSettings.voices.enabled = false; window.dispatchEvent(new CustomEvent('dooms:dice-changed')); }, base);
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-voice'), null, { timeout: 5000 });
+        console.log('ok  read aloud: the button is there while Voices are on, and gone when off');
 
         // The Doom button's menu: to SillyTavern's own chat, and back.
         await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
