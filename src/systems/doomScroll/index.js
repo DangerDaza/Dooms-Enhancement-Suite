@@ -81,6 +81,8 @@ const SWIPES_ON = '#ds-root .ds-ch-scroll, #ds-root .ds-ch-head, #ds-root .ds-cv
 const NOT_ON = '.ds-cv-sheet, .ds-ch-drawer, .ds-ch-options, [role="dialog"]';
 /** Where a swipe up for the Doom button's menu may start: the strip at the bottom (the row of faces, the message box's surround). */
 const RISES_ON = '#ds-root .ds-cv:not(.ds-side), #ds-root .ds-ch-compose';
+/** And how tall the strip at the very bottom of the screen is, in CSS pixels, from which a swipe up counts whatever it starts on. */
+const RISE_STRIP = 160;
 /** A tap's own late click lands up to most of a second after the finger is up: the Doom button's menu opens after it, or that click would shut it again. */
 const OPEN_AFTER_MS = 450;
 const QUIET_MS = 600;
@@ -328,9 +330,13 @@ export function initDoomScroll() {
             knock: (point) => isDoomScrollOn() && clearView.knock(point),
             // A swipe up from the bottom strip (the row of faces, around the message box) opens the Doom button's menu
             // (Dazia, 23 Dec 2026: "a swipe up from the bottom to open the d menu fly out")
-            up(target) {
+            up(target, from) {
                 if (!view.mounted() || sidePages.which() || !target || typeof target.closest !== 'function') return;
-                if (!target.closest(RISES_ON) || target.closest(NOT_ON)) return;
+                if (!target.closest('#ds-root') || target.closest(NOT_ON)) return;
+                // from the bottom of the screen, whatever is there (Dazia: "change the swipe up to be just on the screen"),
+                // or from the strip of faces and the message box's surround a little higher up
+                const low = from && from.y >= window.innerHeight - RISE_STRIP;
+                if (!low && !target.closest(RISES_ON)) return;
                 fabMenu.openSoon();
             },
             swipe(dir, target) {
