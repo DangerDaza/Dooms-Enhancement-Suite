@@ -106,6 +106,8 @@ export function applyTheme() {
     // The UI setup lives on <body>, independent of any panel existing, and
     // re-reads the palette here so a theme change recolours it.
     try { applyUiSetup(); } catch (e) { console.error('[Dooms Tracker] applyUiSetup failed:', e); }
+    // Doom Scroll (src/systems/doomScroll/) wears the theme too, and repaints when told.
+    try { window.dispatchEvent(new CustomEvent('dooms:theme-applied')); } catch (e) { /* nothing listening */ }
     // Find the panel element — use cached ref if available, otherwise query DOM
     const $panel = $('.rpg-panel');
     if (!$panel || !$panel.length) return;
