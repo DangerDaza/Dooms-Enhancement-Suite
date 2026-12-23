@@ -2510,6 +2510,58 @@
                 </div>
             </div>
 
+            <!-- ═══════ MOBILE ═══════ -->
+            <div class="rpg-accordion-section" data-accordion="mobile">
+                <div class="rpg-accordion-header">
+                    <i class="fa-solid fa-mobile-screen-button rpg-accordion-icon"></i>
+                    <span class="rpg-accordion-title">Mobile</span>
+                    <i class="fa-solid fa-chevron-down rpg-accordion-chevron"></i>
+                </div>
+                <div class="rpg-accordion-body">
+                    <p class="rpg-note-text" style="margin-bottom:8px;">Touch gestures and the Back button on a phone or tablet. They work while Doom Scroll is on (Theme → Chat Bubbles → Bubble Style).</p>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Triple tap</span>
+                            <span class="rpg-setting-hint">Three quick taps on Doom Scroll's chat slide everything but the chat and the message box away, and three more bring it back. Anywhere else, three taps open the Doom button's menu.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-toggle-mobile-knock" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Swipes</span>
+                            <span class="rpg-setting-hint">On a phone, swipe right across Doom Scroll's chat to bring in the PCP Side panel (Cast View as a whole page), and left to open the Doom button's menu.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-toggle-mobile-swipes" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Back button stays in SillyTavern</span>
+                            <span class="rpg-setting-hint">The phone's Back closes whatever is open (the Doom button's menu, a SillyTavern drawer or popup, a sheet in Doom Scroll) instead of leaving SillyTavern.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-toggle-mobile-back" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Back with nothing open</span>
+                            <span class="rpg-setting-hint">What Back does in Doom Scroll once there is nothing left to close.</span>
+                        </div>
+                        <select id="rpg-mobile-back-in-chat" class="rpg-accordion-select">
+                            <option value="stay">Do nothing</option>
+                            <option value="leave">Leave SillyTavern (asks once)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
             <!-- ═══════ TOOLS ═══════ -->
             <div class="rpg-accordion-section" data-accordion="tools">
                 <div class="rpg-accordion-header">

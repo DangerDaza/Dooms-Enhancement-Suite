@@ -73,6 +73,35 @@ function standIn() {
     return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ state, url: `http://127.0.0.1:${server.address().port}/v1`, close: () => server.close() })));
 }
 
+/**
+ * A finger: touch events sent through the browser itself (Chromium's Input.dispatchTouchEvent), not made up in the
+ * page, so its own scrolling, late clicks and touch-action take part. From Dooms World Engine's test/support/touch.mjs
+ * (see docs/from-dwe.md). A finger rests a moment before it lifts: lifted while still moving fast, it is a fling, and
+ * for about half a second after one the browser sends no click for a tap.
+ */
+async function makeFinger(page) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    async function drag(x0, y0, x1, y1, { steps = 10, ms = 22, rest = 140 } = {}) {
+        await send('touchStart', [{ x: x0, y: y0, id: 1 }]);
+        for (let i = 1; i <= steps; i++) {
+            await page.waitForTimeout(ms);
+            await send('touchMove', [{ x: Math.round(x0 + (x1 - x0) * i / steps), y: Math.round(y0 + (y1 - y0) * i / steps), id: 1 }]);
+        }
+        if (rest) await page.waitForTimeout(rest);
+        await send('touchEnd', []);
+    }
+    async function tap(x, y, { held = 30 } = {}) {
+        await send('touchStart', [{ x, y, id: 1 }]);
+        await page.waitForTimeout(held);
+        await send('touchEnd', []);
+    }
+    async function knock(x, y) {
+        for (let i = 0; i < 3; i++) { await tap(x, y); if (i < 2) await page.waitForTimeout(70); }
+    }
+    return { drag, tap, knock };
+}
+
 async function main() {
     const model = await standIn();
     const port = await sparePort();
@@ -249,6 +278,63 @@ async function main() {
         await sleep(300);
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-desktop-fantasy-arcade.png') });
         console.log('ok  follows DES\'s theme and UI setup');
+
+        // A phone, with a real finger: the triple tap, the swipes and the Back button (the Mobile tab).
+        await page.evaluate(() => SillyTavern.getContext().saveSettingsDebounced?.());
+        await sleep(1500);
+        const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+        phone.on('pageerror', (e) => errors.push(String(e)));
+        await phone.goto(url);
+        await phone.waitForFunction(() => !document.getElementById('preloader') && window.SillyTavern, null, { timeout: 120000 });
+        await phone.evaluate(async (b) => {
+            const c = SillyTavern.getContext();
+            const i = c.characters.findIndex((x) => x.name === 'Storyteller');
+            if (c.characterId !== String(i)) await c.selectCharacterById(i);
+            (await import(`${b}/systems/doomScroll/boot.js`)).chooseBubbleStyle('doomscroll');
+        }, base);
+        await phone.waitForSelector('#ds-root .ds-chapter', { timeout: 20000 });
+        await sleep(1500);
+        await phone.evaluate(() => document.getElementById('dooms-whats-new')?.remove());
+        const finger = await makeFinger(phone);
+        const box = await phone.evaluate(() => { const r = document.querySelector('#ds-root .ds-ch-scroll').getBoundingClientRect(); return { x: Math.round(r.left + 90), y: Math.round(r.top + r.height * 0.7), left: Math.round(r.left), right: Math.round(r.right) }; });    // clear of the Doom button, which starts in the middle
+
+        await finger.knock(box.x, box.y);
+        await phone.waitForFunction(() => document.body.classList.contains('ds-clear'), null, { timeout: 3000 });
+        await sleep(500);
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-cleared.png') });
+        await finger.knock(box.x, box.y);
+        await phone.waitForFunction(() => !document.body.classList.contains('ds-clear'), null, { timeout: 3000 });
+        console.log('ok  phone: three taps clear the view, three more bring it back');
+
+        await sleep(600);
+        await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-cv[data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'cast-view-phone-page.png') });
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-cv[data-slide]'), null, { timeout: 3000 });
+        console.log('ok  phone: a swipe from the left brings Cast View in as a page, and back out');
+
+        await sleep(600);
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-fab.png') });
+        console.log('ok  phone: a swipe from the right opens the Doom button\'s menu');
+
+        // Back: the menu closes, and with nothing open it stays in Doom Scroll.
+        await finger.tap(box.x, box.y);    // a touch first: a browser lets a page add steps to its history only then
+        await sleep(400);
+        if (!await phone.locator('#dooms-settings-fab .dooms-fab-menu.open').count()) {
+            await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+            await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });
+        }
+        await phone.goBack({ timeout: 3000 }).catch(() => {});
+        await phone.waitForFunction(() => !document.querySelector('#dooms-settings-fab .dooms-fab-menu.open'), null, { timeout: 3000 });
+        await phone.goBack({ timeout: 3000 }).catch(() => {});
+        await sleep(500);
+        assert.ok(await phone.locator('#ds-root .ds-chapter').count() === 1, 'Back with nothing open stays in Doom Scroll');
+        console.log('ok  phone: Back closes the menu, then stays');
+        await phone.close();
 
         // Off again: SillyTavern's chat comes back.
         await page.evaluate(async (b) => { (await import(`${b}/systems/doomScroll/boot.js`)).chooseBubbleStyle('off'); }, base);

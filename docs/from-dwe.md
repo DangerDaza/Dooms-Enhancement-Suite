@@ -59,6 +59,21 @@ Copied from DWE `main` at the same commit, `98d970ab6ff122738be9a7ee9979991805fc
 
 Written new in DES for it (not copied): `src/systems/doomScroll/castKeeper.js`. It answers who is here from DES's Present Characters list, the scene from DES's Info Box, uses DES's own soft remove for Hide, and keeps "Bring in" in the chat's metadata with a one-reply note to the narrator.
 
+## Step 3: the phone (gestures, Back, the Mobile tab)
+
+Copied from DWE `main` at the same commit, with the same renaming.
+
+| DES file | From DWE | What changed on the way in |
+| --- | --- | --- |
+| `src/systems/doomScroll/gestures.js` | `src/gestures.js` | The setting is DES's `doomScroll.mobile`. |
+| `src/systems/doomScroll/sidePages.js` | `src/sidePages.js` | Renamed only. In DES only the left has a page (the PCP Side panel, Cast View as a whole page); a swipe from the right opens the Doom button's menu (index.js). |
+| `src/systems/doomScroll/clearView.js` | `src/clearView.js` | The menu it opens elsewhere is DES's Doom button menu. |
+| `src/systems/doomScroll/phoneBack.js` | `src/phoneBack.js` | No screen-by-screen way up (`upOf`): DES has no screens to go up through. Its own history mark. |
+| `styles/doom-scroll.css` (side pages and the cleared view) | `side-pages.css`, `clear-view.css` | No Atlas page; DES's Doom button fades in place of DWE's D. |
+| `tools/doom-scroll-e2e.mjs` (`makeFinger`) | `test/support/touch.mjs` | Trimmed to what the check uses. |
+
+Written new in DES for it: the Doom button menu's adapter and the gesture wiring in `src/systems/doomScroll/index.js`, the Mobile settings tab in `template.html`, and `wireMobileSettings` in `boot.js`.
+
 ## Later steps
 
 Each later step that brings more of DWE adds its own section here, with the DWE
