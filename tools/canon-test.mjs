@@ -13,6 +13,7 @@ import {
     buildCanonPrompt, parseCanonReply, validateCanon, applyCanon, failCanon, addCanonEntry, editCanonEntry, pinCanonEntry,
     removeCanonEntry, reconcileCanon, buildCanonBlock, canonToMarkdown, canonToLorebookEntries, describeCanonResult, canonKey,
     recordCanonRun, rollbackCanon, RUNS_KEEP,
+    cutText, canonAsk, MAX_TEXT, TEXT_WORDS,
 } from '../src/utils/canon.js';
 
 let failures = 0;
@@ -108,6 +109,15 @@ console.log('\n§6 the block and the exports');
     check('lorebook entries: one per line, keyed by the name (a promise by its words too), titled so a later export finds them', lb.length === 4 && lb[0].comment === 'Canon · person: Old Marit' && same(lb[0].key, ['Old Marit']) && lb[3].key.includes('The fee') && lb[0].content === 'Old Marit: Keeps the Anchor.');
     check('the result lines', describeCanonResult({ ok: true, added: 2, dropped: 1 }).includes('2 lines added') && describeCanonResult({ ok: true, added: 0, dropped: 0 }) === 'Nothing new to record.' && describeCanonResult({ ok: false, reason: 'invalid', errors: ['x'] }).includes('discarded'));
     check('keys', canonKey('person', '  Old, Marit! ') === 'person|old marit' && CANON_KINDS.length === 6 && TOTAL === 160);
+    {
+        const long = 'Odell\'s driver, who came to Eli and Nina twice tonight. Outside Empathy, Eli found her following him again and smashed her car window. Then drug her out into the rain and beat her. Punching her in the face until she stopped moving and the street went quiet around them both, then leaving her in the gutter for Odell\'s people to find.';
+        const cut = cutText(long);
+        check('a long line ends at its last whole sentence, never mid-word', long.length > MAX_TEXT && cut.length <= MAX_TEXT && cut.endsWith('beat her.'), cut);
+        const words = cutText('word '.repeat(100));
+        check('a line with no sentence end ends at a whole word and an ellipsis', words.length <= MAX_TEXT && words.endsWith('word…'), words);
+        check('a line within the cap is kept whole', cutText('  Keeps   the Anchor. ') === 'Keeps the Anchor.');
+        check('the cap is 300 and the ask says how long a line may be', MAX_TEXT === 300 && canonAsk({}).shape.includes(`at most ${TEXT_WORDS} words`) && canonAsk({}).rules.includes(`at most ${TEXT_WORDS} words`));
+    }
 }
 
 {
