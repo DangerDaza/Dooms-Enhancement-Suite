@@ -434,8 +434,10 @@ async function main() {
         assert.ok(await phone.locator('#ds-root .ds-chapter').count() === 1, 'Back with nothing open stays in Doom Scroll');
         console.log('ok  phone: Back closes the menu, then stays');
 
-        // A swipe up from the bottom strip (the row of faces) opens the Doom button's menu.
-        const row = await phone.evaluate(() => { const r = document.querySelector('#ds-root .ds-cv:not(.ds-side)').getBoundingClientRect(); return { x: Math.round(r.left + r.width * 0.75), y: Math.round(r.top + r.height / 2) }; });
+        // A swipe up from the bottom strip opens the Doom button's menu, even starting on a card in a full row of faces.
+        await phone.evaluate(() => { const sc = document.querySelector('#ds-root .ds-cv:not(.ds-side) .ds-cv-scroll'); const pad = document.createElement('div'); pad.style.cssText = 'flex:none;width:1400px;height:8px'; sc.appendChild(pad); });    // the row holds more than it shows, as a full one does
+        assert.ok(await phone.evaluate(() => { const sc = document.querySelector('#ds-root .ds-cv:not(.ds-side) .ds-cv-scroll'); return sc.scrollWidth > sc.clientWidth + 1; }), 'the row of faces scrolls sideways, as a full one does');
+        const row = await phone.evaluate(() => { const r = document.querySelector('#ds-root .ds-cv:not(.ds-side) .ds-cv-card').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });
         await sleep(600);
         await finger.drag(row.x, row.y, row.x, row.y - 160, { steps: 8, ms: 18, rest: 40 });
         await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });

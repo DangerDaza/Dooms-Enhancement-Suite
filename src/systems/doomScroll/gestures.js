@@ -246,7 +246,9 @@ export function makeGestures({ doc, win, prefs = null, on = {}, now = null, log 
             swipe: want.swipes && on.swipe ? makeSwipe(down) : null,
             handler: null,
             knock: want.knock && !!on.knock,
-            rise: want.up && !!on.up && swipesFrom(e.target, win),    // a swipe up may come of it (never from a box that is typed in)
+            // a swipe up may come of it: never from a box that is typed in, but from anything else, a row that scrolls
+            // sideways included (a full row of faces must not block it: Dazia, 23 Dec 2026)
+            rise: want.up && !!on.up && !closest(e.target, NO_SWIPE),
         };
     }
 
@@ -279,7 +281,7 @@ export function makeGestures({ doc, win, prefs = null, on = {}, now = null, log 
             knocks.reset();
             return;
         }
-        if (was.rise && isRise(was.down, up)) { knocks.reset(); safely(() => on.up(was.target)); return; }
+        if (was.rise && isRise(was.down, up)) { knocks.reset(); safely(() => on.up(was.target, was.down)); return; }
         if (!was.knock || !isTap(was.down, up) || !countsAsTap(was.target, win)) { knocks.reset(); return; }
         if (knocks.tap(up)) safely(() => on.knock({ x: up.x, y: up.y }));
     }
