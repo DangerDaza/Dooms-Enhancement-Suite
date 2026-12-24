@@ -47,6 +47,9 @@ const MUST_BE_LAZY = [
     'src/systems/ui/atlasMap.js',
     'src/systems/features/atlasBook.js',
     'src/utils/atlasSetup.js',
+    // Saved Author's Notes: the window and its markup load on the first press, or with their side panel.
+    'src/systems/ui/authorNote.js',
+    'src/systems/ui/authorNoteScreens.js',
     'lib/leaflet/leaflet-src.esm.js',
 ];
 

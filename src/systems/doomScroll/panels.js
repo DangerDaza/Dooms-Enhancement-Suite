@@ -15,7 +15,8 @@
 
 /**
  * The side panels other than the PCP Side panel (which is Cast View's own
- * page, castView.js): Scene, Quests and Inventory, each a whole page that
+ * page, castView.js): Tracker, Thoughts, Quests, Inventory and the
+ * Author's Note (src/systems/ui/authorNote.js), each a whole page that
  * slides in over Doom Scroll's chat on a phone (sidePages.js moves them;
  * panelPrefs.js says which side holds which). A chapter tool: its pages
  * are put into the chat's frame when Doom Scroll is up and taken away with
@@ -47,6 +48,9 @@ let shelf = null;
 const loadShelf = () => (shelf ||= import('../ui/shelfPages.js'));
 let inventory = null;
 const loadInventory = () => (inventory ||= import('../features/inventory.js'));
+/** The Author's Note and the saved notes are loaded the first time their panel is shown. */
+let authorNote = null;
+const loadAuthorNote = () => (authorNote ||= import('../ui/authorNote.js'));
 
 /** One panel's page: its head (name, ✕) and the part its owner draws into. */
 function pageHtml(key, name) {
@@ -56,7 +60,7 @@ function pageHtml(key, name) {
             <span class="ds-side-note ds-panel-where"></span>
             <button type="button" class="ds-side-x" data-action="panel-close" title="Put the panels away" aria-label="Put the panels away">\u2715</button>
         </header>
-        <div class="ds-side-body ds-panel-body${key === 'quests' || key === 'inventory' ? ' dooms-shelf-host' : ''}"></div>
+        <div class="ds-side-body ds-panel-body${key === 'quests' || key === 'inventory' ? ' dooms-shelf-host' : ''}${key === 'note' ? ' dooms-an-host' : ''}"></div>
     </section>`;
 }
 
@@ -128,6 +132,19 @@ export function makePanels({ pages, ctx = () => globalThis.SillyTavern.getContex
     async function fill(key) {
         const it = els.get(key);
         if (!it || !it.shown) return;
+        if (key === 'note') {
+            // Drawn by its own code into the page's body, once; after that it is only brought up to date, and never
+            // while it is being typed into.
+            if (it.note) { await safely(() => it.note.refresh()); return; }
+            if (it.mounting) return;
+            it.mounting = true;
+            const m = await safely(loadAuthorNote);
+            const ui = m && els.get(key) === it ? await safely(() => m.mountAuthorNote(it.body)) : null;
+            it.mounting = false;
+            if (ui && els.get(key) !== it) { await safely(() => ui.destroy()); return; }    // the page went while it loaded
+            it.note = ui;
+            return;
+        }
         if (key === 'tracker' || key === 'thoughts') {
             const want = await safely(() => historyHtml(key)) || '';
             if (it.body.dataset.html !== want) { it.body.innerHTML = want; it.body.dataset.html = want; }
@@ -152,7 +169,7 @@ export function makePanels({ pages, ctx = () => globalThis.SillyTavern.getContex
             get el() { const it = els.get(key); return it ? it.el : null; },
             ready: () => els.has(key),
             show() { const it = els.get(key); if (it) { it.shown = true; delete it.body.dataset.html; fill(key); win.requestAnimationFrame(() => { const where = it.el.querySelector('.ds-panel-where'); if (where) where.textContent = it.el.dataset.deck || ''; }); } },
-            hide() { const it = els.get(key); if (it) it.shown = false; },
+            hide() { const it = els.get(key); if (it) { it.shown = false; if (it.note) safely(() => it.note.flush()); } },
         };
     }
 
@@ -161,6 +178,7 @@ export function makePanels({ pages, ctx = () => globalThis.SillyTavern.getContex
 
     function unmount() {
         for (const [key, page] of owned) pages.drop(key, page);
+        for (const it of els.values()) if (it.note) { const ui = it.note; it.note = null; safely(() => ui.destroy()); }    // what was being typed is written first
         if (clip) clip.remove();
         clip = null;
         els.clear();
@@ -188,11 +206,18 @@ export function makePanels({ pages, ctx = () => globalThis.SillyTavern.getContex
             if (!listening) {
                 listening = true;
                 for (const name of ['dooms:present-changed', 'dooms:inventory-changed', 'dooms:quests-rendered']) win.addEventListener(name, onChange);
+                // The note or the saved notes changed in the window: the panel follows (its own changes are already drawn).
+                win.addEventListener('dooms:author-note-changed', (ev) => { const it = els.get('note'); if (it && it.note && it.shown && !(ev.detail && ev.detail.host === it.body)) safely(() => it.note.refresh()); });
             }
         },
         unmount,
         renew: () => fillShown(),
-        heard(what) { if (what !== 'STREAM_TOKEN_RECEIVED') fillShown(); },
+        heard(what) {
+            if (what === 'STREAM_TOKEN_RECEIVED') return;
+            // Another chat is in front: the note's page shows that chat's note, and what was typed is not written into it.
+            if (what === 'CHAT_CHANGED') for (const it of els.values()) if (it.note) safely(() => it.note.chatChanged());
+            fillShown();
+        },
         click(action, btn) {
             if (action === 'panel-earlier') {
                 const key = btn && btn.dataset ? btn.dataset.panel : '';
