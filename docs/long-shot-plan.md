@@ -2651,3 +2651,14 @@ where it belongs). SillyTavern itself was not run.
 - The Chapters tile shows only once the world has chapters to list.
 - Guesses, not yet confirmed by Dazia: the dashboard being a tab of the Atlas's sidebar and not a screen of its own, and which things sit under "More".
 - Tests: `tools/atlas-dash-test.mjs`, and the phone-size checks in `tools/atlas-browser-test.mjs`.
+
+## 80. Scenes are called chapters (2026-12-24, D241)
+
+**D241.** Dazia, 2026-12-23: "were renaming scenes to be Chapters". What was a played scene (a fresh chat started from the Atlas, ended with a record) is a chapter in every word a person reads: the Atlas and its sheets (Start chapter, End chapter, the Chapters tab, Play as chapters), the Doom button's Chapter entry, the Hub's settings, the World Builder's hints, the status lines, and what is said when something is refused or fails.
+
+What keeps its name, on purpose:
+- Everything stored: `scenes`, `scene`, ids `s1`…, `data-act="end-scene"`, the settings keys. Saves made before the rename open as they did.
+- The names of files and cards: a chapter's chat is still "Scene N - title", the copy kept before a chat is taken is still "… - before scenes", and the cards' tag is unchanged, so earlier ones are still found.
+- What the model is told. The requests for openings, the record, the brief and the narrator card still say "scene": a model told "chapter" may write towards an ending, and none of this was tried with a real model.
+- The scene tracker, the scene header and scene pictures: those are about the moment in the story, not about a chapter. "In the scene" on People keeps its meaning too.
+- The code's own names (`sceneMenuModel`, `commitScene`, …) and its comments.

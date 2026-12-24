@@ -4228,19 +4228,19 @@ async function initUI() {
             // no longer for it and the chat has nothing above it.
             items.push({
                 id: 'scene',
-                label: 'Scene (while a scene is open)',
+                label: 'Chapter (while a chapter is open)',
                 iconClass: 'fa-solid fa-clapperboard',
                 show: () => { try { return !!sceneMenu(); } catch (e) { return false; } },
                 live: () => { const m = sceneMenu(); return m ? { label: m.label, lit: m.long || !!m.note || !!m.away } : {}; },
                 children: () => {
                     const m = sceneMenu();
-                    if (!m) return [{ note: 'This chat is not a scene.' }];
+                    if (!m) return [{ note: 'This chat is not a chapter.' }];
                     const run = (id) => {
                         // The scene being played is not the chat in front (docs/long-shot-plan.md D203): its chat is opened.
                         if (id === 'goto') {
                             openSceneChat(m.worldId, m.sceneId)
-                                .then(r => { if (!r.ok) toastr.warning(r.reason === 'chat-gone' ? "That scene's chat file is not there any more, so it was not opened." : `The scene's chat could not be opened (${r.error || r.reason || 'unknown'}).`, 'Scene', { timeOut: 10000 }); else if (r.empty) toastr.warning("This scene's chat opened with no messages in it.", 'Scene', { timeOut: 10000 }); })
-                                .catch(err => console.error('[Dooms Tracker] The scene could not be opened:', err));
+                                .then(r => { if (!r.ok) toastr.warning(r.reason === 'chat-gone' ? "That chapter's chat file is not there any more, so it was not opened." : `The chapter's chat could not be opened (${r.error || r.reason || 'unknown'}).`, 'Chapter', { timeOut: 10000 }); else if (r.empty) toastr.warning("This chapter's chat opened with no messages in it.", 'Chapter', { timeOut: 10000 }); })
+                                .catch(err => console.error('[Dooms Tracker] The chapter could not be opened:', err));
                             return;
                         }
                         if (id === 'continue') { continueFresh().catch(err => console.error('[Dooms Tracker] Continue fresh failed:', err)); return; }

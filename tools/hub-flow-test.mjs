@@ -282,7 +282,7 @@ console.log('\n§1 the store and the card');
     const create = calls.find(c => c.url === '/api/characters/create');
     check('Make a narrator card: the create call with the world\'s name and no greeting, then bound', made.ok && made.avatar === 'Narrator of Elsewhere.png' && create && create.body.ch_name === 'Narrator of Elsewhere' && create.body.first_mes === '' && create.body.description.includes('A second world.') && hub.cardOf('elsewhere').name === 'Narrator of Elsewhere', JSON.stringify(made));
     const lines = await hub.hubStatusLines();
-    check('a status line per world', lines.length === 2 && lines[0].line.startsWith('Harbourside: narrated by Mara Vane; 0 scenes played; no scene ended yet.'), JSON.stringify(lines));
+    check('a status line per world', lines.length === 2 && lines[0].line.startsWith('Harbourside: narrated by Mara Vane; 0 chapters played; no chapter ended yet.'), JSON.stringify(lines));
     check('a plain chat on the bound card is not a scene; End is refused', !hub.isScene() && (await hub.prepareEnd()).reason === 'not-scene' && (await hub.commitEnd({})).reason === 'not-scene');
 }
 
@@ -324,7 +324,7 @@ let firstFile = '';
     check('a quiet generation gets none, and no brief', !globalThis.__DES_SLOTS__['dooms-tracker-example'] && globalThis.__DES_SLOTS__['dooms-scene-brief'].value === '');
     const again = await hub.prepareScene({ worldId: 'harbourside', place: { id: 'the-quay' } });
     check('another Start while a scene is open is refused with the scene', !again.ok && again.reason === 'scene-open' && again.scene.id === 's1');
-    check('the status line says so', (await hub.hubStatusLines())[0].line.includes('scene 1 open at The Anchor, a tavern since Day 1'));
+    check('the status line says so', (await hub.hubStatusLines())[0].line.includes('chapter 1 open at The Anchor, a tavern since Day 1'));
 }
 
 console.log('\n§3 played, then ended');
@@ -339,7 +339,7 @@ console.log('\n§3 played, then ended');
     check('a reply counted by Live World and Canon as in any chat', lw.getWorldState().sinceLast === 1 && cn.getCanon().sinceLast === 1);
     {
         const m = hub.sceneMenu();
-        check('the scene in front for the Doom button\'s menu (D200): its number, where it is, how long it has run, Continue fresh and End scene', !!m && m.label === 'Scene 1' && m.line.startsWith('Scene 1') && m.where === 'The Anchor, a tavern · Day 1 · 3 messages' && same(m.items.map(x => x.id), ['continue', 'end']) && m.busy === false && m.long === false && typeof hub.continueFresh === 'function', JSON.stringify(m));
+        check('the scene in front for the Doom button\'s menu (D200): its number, where it is, how long it has run, Continue fresh and End scene', !!m && m.label === 'Chapter 1' && m.line.startsWith('Chapter 1') && m.where === 'The Anchor, a tavern · Day 1 · 3 messages' && same(m.items.map(x => x.id), ['continue', 'end']) && m.busy === false && m.long === false && typeof hub.continueFresh === 'function', JSON.stringify(m));
     }
     let recapAsked = null;
     hub.__setRecapTransport(async (p) => { recapAsked = p; return '{"recap":"Jordan asked Old Marit about the ring; she said it sank with the Kestrel.","plot":"Jordan is after the governor\'s ring, said to have sunk with the Kestrel."}'; });
@@ -363,7 +363,7 @@ console.log('\n§3 played, then ended');
     check('End keeps the overarching plot with the story (D236)', e.plot === 'Jordan is after the governor\'s ring, said to have sunk with the Kestrel.' && ce.plot === 'kept');
     check('End again is refused: not open', (await hub.prepareEnd()).reason === 'not-open');
     check('ended, the menu offers Continue fresh and Reopen in End\'s place', hub.sceneMenu().ended === true && same(hub.sceneMenu().items.map(x => x.id), ['continue', 'reopen']) && /\(ended\)$/.test(hub.sceneMenu().line));
-    check('the status line: one scene played, the world\'s date', (await hub.hubStatusLines())[0].line === 'Harbourside: narrated by Mara Vane; 1 scene played; the world\'s date is Day 2, morning.', (await hub.hubStatusLines())[0].line);
+    check('the status line: one scene played, the world\'s date', (await hub.hubStatusLines())[0].line === 'Harbourside: narrated by Mara Vane; 1 chapter played; the world\'s date is Day 2, morning.', (await hub.hubStatusLines())[0].line);
 }
 
 console.log('\n§4 the second scene, days later');
@@ -882,7 +882,7 @@ console.log('\n§15 going straight on in a fresh chat (D181)');
     const before = hub.worldEntry(W).scenes.length;
     const steps0 = [];
     const c0 = await hub.continueScene({ onStep: (w) => steps0.push(w) });
-    check('from a scene that has ended already, the next is opened straight on and nothing is ended again', c0.ok && c0.stage === 'start' && hub.worldEntry(W).scenes.length === before + 1 && same(steps0, ['Writing how the next scene opens…', 'Opening the next scene…']) && hub.isScene() && !hub.currentScene().ended, JSON.stringify([c0, steps0]));
+    check('from a scene that has ended already, the next is opened straight on and nothing is ended again', c0.ok && c0.stage === 'start' && hub.worldEntry(W).scenes.length === before + 1 && same(steps0, ['Writing how the next chapter opens…', 'Opening the next chapter…']) && hub.isScene() && !hub.currentScene().ended, JSON.stringify([c0, steps0]));
     // Played on: the tracker says where the story is and who is there now.
     const box = JSON.stringify({ date: { value: 'Day 62' }, time: { start: 'dusk', end: 'night' }, location: { value: 'The Black Stair, third landing' }, weather: { emoji: '🕯', forecast: 'still air' } });
     const thoughts = JSON.stringify({ characters: [{ name: 'Kiyoha', emoji: '🪓', thoughts: { content: 'x' } }, { name: 'Lysandra', emoji: '🦊', thoughts: { content: 'y' } }, { name: 'Jordan', emoji: '🙂', thoughts: { content: 'z' } }] });
@@ -902,7 +902,7 @@ console.log('\n§15 going straight on in a fresh chat (D181)');
     const entry = hub.worldEntry(W);
     const prev = entry.scenes.find(x => x.id === playedId);
     const nextScene = entry.scenes[entry.scenes.length - 1];
-    check('one go: the scene is ended with its record and the next is opened, each step said', c.ok && same(steps, ['Writing the record of the scene…', 'Remembering the scene…', 'Writing how the next scene opens…', 'Opening the next scene…']) && prev.status === 'ended' && prev.recap.startsWith('They went down to the third landing') && nextScene.status === 'open' && nextScene.id !== playedId && ctxTarget.chatId === c.file && ctxTarget.chatId !== playedFile, JSON.stringify([c, steps]));
+    check('one go: the scene is ended with its record and the next is opened, each step said', c.ok && same(steps, ['Writing the record of the chapter…', 'Remembering the chapter…', 'Writing how the next chapter opens…', 'Opening the next chapter…']) && prev.status === 'ended' && prev.recap.startsWith('They went down to the third landing') && nextScene.status === 'open' && nextScene.id !== playedId && ctxTarget.chatId === c.file && ctxTarget.chatId !== playedFile, JSON.stringify([c, steps]));
     check('no time passes, so the world is not moved', gapRuns === 0);
     check('the next scene is where the story stood and with who was there, not where the last one began', meta.dooms_hub.place.label === 'The Black Stair, third landing' && same(meta.dooms_hub.cast, ['Kiyoha', 'Lysandra']) && meta.dooms_hub.gap.id === 'now', JSON.stringify([meta.dooms_hub.place, meta.dooms_hub.cast]));
     check('its opening is asked for as going straight on, with the words the last scene stopped on and the record of it', openersAsked.user.includes('What brought us here: The story goes straight on from the moment the last scene stopped') && openersAsked.user.includes('"Well? Are you coming, healer?"') && /this scene opens right after/i.test(openersAsked.user) && openersAsked.user.includes('Last scene: They went down to the third landing'), openersAsked.user.slice(0, 900));
@@ -1673,7 +1673,7 @@ console.log('\n§22 a scene opened from the list: its file looked for first, its
         const m = hub.sceneMenu();
 
         check('from a chat that is no scene, the scene being played is found: of several worlds, the one started last', !!latest && !!away && away.worldId === latest.id && away.scene.id === latest.x.id, JSON.stringify([latest && [latest.id, latest.x.id], away && [away.worldId, away.scene.id]]));
-        check('the Doom button\'s entry is then the way to it: its number, that it is not in front, Go to scene N', !!m && m.away === true && m.worldId === away.worldId && m.sceneId === away.scene.id && same(m.items.map(x => x.id), ['goto']) && m.items[0].label === `Go to scene ${away.scene.id.replace(/^s/, '')}`, JSON.stringify(m));
+        check('the Doom button\'s entry is then the way to it: its number, that it is not in front, Go to scene N', !!m && m.away === true && m.worldId === away.worldId && m.sceneId === away.scene.id && same(m.items.map(x => x.id), ['goto']) && m.items[0].label === `Go to chapter ${away.scene.id.replace(/^s/, '')}`, JSON.stringify(m));
         const went = await hub.openSceneChat(m.worldId, m.sceneId);
         check('pressed, its chat is in front, and the entry is the scene\'s own again', went.ok && hub.currentScene() && hub.currentScene().scene.id === away.scene.id && hub.sceneAway() === null && hub.sceneMenu().away === false, JSON.stringify(went));
         extensionSettings.liveWorld.enabled = false;
@@ -1867,10 +1867,10 @@ console.log('\n§25 an ended scene deleted: what it changed in the world is take
     const d3 = await hub.deleteScene(W, 's3');
     const B = snap();
     check('the newest ended scene deleted: its record, its chat and its log go, and its number is free', d3.ok && d3.taken.log === true && d3.taken.kept === 0 && d3.taken.undone === plan3.undone && !entry().scenes.some(x => x.id === 's3') && !files.has(file3) && !userFiles.has(log3) && entry().seq === 2, JSON.stringify([d3.ok, d3.reason, d3.taken]));
-    check('the world\'s memory is as the scene before left it: the date, the ledger, everything', same(B.memory, A2.memory), JSON.stringify([B.memory.facts, ledger()]));
-    check('where people stand and the threads are as the scene before left them: Bo back at the inn, Cy and her letter gone', same(B.people, A2.people) && same(B.threads, A2.threads), JSON.stringify([B.people, B.threads]));
+    check('the world\'s memory is as the chapter before left it: the date, the ledger, everything', same(B.memory, A2.memory), JSON.stringify([B.memory.facts, ledger()]));
+    check('where people stand and the threads are as the chapter before left them: Bo back at the inn, Cy and her letter gone', same(B.people, A2.people) && same(B.threads, A2.threads), JSON.stringify([B.people, B.threads]));
     check('the continuity book says the same: Cy\'s entry is taken out, Bo\'s is put back', !bookOf().some(x => x.startsWith('Cy,')) && bookOf().some(x => x === 'Bo, as the story stands now: At the inn, owed two coins.') && !bookOf().some(x => /Cy carries a sealed letter/.test(x)) && d3.taken.book === 'ok', JSON.stringify(bookOf()));
-    check('the Atlas says how much was taken back', /^Scene 3 is deleted, and its chat is deleted\. \d+ things it changed in the world are taken back\./.test(hubUtils.describeDeleteResult(d3)), hubUtils.describeDeleteResult(d3));
+    check('the Atlas says how much was taken back', /^Chapter 3 is deleted, and its chat is deleted\. \d+ things it changed in the world are taken back\./.test(hubUtils.describeDeleteResult(d3)), hubUtils.describeDeleteResult(d3));
 
     // A scene from the middle: what a later scene changed again stays, what still stands as it left it goes.
     const plan1 = await hub.deletePlan(W, 's1');
@@ -2144,7 +2144,7 @@ console.log('\n§27 a narrator card of its own for every scene: made at Start, i
     const opensAt = opens.length;
     const d3 = await hub.deleteScene(W, 's3');
     check('the scene in front, never ended, deleted: the world\'s latest other scene is opened in its place, then the card is deleted with its chat', d3.ok && d3.card === 'deleted' && d3.chat === 'deleted' && d3.opened && d3.opened.name === c2.file && ctxTarget.characterId === at('Narrator.png') && ctxTarget.chatId === c2.file && !cardsNow().includes('Narrator1.png') && !files.has(c3.file) && !sceneOf('s3') && opens.slice(opensAt).includes('delete-card:Narrator1.png') && ctxTarget.tagMap['Narrator1.png'] === undefined, JSON.stringify([d3, cardsNow(), opens.slice(opensAt)]));
-    check('it is said in words', hubUtils.describeDeleteResult(d3) === `Scene 3 is deleted, and its narrator card and its chat are deleted. "${c2.file}" is open in its place.`, hubUtils.describeDeleteResult(d3));
+    check('it is said in words', hubUtils.describeDeleteResult(d3) === `Chapter 3 is deleted, and its narrator card and its chat are deleted. "${c2.file}" is open in its place.`, hubUtils.describeDeleteResult(d3));
     check('the world\'s tag stays while another of its scene cards carries it', ctxTarget.tags.some(t => t.name === 'Cardland: scenes') && same(tagOf('Narrator.png'), ['Cardland: scenes']));
 
     // An ended scene, not in front, deleted: the card goes with every chat on it, what it changed is taken back, the chat in front stays.
@@ -2162,7 +2162,7 @@ console.log('\n§27 a narrator card of its own for every scene: made at Start, i
     globalThis.__DES_CREATE_FAILS__ = true;
     const noCard = await hub.commitScene(pend.token, { choice: 0 });
     globalThis.__DES_CREATE_FAILS__ = false;
-    check('when SillyTavern will not make the card nothing is started: no scene, no file, and it says why', noCard.ok === false && noCard.reason === 'card' && entry().scenes.length === scenesWere && files.size === filesWere && hub.pendingStart() !== null && /could not make the scene's narrator card/.test(hubUtils.describeStartResult(noCard)), JSON.stringify(noCard));
+    check('when SillyTavern will not make the card nothing is started: no scene, no file, and it says why', noCard.ok === false && noCard.reason === 'card' && entry().scenes.length === scenesWere && files.size === filesWere && hub.pendingStart() !== null && /could not make the chapter's narrator card/.test(hubUtils.describeStartResult(noCard)), JSON.stringify(noCard));
     // A file that cannot be written: the card made for it is taken away again.
     const cardsWere = cardsNow().length;
     globalThis.__DES_CHAT_SAVE_FAILS__ = true;
@@ -2595,6 +2595,7 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     const fileA = sa.file;
     await onTeller('Wanderer - away');
     hub.__setOpenersTransport(async () => '{"when":{"date":"Day 1","time":"morning"},"openers":[{"title":"The quay","text":"The quay is wet.","who":[]},{"title":"b","text":"Second.","who":[]},{"title":"c","text":"Third.","who":[]}]}');    // (the sandbox keeps chats by name alone)
+    await new Promise(r => setTimeout(r, 5));    // "started last" is told by the clock: the two must not start in one millisecond
     const sb = await start('alpha-2');
     await onTeller('Wanderer - away two');
     check('(a scene is being played in each of two worlds, and neither is in front)', sa.ok && sb.ok && hub.currentScene() === null, JSON.stringify([sa.ok, sa.reason, sb.ok, sb.reason]));
@@ -3195,7 +3196,7 @@ console.log('\n§36 a Start that does not wait for good, as many openings as cho
     const failed = await start({});
     check('a request that fails is said, and the sheet is not left waiting', failed.ok && failed.openers.length === 0 && /the connection dropped/.test(failed.errors.join(' ')));
     hub.cancelStart();
-    check('in words for the sheet: a step that did not answer, something that went wrong', /did not answer in 5 minutes\. Nothing was started, and your words are kept/.test(hubUtils.describeStartResult({ ok: false, reason: 'timeout', error: 'The world did not answer in 5 minutes' })) && /Something went wrong while the scene was prepared \(boom\)/.test(hubUtils.describeStartResult({ ok: false, reason: 'error', error: 'boom' })));
+    check('in words for the sheet: a step that did not answer, something that went wrong', /did not answer in 5 minutes\. Nothing was started, and your words are kept/.test(hubUtils.describeStartResult({ ok: false, reason: 'timeout', error: 'The world did not answer in 5 minutes' })) && /Something went wrong while the chapter was prepared \(boom\)/.test(hubUtils.describeStartResult({ ok: false, reason: 'error', error: 'boom' })));
     hub.__setHubTiming({ startMaxMs: 300000, readMaxMs: 20000 });
     answer = async () => JSON.stringify(five(3));
 

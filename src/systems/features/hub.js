@@ -767,7 +767,7 @@ function recordSceneCount() {
         if (found.scene.messages === n || (!found.scene.messages && n === 0)) return;
         if (n > 0) found.scene.messages = n; else delete found.scene.messages;
         saveSettings();
-    } catch (e) { log('the scene\'s message count could not be kept', String(e && e.message || e)); }
+    } catch (e) { log('the chapter\'s message count could not be kept', String(e && e.message || e)); }
 }
 
 const reloadTried = new Set();    // the scene chats a failed load was retried for, this session
@@ -787,22 +787,22 @@ function checkFailedSceneLoad() {
     const id = String(chatId());
     const title = found.scene.title || id;
     const had = found.scene.messages ? `${found.scene.messages} messages` : 'its messages';
-    console.warn(`[Dooms Tracker] The scene chat "${id}" came up empty: SillyTavern's load of it failed (the browser console line before this may say why). Its file on disk still holds ${had}.`);
-    log(`scene ${found.scene.id}: its chat "${id}" came up empty, a failed load`, { world: found.worldId, known: found.scene.messages || 0, retried: reloadTried.has(id) });
+    console.warn(`[Dooms Tracker] The chapter chat "${id}" came up empty: SillyTavern's load of it failed (the browser console line before this may say why). Its file on disk still holds ${had}.`);
+    log(`chapter ${found.scene.id}: its chat "${id}" came up empty, a failed load`, { world: found.worldId, known: found.scene.messages || 0, retried: reloadTried.has(id) });
     if (!reloadTried.has(id)) {
         reloadTried.add(id);
-        try { toastr.warning(`The scene "${title}" came up empty because its chat did not load. Loading it again.`, 'Scene', { timeOut: 8000 }); } catch (e) { /* no toastr */ }
+        try { toastr.warning(`The chapter "${title}" came up empty because its chat did not load. Loading it again.`, 'Chapter', { timeOut: 8000 }); } catch (e) { /* no toastr */ }
         setTimeout(() => {
             try {
                 const c = getContext();
                 if (String(c.chatId) !== id || ST.is_send_press === true || typeof c.reloadCurrentChat !== 'function') return;
-                Promise.resolve(c.reloadCurrentChat()).catch(err => log('the scene\'s chat could not be loaded again', String(err && err.message || err)));
+                Promise.resolve(c.reloadCurrentChat()).catch(err => log('the chapter\'s chat could not be loaded again', String(err && err.message || err)));
             } catch (e) { /* no context */ }
         }, 0);
     } else {
         const card = avatarInFront().replace(/\.png$/i, '').toLowerCase();
         try {
-            toastr.error(`The scene "${title}" still came up empty: its chat did not load again. Do not play on in it. Reload the page; if it is still empty, its backups are in data/default-user/backups (chat_${card}_*.jsonl).`, 'Scene chat did not load', { timeOut: 0, extendedTimeOut: 0, closeButton: true, preventDuplicates: true });
+            toastr.error(`The chapter "${title}" still came up empty: its chat did not load again. Do not play on in it. Reload the page; if it is still empty, its backups are in data/default-user/backups (chat_${card}_*.jsonl).`, 'Chapter chat did not load', { timeOut: 0, extendedTimeOut: 0, closeButton: true, preventDuplicates: true });
         } catch (e) { /* no toastr */ }
     }
     return true;
@@ -947,7 +947,7 @@ async function sceneLore(worldId, names, players = [], { onBook = null } = {}) {
         out.found = cast.found.map(f => f.name);
         out.missing = cast.missing;
         out.standing = standingLore(entries);
-    } catch (e) { log('the lorebooks could not be read for the scene', String(e && e.message || e)); }
+    } catch (e) { log('the lorebooks could not be read for the chapter', String(e && e.message || e)); }
     return out;
 }
 
@@ -1155,11 +1155,11 @@ async function makeSceneCard({ pack, sceneNo, title, place, date, openers }) {
         const list = b.characters();
         const index = list.findIndex(c => c && c.avatar === avatar);
         if (index < 0) return { ok: false, error: `SillyTavern made the card (${avatar}) and does not list it.` };
-        log(`made the narrator card for scene ${sceneNo} (${avatar})`);
+        log(`made the narrator card for chapter ${sceneNo} (${avatar})`);
         return { ok: true, card: { index, avatar, name: String(list[index].name || f.name), chat: String(list[index].chat || '') } };
     } catch (e) {
         const error = String(e && e.message || e);
-        log('the scene\'s narrator card could not be made', error);
+        log('the chapter\'s narrator card could not be made', error);
         return { ok: false, error };
     }
 }
@@ -1174,13 +1174,13 @@ async function dropSceneCard(avatar) {
     const list = b.characters();
     const index = list.findIndex(c => c && c.avatar === avatar);
     if (index < 0) return true;
-    if (String(b.characterId()) === String(index) && !b.groupId()) { log(`the scene's card ${avatar} is in front and is not deleted`); return false; }
+    if (String(b.characterId()) === String(index) && !b.groupId()) { log(`the chapter's card ${avatar} is in front and is not deleted`); return false; }
     try {
         await b.deleteCharacter(avatar);
         await b.getCharacters();
         return true;
     } catch (e) {
-        log('the scene\'s narrator card could not be deleted', String(e && e.message || e));
+        log('the chapter\'s narrator card could not be deleted', String(e && e.message || e));
         return false;
     }
 }
@@ -1258,7 +1258,7 @@ async function moveWorldByGap(worldId, pack, memory, gap, recaps, { mode = 'betw
     const lw = liveWorldConfig(extensionSettings);
     const players = playerNames();
     const prompt = buildGapPrompt({ pack, state, facts: memory.facts, gap: gap.words, recaps, maxStep: lw.maxStep, spoilerFree: lw.spoilerFree, player: players, mode, from, to, premise: storyPremiseOf(worldId) });
-    log(mode === 'after' ? 'the world moves for the scene just ended' : `the world moves by "${gap.words}" before the scene`, { world: worldId });
+    log(mode === 'after' ? 'the world moves for the chapter just ended' : `the world moves by "${gap.words}" before the chapter`, { world: worldId });
     try {
         const r = await request(prompt, { transport: gapTransport, label: 'gap', maxMs, stop, onWait });
         if (r.busy) return { ok: false, reason: 'busy' };
@@ -1373,13 +1373,13 @@ async function lastLinesFor(worldId, entry, seed, gap, players) {
         if (!card) return { ...none, scene: s.id };
         const b = bridge();
         const inFront = chatInFront(card, s.chat);
-        const messages = inFront ? (chatArray() || []) : await limited(b.readChat({ chName: card.name, avatar: card.avatar, fileName: s.chat }), { ms: timing.readMaxMs, what: 'The chat of the scene before' });
+        const messages = inFront ? (chatArray() || []) : await limited(b.readChat({ chName: card.name, avatar: card.avatar, fileName: s.chat }), { ms: timing.readMaxMs, what: 'The chat of the chapter before' });
         const t = sceneTail(messages, { count: gap && gap.id === 'now' ? TAIL.now : TAIL.later, persona: players[0] || 'Player' });
         // The tracker as it stood at the last of those messages (D210): the lines have their tracker blocks taken out, so
         // the time of day and the weather they were played in are read from the message's own copy of the tracker.
         return { text: t.text, messages: t.messages, scene: s.id, facts: lastTrackerFacts(messages) };
     } catch (e) {
-        log('the last lines of the scene before could not be read; the openings are written from its record', String(e && e.message || e));
+        log('the last lines of the chapter before could not be read; the openings are written from its record', String(e && e.message || e));
         return none;
     }
 }
@@ -1879,7 +1879,7 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
         await b.saveChatFile({ chName: card.name, avatar: card.avatar, fileName, header, messages: message ? [message] : [] });
     } catch (e) {
         const error = String(e && e.message || e);
-        log('the scene file could not be written', error);
+        log('the chapter file could not be written', error);
         if (ownCard) await dropSceneCard(card.avatar);    // the card was made for a scene that is not there
         return { ok: false, reason: 'file', error };
     }
@@ -1897,7 +1897,7 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
     if (took.length) putNews(p.worldId, markTaken(readNews(p.worldId), p.worldId, took, opened.scene.id), { source: 'start-news', world: packOf(p.worldId) });    // it has reached this story (D235)
     pending = null;
     lastEnd = null;    // the world has gone on: the last End is not put back from here (D190)
-    log(`scene ${n} written: "${fileName}"`);
+    log(`chapter ${n} written: "${fileName}"`);
     if (!(await flushChat())) log('the chat in front could not be flushed before the switch; its last edits may be lost');
     try {
         await b.unshallowCharacter(card.index);
@@ -1912,7 +1912,7 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
         b.setActive(card.avatar);    // a reload comes back to this card, and so to this scene (D202)
     } catch (e) {
         const error = String(e && e.message || e);
-        log('the scene chat could not be opened', error);
+        log('the chapter chat could not be opened', error);
         return { ok: false, reason: 'open', error, scene: opened.scene, file: fileName };
     }
     return { ok: true, scene: opened.scene, file: fileName, title };
@@ -2211,7 +2211,7 @@ export async function commitEnd({ recap = '', skipRecap = false, skipCanon = fal
             if (sent.posted || sent.replaced.length) putNews(pk, sent.news, { source: 'end-news', world: pk });
             undo.news = { pack: pk, replaced: sent.replaced };
             out.news = { events: sent.news.items.filter(i => i.kind === 'event' && i.story === g.cur.worldId && i.scene === sceneId && i.at === now).length, clocks: moves.length, to: otherStories(g.cur.worldId) };
-        } catch (e) { log('the scene\'s world events were not sent out', String(e && e.message || e)); }
+        } catch (e) { log('the chapter\'s world events were not sent out', String(e && e.message || e)); }
         // The continuity book (D189): the world's own lorebook, brought up to what the continuity now says.
         step('book', 'running');
         const mirrored = await mirrorBook(g.cur.worldId);
@@ -2227,7 +2227,7 @@ export async function commitEnd({ recap = '', skipRecap = false, skipCanon = fal
         lastEnd = undo;
         out.undo = true;
         mountStrip();
-        log(`scene ${sceneId} ended and remembered`, { canon: out.canon, world: out.world, snapshot: out.snapshot, stale });
+        log(`chapter ${sceneId} ended and remembered`, { canon: out.canon, world: out.world, snapshot: out.snapshot, stale });
         return { ...out, ok: true, stale, scene: ended.scene, memory: { takenAt: memory.takenAt, facts: memory.facts } };
     } catch (e) {
         const error = String(e && e.message || e);
@@ -2314,7 +2314,7 @@ export async function undoEnd() {
         if (u.news) try {
             const took = withdrawNews(readNews(u.news.pack), { story: u.worldId, scene: u.scene, at: u.endedAt });
             putNews(u.news.pack, restoreNews(took.news, u.news.replaced), { source: 'undo-end-news', world: u.news.pack });
-        } catch (e) { log('the scene\'s world events could not be taken back', String(e && e.message || e)); }
+        } catch (e) { log('the chapter\'s world events could not be taken back', String(e && e.message || e)); }
         // The chat: the scene's mark and the ledger as they were before End.
         m[HUB_META_KEY] = u.mark;
         if (u.hadCanon) m.dooms_canon = u.canon; else delete m.dooms_canon;
@@ -2325,7 +2325,7 @@ export async function undoEnd() {
         prepared = null;
         mountStrip();
         if (u.log) await dropLastLoggedEnd(u.log);    // the End that is undone did not happen: its part of the scene's log goes (D206)
-        log(`the End of scene ${u.scene} is undone`, { book });
+        log(`the End of chapter ${u.scene} is undone`, { book });
         return { ok: true, scene: u.scene, book };
     } catch (e) {
         return { ok: false, reason: 'error', error: String(e && e.message || e) };
@@ -3271,7 +3271,7 @@ export async function commitAdopt({ recap = '', replace = false, continuity = nu
         const cont = continuity ? applyContinuity(r.entry.continuity, continuity, { scene: ADOPTED_ID, at: now }) : r.entry.continuity;
         putEntry(worldId, { ...r.entry, continuity: cont }, { source: 'adopt', world: worldId });
         const mirrored = await mirrorBook(worldId);    // the world's continuity book, made with its first continuity (D189)
-        log(`${worldId} is played as scenes from "${chatId()}"`, { made: plan.world.made, replaced: plan.replaces, campaign: plan.campaign ? plan.campaign.id : '', backup: kept.file });
+        log(`${worldId} is played as chapters from "${chatId()}"`, { made: plan.world.made, replaced: plan.replaces, campaign: plan.campaign ? plan.campaign.id : '', backup: kept.file });
         return { ok: true, reason: '', worldId, packId, story: { id: worldId, made: plan.story.made, others: plan.story.others }, worldName: plan.world.name, made: plan.world.made, card: plan.card.name, sceneCards: !!plan.sceneCards, replaced: plan.replaces, recap: r.scene.recap, backup: kept.file, continuity: continuity ? changeCounts(continuity) : null, book: mirrored.state === 'ok' ? mirrored.name : '' };
     } catch (e) {
         return { ok: false, reason: 'error', errors: [String(e && e.message || e)] };
@@ -3333,7 +3333,7 @@ export async function continueScene({ onStep = null } = {}) {
     try {
         const next = continuationOf(cur);    // read while the scene's chat is in front and its tracker is the live one
         if (!cur.ended) {
-            say('Writing the record of the scene…');
+            say('Writing the record of the chapter…');
             const p = await prepareEnd();
             if (!p.ok) return { ok: false, reason: p.reason, stage: 'end' };
             if (p.stale) return { ok: false, reason: 'stale', stage: 'end' };
@@ -3341,15 +3341,15 @@ export async function continueScene({ onStep = null } = {}) {
             // What the scene contradicts is the player's to see before it is kept (D190): the handover stops, and the End
             // sheet shows the record it wrote (the same one: nothing is asked again).
             if (p.conflicts && p.conflicts.length) { if (prepared) prepared.held = true; return { ok: false, reason: 'conflicts', stage: 'end', conflicts: p.conflicts.length }; }
-            say('Remembering the scene…');
+            say('Remembering the chapter…');
             const e = await commitEnd({ recap: p.recap, skipWorld: true });
             if (!e.ok) return { ok: false, reason: e.reason, stage: 'end' };
         }
-        say('Writing how the next scene opens…');
+        say('Writing how the next chapter opens…');
         const p2 = await prepareScene({ worldId: next.worldId, seed: { kind: 'scene', id: next.sceneId, label: next.title, text: next.seedText }, place: next.place, cast: next.cast, gap: { id: 'now' } });
         if (!p2.ok) return { ok: false, reason: p2.reason, stage: 'start' };
         if (!p2.openers.length) { cancelStart(); return { ok: false, reason: 'openers', stage: 'start', error: (p2.errors || []).join(' ') }; }
-        say('Opening the next scene…');
+        say('Opening the next chapter…');
         const r = await commitScene(p2.token, { choice: 0 });
         if (!r.ok) return { ok: false, reason: r.reason, stage: 'start' };
         return { ok: true, reason: '', stage: 'start', scene: r.scene, file: r.file };
@@ -3362,15 +3362,15 @@ export async function continueScene({ onStep = null } = {}) {
 
 /** Why a handover stopped, in words for the strip. */
 function continueRefusal(r) {
-    if (r.stage === 'start') return r.reason === 'openers' ? 'The scene is ended, but no opening came back for the next. Open the Atlas and start it from the map.' : `The scene is ended, but the next could not be opened (${describeStartWord(r)}). Open the Atlas and start it from the map.`;
-    if (r.reason === 'no-recap') return 'The record of the scene could not be written. Use End scene to write it yourself.';
-    if (r.reason === 'conflicts') return `The record found ${r.conflicts === 1 ? 'one thing' : `${r.conflicts} things`} in this scene that ${r.conflicts === 1 ? 'contradicts' : 'contradict'} what was established. End scene shows ${r.conflicts === 1 ? 'it' : 'them'}, with the record already written.`;
-    if (r.reason === 'stale') return 'A later scene has ended since this one began. Use End scene to choose what is kept.';
+    if (r.stage === 'start') return r.reason === 'openers' ? 'The chapter is ended, but no opening came back for the next. Open the Atlas and start it from the map.' : `The chapter is ended, but the next could not be opened (${describeStartWord(r)}). Open the Atlas and start it from the map.`;
+    if (r.reason === 'no-recap') return 'The record of the chapter could not be written. Use End chapter to write it yourself.';
+    if (r.reason === 'conflicts') return `The record found ${r.conflicts === 1 ? 'one thing' : `${r.conflicts} things`} in this chapter that ${r.conflicts === 1 ? 'contradicts' : 'contradict'} what was established. End chapter shows ${r.conflicts === 1 ? 'it' : 'them'}, with the record already written.`;
+    if (r.reason === 'stale') return 'A later chapter has ended since this one began. Use End chapter to choose what is kept.';
     if (r.reason === 'busy') return 'A reply is still being written. Try again when it is done.';
     if (r.reason === 'running') return 'This is already being done.';
-    return `The scene could not be ended (${r.reason || 'unknown'}). Use End scene.`;
+    return `The chapter could not be ended (${r.reason || 'unknown'}). Use End chapter.`;
 }
-const describeStartWord = (r) => (r.reason === 'scene-open' ? 'another scene is open' : r.reason === 'busy' ? 'another request is running' : r.reason === 'card-gone' ? 'the narrator card is gone' : r.reason === 'card' ? 'SillyTavern could not make the scene\'s narrator card' : r.reason || 'unknown');
+const describeStartWord = (r) => (r.reason === 'scene-open' ? 'another chapter is open' : r.reason === 'busy' ? 'another request is running' : r.reason === 'card-gone' ? 'the narrator card is gone' : r.reason === 'card' ? 'SillyTavern could not make the chapter\'s narrator card' : r.reason || 'unknown');
 
 /** What a handover is doing, said where there is no strip to say it (D200): one notice that changes with each step and goes when it is done. */
 let handoverToast = null;
@@ -3524,9 +3524,9 @@ export async function openSceneChat(worldId, id) {
     // the chat is opened as before.
     const same = (a, c) => String(a || '').replace(/\.jsonl$/i, '').toLowerCase() === String(c || '').replace(/\.jsonl$/i, '').toLowerCase();
     let listed = null;
-    try { listed = (await b.listChats(card.avatar)).map(c => String(c.file_name || c.file_id || '')); } catch (err) { listed = null; log('the card\'s chats could not be listed before the scene was opened', String(err && err.message || err)); }
+    try { listed = (await b.listChats(card.avatar)).map(c => String(c.file_name || c.file_id || '')); } catch (err) { listed = null; log('the card\'s chats could not be listed before the chapter was opened', String(err && err.message || err)); }
     if (listed && !listed.some(n => same(n, s.chat))) {
-        log(`scene ${id}: its chat "${s.chat}" is not among the ${listed.length} chats of ${card.avatar}; it is not opened`, listed.slice(0, 40));
+        log(`chapter ${id}: its chat "${s.chat}" is not among the ${listed.length} chats of ${card.avatar}; it is not opened`, listed.slice(0, 40));
         try { await refreshScenes(String(worldId)); } catch (err) { /* the list says so when it is next read */ }
         return { ok: false, reason: 'chat-gone', missing: s.chat };
     }
@@ -3542,7 +3542,7 @@ export async function openSceneChat(worldId, id) {
         await b.openCharacterChat(s.chat);
         b.setActive(card.avatar);
         const messages = (chatArray() || []).filter(m => m && !m.is_system).length;
-        log(`scene ${id}: "${s.chat}" of ${card.avatar} is in front with ${messages} ${messages === 1 ? 'message' : 'messages'}`);
+        log(`chapter ${id}: "${s.chat}" of ${card.avatar} is in front with ${messages} ${messages === 1 ? 'message' : 'messages'}`);
         return { ok: true, empty: messages === 0, messages };
     } catch (e) {
         return { ok: false, reason: 'open', error: String(e && e.message || e) };
@@ -3636,13 +3636,13 @@ export async function deleteScene(worldId, id) {
         try {
             const sent = withdrawNews(readNews(world), { story: world, scene: id });
             if (sent.removed) putNews(world, sent.news, { source: 'delete-news', world: packOf(world) });
-        } catch (err) { log('the scene\'s world events could not be taken back', String(err && err.message || err)); }
+        } catch (err) { log('the chapter\'s world events could not be taken back', String(err && err.message || err)); }
         let taken = null;
         if (remembered) {
             taken = back ? { log: true, ...shownCounts(back), book: await bookAfterTakeBack(world, trackBefore) } : { log: false, undone: 0, kept: 0, areas: [] };
-            if (scene.log) { try { await bridge().deleteUserFile(scene.log); } catch (err) { log('the scene\'s log could not be deleted', String(err && err.message || err)); } }
+            if (scene.log) { try { await bridge().deleteUserFile(scene.log); } catch (err) { log('the chapter\'s log could not be deleted', String(err && err.message || err)); } }
         }
-        log(`scene ${id} deleted`, { chat, card: cardOut, opened: opened ? opened.name : '', taken });
+        log(`chapter ${id} deleted`, { chat, card: cardOut, opened: opened ? opened.name : '', taken });
         return { ok: true, scene: JSON.parse(JSON.stringify(scene)), chat, ...(cardOut ? { card: cardOut } : {}), opened: opened || null, taken };
     };
     const card = cardOfScene(world, scene);    // the file is under the card the chat is on (D204)
@@ -3663,19 +3663,19 @@ export async function deleteScene(worldId, id) {
                 if (went.ok) { const oc = cardOfScene(world, o); opened = { name: o.chat, fresh: false, card: oc ? oc.name : '' }; break; }
             }
             if (!opened) {
-                if (!(await b.closeChat())) return { ok: false, reason: 'switch', error: 'the scene is in front and no other chat could be opened in its place', scene };
+                if (!(await b.closeChat())) return { ok: false, reason: 'switch', error: 'the chapter is in front and no other chat could be opened in its place', scene };
                 opened = { name: '', fresh: false, card: '', closed: true };
             }
             const now = b.characters().findIndex(c => c && c.avatar === scene.card);
-            if (now >= 0 && String(b.characterId()) === String(now) && !b.groupId()) return { ok: false, reason: 'switch', error: 'the scene\'s card is still in front', scene };
+            if (now >= 0 && String(b.characterId()) === String(now) && !b.groupId()) return { ok: false, reason: 'switch', error: 'the chapter\'s card is still in front', scene };
         }
         if (await dropSceneCard(scene.card)) {
             const out = await finish(scene.gone || !file ? 'gone' : 'deleted', opened, 'deleted');
             if (out.ok && file && !scene.gone) await b.chatDeleted(file);
             return out;
         }
-        log(`scene ${id}: its card could not be deleted; its chat is deleted by itself`);
-        if (cardInFront) return { ok: false, reason: 'card', error: 'SillyTavern would not delete the scene\'s card', scene, opened };
+        log(`chapter ${id}: its card could not be deleted; its chat is deleted by itself`);
+        if (cardInFront) return { ok: false, reason: 'card', error: 'SillyTavern would not delete the chapter\'s card', scene, opened };
     }
     if (scene.gone || !scene.chat) return finish('gone', null);
     if (!card) return { ok: false, reason: 'card-gone', scene };
@@ -3695,10 +3695,10 @@ export async function deleteScene(worldId, id) {
         if (!(await flushChat())) log('the chat in front could not be flushed before it is deleted');
         try {
             await b.openCharacterChat(other.name);
-            if (same(chatId(), file)) throw new Error('the scene\'s chat is still in front');
+            if (same(chatId(), file)) throw new Error('the chapter\'s chat is still in front');
         } catch (err) {
             const error = String(err && err.message || err);
-            log('another chat could not be opened in place of the scene\'s', error);
+            log('another chat could not be opened in place of the chapter\'s', error);
             return { ok: false, reason: 'switch', error, scene };
         }
         opened = other;
@@ -3707,7 +3707,7 @@ export async function deleteScene(worldId, id) {
         await b.deleteChatFile({ avatar: card.avatar, fileName: file });
     } catch (err) {
         const error = String(err && err.message || err);
-        log('the scene\'s chat could not be deleted', error);
+        log('the chapter\'s chat could not be deleted', error);
         return { ok: false, reason: 'file', error, scene, opened };
     }
     if (pointed && !inFront) {
@@ -3742,13 +3742,13 @@ async function writeSceneLog(worldId, sceneId, before) {
         const b = bridge();
         const file = rec.log || sceneLogName(worldId, sceneId, rec.startedAt);
         let ends = [];
-        if (rec.log) { try { const old = await b.readUserFile(rec.log); if (old && Array.isArray(old.ends)) ends = old.ends; } catch (e) { log('the scene\'s earlier log could not be read; a new one is begun', String(e && e.message || e)); } }
+        if (rec.log) { try { const old = await b.readUserFile(rec.log); if (old && Array.isArray(old.ends)) ends = old.ends; } catch (e) { log('the chapter\'s earlier log could not be read; a new one is begun', String(e && e.message || e)); } }
         ends.push({ at: Date.now(), changes });
         await b.saveUserFile(file, JSON.stringify({ v: 1, world: String(worldId), scene: sceneId, ends }));
         if (rec.log !== file) { const now = entryOf(worldId); putEntry(worldId, { ...now, scenes: now.scenes.map(x => (x.id === sceneId ? { ...x, log: file } : x)) }, { source: 'end-log', world: worldId }); }
         return { ok: true, file, changes: changes.length, ends: ends.length };
     } catch (e) {
-        log('the log of what the scene changed could not be written: it can be deleted later, but the world will keep what happened in it', String(e && e.message || e));
+        log('the log of what the chapter changed could not be written: it can be deleted later, but the world will keep what happened in it', String(e && e.message || e));
         return { ok: false };
     }
 }
@@ -3761,7 +3761,7 @@ async function dropLastLoggedEnd(file) {
         const ends = old && Array.isArray(old.ends) ? old.ends.slice(0, -1) : [];
         if (ends.length) await b.saveUserFile(file, JSON.stringify({ ...old, ends }));
         else await b.deleteUserFile(file);
-    } catch (e) { log('the scene\'s log could not be brought up to date after the Undo', String(e && e.message || e)); }
+    } catch (e) { log('the chapter\'s log could not be brought up to date after the Undo', String(e && e.message || e)); }
 }
 
 /** A scene's log read: its Ends' changes, oldest first; null where it has none or it cannot be read. */
@@ -3771,7 +3771,7 @@ async function readSceneLog(scene) {
         const data = await bridge().readUserFile(scene.log);
         return data && Array.isArray(data.ends) ? data.ends.map(e => (e && Array.isArray(e.changes) ? e.changes : [])) : null;
     } catch (e) {
-        log(`the log of scene ${scene.id} could not be read`, String(e && e.message || e));
+        log(`the log of chapter ${scene.id} could not be read`, String(e && e.message || e));
         return null;
     }
 }
@@ -3841,7 +3841,7 @@ async function bookAfterTakeBack(worldId, trackBefore) {
         const mirrored = await mirrorBook(worldId, { force: true });
         return mirrored.state;
     } catch (e) {
-        log('the continuity book could not be put back after the scene was deleted', String(e && e.message || e));
+        log('the continuity book could not be put back after the chapter was deleted', String(e && e.message || e));
         return 'failed';
     }
 }
@@ -3994,12 +3994,12 @@ export function initHub() {
                 const lines = await hubStatusLines();
                 return lines.length ? lines.map(l => l.line).join('\n') : 'No world of your own yet: build one in the World Builder, then pick its narrator card in Settings → Live World → The Hub.';
             },
-            helpString: 'Scenes: opens the Atlas on the world\'s scenes (Settings → Live World → The Hub).',
+            helpString: 'Chapters: opens the Atlas on the world\'s chapters (Settings → Live World → The Hub).',
         }));
         SlashCommandParser.addCommandObject(SlashCommand.fromProps({
             name: 'endscene',
             callback: async () => describeEndResult(await endScene()),
-            helpString: 'The Hub: ends this scene and remembers it (the recap, the ledger, the world, the snapshot).',
+            helpString: 'The Hub: ends this chapter and remembers it (the recap, the ledger, the world, the snapshot).',
         }));
     } catch (e) {
         log('the hub commands could not be registered', String(e && e.message || e));

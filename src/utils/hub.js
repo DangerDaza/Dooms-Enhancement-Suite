@@ -30,7 +30,7 @@ export const HUB_META_KEY = 'dooms_hub';
 // player made is the world's, so every scene opens on it and what a scene adds to it is kept.
 export const HUB_KEYS = Object.freeze(['dooms_tracker', 'dooms_inventory', 'dooms_quests_done', 'dooms_world', 'dooms_canon', 'dooms_hooks', 'dooms_atlas']);
 export const ADOPTED_ID = 's0';        // the chat a world's scenes began from (D131, D172): "scene 0"
-export const ADOPTED_TITLE = 'Before the scenes';
+export const ADOPTED_TITLE = 'Before the chapters';
 export const OPENERS = 3;             // the openings a Start asks for unless the player chose another number (D221)
 export const MAX_OPENERS = 6;         // the most that can be asked for in one request
 export const MAX_OPENER_TITLE = 60;
@@ -200,9 +200,9 @@ export function sceneMenuModel({ mark = null, scene = null, ended = false, count
     // chat opened meanwhile): the one thing to do with it from here is go to it.
     if (away) {
         return {
-            number, label: `Scene ${number}`, line: `Scene ${number}${title ? `: ${title}` : ''}`, where: 'Being played. Its chat is not the one in front.',
+            number, label: `Chapter ${number}`, line: `Chapter ${number}${title ? `: ${title}` : ''}`, where: 'Being played. Its chat is not the one in front.',
             nudge: '', note: '', busy: false, ended: false, long: false, away: true,
-            items: [{ id: 'goto', label: `Go to scene ${number}`, icon: 'fa-solid fa-arrow-right-to-bracket', title: 'Opens its chat', off: false, lit: true }],
+            items: [{ id: 'goto', label: `Go to chapter ${number}`, icon: 'fa-solid fa-arrow-right-to-bracket', title: 'Opens its chat', off: false, lit: true }],
         };
     }
     const place = mark && mark.place && mark.place.label ? mark.place.label : (scene && scene.place ? scene.place.label : '');
@@ -212,8 +212,8 @@ export function sceneMenuModel({ mark = null, scene = null, ended = false, count
     const off = !!busy;
     return {
         number,
-        label: `Scene ${number}`,
-        line: busy || `Scene ${number}${title ? `: ${title}` : ''}${ended ? ' (ended)' : ''}`,
+        label: `Chapter ${number}`,
+        line: busy || `Chapter ${number}${title ? `: ${title}` : ''}${ended ? ' (ended)' : ''}`,
         where: busy ? '' : [ended ? '' : place, date, length].filter(Boolean).join(' · '),
         nudge: lit ? 'A good place to go on in a fresh chat.' : '',
         note: clean(note, 400),
@@ -222,10 +222,10 @@ export function sceneMenuModel({ mark = null, scene = null, ended = false, count
         long: lit,
         away: false,
         items: [
-            { id: 'continue', label: 'Continue fresh', icon: 'fa-solid fa-forward-step', title: ended ? 'Start the next scene straight on from this one: the same place, the same people, no time passed' : 'End this scene and go straight on in a fresh chat: the same place, the same people, no time passed', off, lit },
+            { id: 'continue', label: 'Continue fresh', icon: 'fa-solid fa-forward-step', title: ended ? 'Start the next chapter straight on from this one: the same place, the same people, no time passed' : 'End this chapter and go straight on in a fresh chat: the same place, the same people, no time passed', off, lit },
             ended
-                ? { id: 'reopen', label: `Reopen scene ${number}`, icon: 'fa-solid fa-rotate-left', title: 'Play on; ending it again replaces its record and the memory', off, lit: false }
-                : { id: 'end', label: `End scene ${number}`, icon: 'fa-solid fa-flag-checkered', title: 'Write the record of this scene and remember it', off, lit: false },
+                ? { id: 'reopen', label: `Reopen chapter ${number}`, icon: 'fa-solid fa-rotate-left', title: 'Play on; ending it again replaces its record and the memory', off, lit: false }
+                : { id: 'end', label: `End chapter ${number}`, icon: 'fa-solid fa-flag-checkered', title: 'Write the record of this chapter and remember it', off, lit: false },
         ],
     };
 }
@@ -1153,7 +1153,7 @@ export function openerMessage({ name = 'Narrator', openers = [], chosen = 0, sen
 
 /** A scene's title: the opener's, else the seed's label, else the place's. */
 export function sceneTitle({ opener = null, seed = null, place = '' } = {}) {
-    return clean(opener && opener.title, MAX_TITLE) || clean(seed && (seed.label || seed.text), MAX_TITLE) || clean(place, MAX_TITLE) || 'A scene';
+    return clean(opener && opener.title, MAX_TITLE) || clean(seed && (seed.label || seed.text), MAX_TITLE) || clean(place, MAX_TITLE) || 'A chapter';
 }
 
 // ─── The file (D118) ────────────────────────────────────────────────────
@@ -1646,17 +1646,17 @@ export function describeDeleteResult(r) {
             : !t.undone && !t.kept ? ' Its End had changed nothing in the world, so there was nothing to take back.'
             : !t.undone ? ` Nothing it changed in the world could be taken back: ${t.kept} ${t.kept === 1 ? 'thing stays as it is' : 'things stay as they are'}, changed again since.`
             : ` ${t.undone} ${t.undone === 1 ? 'thing' : 'things'} it changed in the world ${t.undone === 1 ? 'is' : 'are'} taken back${t.kept ? `; ${t.kept} ${t.kept === 1 ? 'stays' : 'stay'} as ${t.kept === 1 ? 'it is' : 'they are'}, changed again since` : ''}.`;
-        return `Scene ${n} is deleted, and ${went}.${back}${moved}`;
+        return `Chapter ${n} is deleted, and ${went}.${back}${moved}`;
     }
     const why = {
-        'no-scene': 'That scene is no longer in the list.',
-        first: 'Scene 0 is the chat the scenes began from: it is not deleted. Play as scenes on that chat again starts the world over from it.',
+        'no-scene': 'That chapter is no longer in the list.',
+        first: 'Chapter 0 is the chat the chapters began from: it is not deleted. Play as chapters on that chat again starts the world over from it.',
         'no-world': 'No world to delete it from.',
         'card-gone': 'The narrator card is gone, so its chat cannot be reached.',
         busy: 'A reply or a request is running; try again when it is done.',
-        switch: `The scene's chat is in front and another could not be opened in its place${r.error ? ` (${r.error})` : ''}. Nothing was deleted.`,
-        file: `SillyTavern did not delete the chat${r.error ? ` (${r.error})` : ''}. The scene is still in the list.`,
-        card: `SillyTavern did not delete the scene's narrator card${r.error ? ` (${r.error})` : ''}. The scene is still in the list.`,
+        switch: `The chapter's chat is in front and another could not be opened in its place${r.error ? ` (${r.error})` : ''}. Nothing was deleted.`,
+        file: `SillyTavern did not delete the chat${r.error ? ` (${r.error})` : ''}. The chapter is still in the list.`,
+        card: `SillyTavern did not delete the chapter's narrator card${r.error ? ` (${r.error})` : ''}. The chapter is still in the list.`,
     };
     return why[r.reason] || `Nothing was deleted: ${r.error || r.reason || 'unknown'}.`;
 }
@@ -1726,42 +1726,42 @@ export function hubStatusLine({ worldName = '', entry = null, cardName = '', sce
     const name = `${clean(worldName, 80) || 'This world'}${whose}`;
     // With a card made for every scene (D209) a world needs none of its own to be played.
     if (!sceneCards && (!entry || !entry.card)) return `${name}: no narrator card yet; pick one to play it from the hub.`;
-    if (!entry) return `${name}: every scene gets a narrator card of its own; no scene played yet.`;
+    if (!entry) return `${name}: every chapter gets a narrator card of its own; no chapter played yet.`;
     const open = openSceneOf(entry);
     const ended = entry.scenes.filter(s => s.status === 'ended').length;
     const aside = entry.scenes.filter(s => s.status === 'aside' && !s.gone).length;
     const facts = entry.memory && entry.memory.facts;
-    const when = facts && facts.date ? `the world's date is ${facts.date}${facts.time ? `, ${facts.time}` : ''}` : 'no scene ended yet';
-    const narrated = sceneCards ? 'every scene gets a narrator card of its own' : cardName ? `narrated by ${clean(cardName, 80)}` : 'narrator card set';
-    const count = `${ended} scene${ended === 1 ? '' : 's'} played${aside ? `, ${aside} set aside` : ''}`;
-    const now = open ? `scene ${open.id.replace(/^s/, '')} open${open.place.label ? ` at ${open.place.label}` : ''}${open.startDate ? ` since ${open.startDate}` : ''}` : when;
+    const when = facts && facts.date ? `the world's date is ${facts.date}${facts.time ? `, ${facts.time}` : ''}` : 'no chapter ended yet';
+    const narrated = sceneCards ? 'every chapter gets a narrator card of its own' : cardName ? `narrated by ${clean(cardName, 80)}` : 'narrator card set';
+    const count = `${ended} chapter${ended === 1 ? '' : 's'} played${aside ? `, ${aside} set aside` : ''}`;
+    const now = open ? `chapter ${open.id.replace(/^s/, '')} open${open.place.label ? ` at ${open.place.label}` : ''}${open.startDate ? ` since ${open.startDate}` : ''}` : when;
     return `${name}: ${narrated}; ${count}; ${now}.`;
 }
 
 /** One line for the Start sheet after Start was pressed. */
 export function describeStartResult(r) {
     if (!r) return '';
-    if (r.ok) return `Scene ${String(r.scene && r.scene.id || '').replace(/^s/, '') || ''} is open${r.scene && r.scene.place && r.scene.place.label ? ` at ${r.scene.place.label}` : ''}.`;
+    if (r.ok) return `Chapter ${String(r.scene && r.scene.id || '').replace(/^s/, '') || ''} is open${r.scene && r.scene.place && r.scene.place.label ? ` at ${r.scene.place.label}` : ''}.`;
     const why = {
         off: 'Live World is off (Settings → Live World).',
         'no-card': 'This world has no narrator card yet.',
-        card: 'SillyTavern could not make the scene\'s narrator card, so nothing was started.',
+        card: 'SillyTavern could not make the chapter\'s narrator card, so nothing was started.',
         'card-gone': 'The narrator card is gone; pick another.',
         'no-world': 'No world to play.',
-        'scene-open': 'A scene is still open: end it or set it aside first.',
+        'scene-open': 'A chapter is still open: end it or set it aside first.',
         temporary: 'A temporary chat is in front; open any card first.',
         group: 'A group cannot be the narrator.',
         'too-old': 'This SillyTavern is too old for the hub.',
         openers: 'The narrator wrote no usable opener; write your own, ask again, or start without one.',
         file: 'SillyTavern refused the new chat file.',
-        open: 'The chat is written; open it from Scenes.',
-        'chat-gone': 'That scene\'s chat file is not there any more, so it was not opened. Its record stays in the list.',
+        open: 'The chat is written; open it from Chapters.',
+        'chat-gone': 'That chapter\'s chat file is not there any more, so it was not opened. Its record stays in the list.',
         busy: 'Another request is running; try again in a moment.',
         cancelled: 'Nothing was started.',
         stopped: 'Stopped. Nothing was started, and your words are kept.',
     };
     if (r.reason === 'timeout') return `${r.error || 'A step did not answer in time'}. Nothing was started, and your words are kept: try again.`;
-    if (r.reason === 'error') return `Something went wrong while the scene was prepared (${r.error || 'unknown'}). Nothing was started, and your words are kept.`;
+    if (r.reason === 'error') return `Something went wrong while the chapter was prepared (${r.error || 'unknown'}). Nothing was started, and your words are kept.`;
     return why[r.reason] || `Nothing was started: ${r.error || r.reason || 'unknown'}.`;
 }
 
@@ -1778,9 +1778,9 @@ export function startStepWords({ step = '', words = '', count = OPENERS } = {}) 
     if (step === 'gap') return `Moving the world on${words ? ` (${clean(words, 80)})` : ''}…`;
     if (step === 'lore') return 'Reading the lorebooks…';
     if (step === 'book') return 'Reading where the people stand…';
-    if (step === 'lines') return 'Reading the last lines of the scene before…';
+    if (step === 'lines') return 'Reading the last lines of the chapter before…';
     if (step === 'line') return 'Waiting for another request to finish…';
-    if (step === 'opening') return 'Opening the scene…';
+    if (step === 'opening') return 'Opening the chapter…';
     return n === 1 ? 'Writing how it could open…' : `Writing ${countWord(n)} ways it could open…`;
 }
 
@@ -2238,17 +2238,17 @@ export function describeEndResult(r) {
         const nw = r.news && typeof r.news === 'object' ? r.news : null;
         if (nw && (nw.events || nw.clocks)) parts.push(`${[nw.events ? `${nw.events} world ${nw.events === 1 ? 'event' : 'events'}` : '', nw.clocks ? `${nw.clocks} clock ${nw.clocks === 1 ? 'move' : 'moves'}` : ''].filter(Boolean).join(' and ')} sent out as news to the world's other ${Array.isArray(nw.to) && nw.to.length === 1 ? 'story' : 'stories'}`);
         const found = Number.isFinite(r.conflicts) ? r.conflicts : 0;
-        return `The scene is ended and remembered${parts.length ? ` (${parts.join(', ')})` : ''}.${found ? ` ${found === 1 ? 'One thing in it contradicts' : `${found} things in it contradict`} what was established: the Atlas lists ${found === 1 ? 'it' : 'them'}, and one Undo puts the End back.` : ''}`;
+        return `The chapter is ended and remembered${parts.length ? ` (${parts.join(', ')})` : ''}.${found ? ` ${found === 1 ? 'One thing in it contradicts' : `${found} things in it contradict`} what was established: the Atlas lists ${found === 1 ? 'it' : 'them'}, and one Undo puts the End back.` : ''}`;
     }
     const why = {
-        'not-scene': 'This chat is not a scene.',
-        'not-open': 'The scene is not open.',
-        'wrong-chat': 'The scene\'s chat is not in front; open it from Scenes.',
+        'not-scene': 'This chat is not a chapter.',
+        'not-open': 'The chapter is not open.',
+        'wrong-chat': 'The chapter\'s chat is not in front; open it from Chapters.',
         flush: 'The chat could not be saved; nothing in the world was touched.',
-        changed: 'The chat changed; end it again from the Scenes panel.',
+        changed: 'The chat changed; end it again from the Chapters panel.',
         busy: 'A generation is running; End waits for it.',
-        cancelled: 'The scene stays open.',
-        stopped: 'Stopped. The scene stays open; End scene writes the record again from the start.',
+        cancelled: 'The chapter stays open.',
+        stopped: 'Stopped. The chapter stays open; End chapter writes the record again from the start.',
     };
-    return why[r.reason] || `The scene stays open: ${r.error || r.reason || 'unknown'}.`;
+    return why[r.reason] || `The chapter stays open: ${r.error || r.reason || 'unknown'}.`;
 }
