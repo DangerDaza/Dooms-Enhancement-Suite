@@ -1,6 +1,14 @@
 /**
  * A character as each of the player's characters knows them
- * (docs/long-shot-plan.md D234).
+ * (docs/long-shot-plan.md D234), TAKEN BACK by D246.
+ *
+ * D246 (Dazia, 2026-12-24: "remove it"): a character has one relationship
+ * and one description again. The Workshop's "For" row is gone, and
+ * relationshipFor / descriptionFor answer with the shared ones whoever is
+ * played. What was saved under D234 is left where it is (the store, the
+ * versions' `with` field and the helpers that keep it clean stay), so
+ * nothing is lost; it is only no longer shown or read. The rest of this
+ * note is D234 as it was written.
  *
  * A world may hold a story for each of the player's characters (D216), and
  * its cast is shared between them. Two things the Workshop keeps about a
@@ -109,19 +117,18 @@ function sharedDescription(settings, name) {
 }
 
 /**
- * The relationship set by hand that a player's story reads: the player's
- * own, else the shared one; '' when neither is set (the tracker's own
- * reading of the scene is then all there is).
+ * The relationship set by hand for a character: one, the same whoever is
+ * played (D246); '' when none is set (the tracker's own reading of the
+ * scene is then all there is). `player` is taken and ignored, so callers
+ * read as they did.
  */
-export function relationshipFor(settings, name, player) {
-    const view = viewFor(settings, name, player);
-    return (view && view.relationship) || sharedRelationship(settings, name);
+export function relationshipFor(settings, name, player) {    // eslint-disable-line no-unused-vars
+    return sharedRelationship(settings, name);
 }
 
-/** The description a player's story reads: the player's own, else the shared one. */
-export function descriptionFor(settings, name, player) {
-    const view = viewFor(settings, name, player);
-    return (view && view.description) || sharedDescription(settings, name);
+/** The description of a character: one, the same whoever is played (D246). */
+export function descriptionFor(settings, name, player) {    // eslint-disable-line no-unused-vars
+    return sharedDescription(settings, name);
 }
 
 /**
@@ -146,33 +153,4 @@ export function setView(settings, name, player, patch = {}) {
     const target = nameKey !== undefined ? nameKey : whom;
     if (Object.keys(sides).length) store[target] = sides; else delete store[target];
     return next;
-}
-
-/**
- * The choices of the Workshop's "For" switch for a character: everyone,
- * then each user character, then anyone a side is written for who is not
- * (or no longer) a user character, so it can still be read and cleared.
- * Empty when there is nothing to choose between: fewer than two user
- * characters and no side written.
- * @param {string[]} users  the user characters' names
- * @param {object} sides    the character's sides as the draft stands
- * @returns {Array<{ id: string, label: string, written: boolean, gone: boolean }>}
- */
-export function withChoices(users, sides) {
-    const names = [];
-    const add = (n) => { const t = String(n || '').trim(); if (t && !names.some(x => x.toLowerCase() === t.toLowerCase())) names.push(t); };
-    const userList = (Array.isArray(users) ? users : []).map(u => String(u || '').trim()).filter(Boolean);
-    for (const u of userList) add(u);
-    const clean = cleanWith(sides) || {};
-    for (const p of Object.keys(clean)) add(p);
-    if (userList.length < 2 && !Object.keys(clean).length) return [];
-    return [
-        { id: '', label: 'Everyone', written: true, gone: false },
-        ...names.map(n => ({
-            id: n,
-            label: n,
-            written: keyOf(clean, n) !== undefined,
-            gone: !userList.some(u => u.toLowerCase() === n.toLowerCase()),
-        })),
-    ];
 }
