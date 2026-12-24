@@ -2676,3 +2676,11 @@ What keeps its name, on purpose:
 - The dashboard (D240) gains "World lorebooks" under More: the world's list with a tick for the campaign in front, a way to take a book off the list (the book and any campaign that uses it are left alone), and "Add the lorebooks that are on now".
 - Not done here, and only on Dazia's word: putting the 37 books of the old Lore Library campaign "The Eld" on The Eld's list (`setWorldBooks('hask', …)`), and what becomes of that campaign.
 - Tests: `tools/hub-flow-test.mjs`, `tools/atlas-dash-test.mjs`, and in a real SillyTavern `tools/atlas-real-st.mjs` (a book ticked is on in SillyTavern's own list).
+
+## 83. Another campaign's chapter is not shown under the campaign picked (D243)
+
+Found on a real player's install the hour D238 to D242 were merged. The Campaign box said Miros, which is in The Eld and has no story there yet; the chat in front was a chapter of Bloodwine's, the other campaign in The Eld. Nothing was misfiled, but the Atlas fell back to the chapter in front and showed its Chapters tab, its facts and "End chapter 1" under Miros's name. Only the Home tab had the guard (section 81).
+
+Now one question, `otherCampaign()` in `src/systems/ui/atlas.js`: is the story shown part of a campaign other than the one picked? When it is, the sidebar offers nothing of that story: no Chapters tab, no facts, no End, no Undo, no Start, no Move the world on. The status line and the dashboard say whose chapter the open chat is and what to do: "The chat that is open is a chapter of Bloodwine, not of Miros. Pick Bloodwine above to see its chapters, or open Miros's own chat and press Atlas there." The world's own parts (map, people, news, lorebooks) stay, since the world is shared.
+
+Checked in a real SillyTavern (`tools/atlas-real-st.mjs`, three new checks).
