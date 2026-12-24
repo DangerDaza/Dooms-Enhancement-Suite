@@ -1,0 +1,104 @@
+# Relationships (branch Long-Shot-For-Love)
+
+Dazia, 23 Dec 2026: "we need to implement a full on relationship tracker
+feature to DES, it needs to be robust, and actually shape how characters
+interact with eachother over time", and "if we need to change what is tracked
+to make it work then we should". 24 Dec 2026: "relationship tracker can go on a
+new branch copied from long shot called long shot for love".
+
+On screen the word is **Relationships**. The code says `bonds`, because
+`relationship` is already the tracker's one word toward the player.
+
+## What a relationship is
+
+- **One-way.** Mara toward Jack is one record, Jack toward Mara another.
+- **Made of reasons.** Each reason is something that happened in a reply: who,
+  toward whom, which feelings moved, and why. The feelings are the reasons
+  added up on top of where the two started.
+- **Six feelings.** Trust, affection and respect run from -10 to +10; attraction,
+  fear and resentment from 0 to 10. Attraction starts switched off.
+- **Slow.** A reply moves a feeling one step, two for "a moment that changes
+  everything" (`| big`). From 6 upward a small moment in the same direction
+  counts half. A reason marked `| passing` stops counting after 20 replies.
+- **Never the player's own feelings.** Those are the player's to decide.
+- **Only people DES knows**: the roster and whoever the tracker lists, found
+  by name or alias (or a first or last name only one of them carries).
+
+## How a change is recorded
+
+No extra request. While relationships are on, the game master is asked to end
+a reply with a hidden HTML comment when something truly changed:
+
+```
+<!--bonds
+Mara -> Jack: trust -1, resentment +1 | he lied to her about the ledger
+-->
+```
+
+A line with no reason is nothing. A tag (`<bonds>…</bonds>`) and square
+brackets (`[BONDS: …]`) are read too. SillyTavern's chat and Doom Scroll both
+leave an HTML comment out of what is shown.
+
+## Where it is kept, and how a swipe undoes it
+
+Nothing of the sum is stored. `getBonds()` reads the chat as it stands (each
+reply's text as the version shown has it) and adds up. So another version of a
+reply, an edit, a deleted message or a branch changes the relationships by
+itself, and there is nothing to roll back or to drift.
+
+Where a pair started is the one thing kept: `chat_metadata.dooms_bonds.start`.
+With nothing kept there, a character's start toward the player is the
+Workshop's relationship word for whoever is played (Lover, Friend, Ally, Enemy;
+D234).
+
+## What the game master is told
+
+Two slots in the tracker's own message (`refreshDiceInjection`):
+
+- `dooms-bonds-line`: one line for each one-way pair whose two people are both
+  in the scene, in words with up to three reasons, never numbers. Toward the
+  player first. Capped at 2,400 characters (about 600 tokens).
+- `dooms-bonds-rules`: how to record a change. Most replies change nothing;
+  feelings fall as readily as they rise.
+
+## Where it shows
+
+- The shelf's **Relationships** page, and the same page as a Doom Scroll side
+  panel (new installs get it last on the right; an existing setup adds it in
+  Settings › Mobile).
+- In Doom Scroll, a small line under a reply that changed something.
+- Settings › Stats › Relationships: the switch (off to start), what the AI is
+  told and asked, which feelings.
+
+## Files
+
+| File | What it holds |
+| --- | --- |
+| `src/utils/bonds.js` | Pure: the rules, the feelings and their words, the note and its reading, the adding up, the two prompt texts. |
+| `src/systems/features/bonds.js` | Who is tracked, reading the chat, where pairs started, the slot builders. |
+| `src/systems/ui/shelfPages.js` | `bondsPageHtml`. |
+| `tools/bonds-test.mjs`, `tools/bonds-flow-test.mjs` | The checks; `tools/doom-scroll-e2e.mjs` has the step in a real SillyTavern. |
+
+## Steps
+
+1. **The core** (this step): the note, the adding up, the two slots, the page, the line under a reply, the switch.
+2. A Workshop tab and hand corrections (set a feeling, where a pair starts), more of Settings.
+3. A read-back every few replies: a sentence for how each pair stands now, and a check against drift.
+4. Carrying forward: End scene, and a start per player story.
+5. Later: ties to the dice and to thresholds.
+
+## Chosen without Dazia's answer
+
+Six feelings with attraction off; words and small bars, no numbers shown;
+the player's own feelings not tracked; only characters DES knows; one step a
+reply and two for a big moment; the old one-word relationship stays and the
+portrait's emoji still uses it; off until switched on.
+
+## Known gaps
+
+- With Doom Scroll up on a wide screen there are no side panels, so the page
+  is reached from SillyTavern's own chat (the shelf) until step 2's Workshop tab.
+- A reply's old notes go out with the chat history, a few dozen tokens each.
+- A group chat's other cards are tracked only when DES's roster knows them.
+- Not yet tried with a real model: whether a given model writes the note
+  when it should, and only then.

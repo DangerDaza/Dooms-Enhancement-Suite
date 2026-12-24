@@ -56,7 +56,7 @@ function pageHtml(key, name) {
             <span class="ds-side-note ds-panel-where"></span>
             <button type="button" class="ds-side-x" data-action="panel-close" title="Put the panels away" aria-label="Put the panels away">\u2715</button>
         </header>
-        <div class="ds-side-body ds-panel-body${key === 'quests' || key === 'inventory' ? ' dooms-shelf-host' : ''}"></div>
+        <div class="ds-side-body ds-panel-body${key === 'quests' || key === 'inventory' || key === 'bonds' ? ' dooms-shelf-host' : ''}"></div>
     </section>`;
 }
 
@@ -187,7 +187,7 @@ export function makePanels({ pages, ctx = () => globalThis.SillyTavern.getContex
             }
             if (!listening) {
                 listening = true;
-                for (const name of ['dooms:present-changed', 'dooms:inventory-changed', 'dooms:quests-rendered']) win.addEventListener(name, onChange);
+                for (const name of ['dooms:present-changed', 'dooms:inventory-changed', 'dooms:quests-rendered', 'dooms:bonds-changed']) win.addEventListener(name, onChange);
             }
         },
         unmount,

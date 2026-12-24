@@ -150,6 +150,8 @@ import { initTrackerJsonInline, syncTrackerJsonForMessage, updateTrackerJsonDrop
 import { initDiceRolls, onDiceMessageSent, onDiceChatChanged, onDiceReplyRendered, onDiceToolCallsPerformed, registerDiceTool, syncRollCardForMessage, updateRollCards, refreshDiceEntryPoints, notifyDiceChanged } from './src/systems/features/diceRolls.js';
 import { syncVitalCardForMessage, updateVitalCards } from './src/systems/features/vitalLimits.js';
 // Inventory (Project Short Fuse, Phase 5): the per-chat store, the end-of-reply tag and the tool
+import { onBondsChatMoved, notifyBondsChanged } from './src/systems/features/bonds.js';
+import { bondsConfig, defaultBondsConfig, FEELINGS as BOND_FEELINGS } from './src/utils/bonds.js';
 import { initInventory, onInventoryChatChanged, onInventoryReplyRendered, onInventoryMessageDeleted, onInventoryToolCallsPerformed, registerInventoryTool, notifyInventoryChanged } from './src/systems/features/inventory.js';
 import { defaultInventoryConfig, inventoryConfig, MIN_SLOTS as INV_MIN_SLOTS, MAX_SLOTS as INV_MAX_SLOTS } from './src/utils/inventory.js';
 // Cut to a quest (Phase 5b): the player's next message ends an armed cut
@@ -504,6 +506,26 @@ function renderInventorySettings() {
     $('#rpg-inv-changes-tool').prop('checked', cfg.aiChanges.tool);
     $('.rpg-inv-changes-sub').toggleClass('is-off', !cfg.aiChanges.enabled);
     $('#rpg-inv-notify').prop('checked', cfg.notify);
+}
+
+/** The relationships rules block in settings, made to exist (Stats → Relationships writes straight to it). */
+function getBondsRules() {
+    if (!extensionSettings.bonds || typeof extensionSettings.bonds !== 'object') extensionSettings.bonds = defaultBondsConfig();
+    const b = extensionSettings.bonds;
+    if (!b.feelings || typeof b.feelings !== 'object') b.feelings = { ...defaultBondsConfig().feelings };
+    return b;
+}
+
+/** Stats → Relationships: the switches from settings, dependent rows dimmed under their master. */
+function renderBondsSettings() {
+    if (!$('#rpg-bonds-enabled').length) return;
+    const cfg = bondsConfig(extensionSettings);
+    $('#rpg-bonds-enabled').prop('checked', cfg.enabled);
+    $('.rpg-bonds-sub').toggleClass('is-off', !cfg.enabled);
+    $('#rpg-bonds-tell').prop('checked', cfg.tellTheAI);
+    $('#rpg-bonds-changes').prop('checked', cfg.aiChanges);
+    $('#rpg-bonds-chips').prop('checked', cfg.chips);
+    $('#rpg-bonds-feelings').html(BOND_FEELINGS.map(f => `<label class="rpg-bonds-feeling"><input type="checkbox" data-bond-feeling="${f.id}"${cfg.feelings[f.id] ? ' checked' : ''} /> ${f.label}</label>`).join(''));
 }
 
 /** The Image Generation rules block in settings, made to exist (docs/image-gen-plan.md). */
@@ -2443,6 +2465,25 @@ function bindSettingsUI() {
         getInventoryRules().notify = $(this).prop('checked');
         _saveInv();
     });
+    // ── Stats → Relationships ──
+    // Straight to extensionSettings.bonds, saved at once; then the next
+    // prompt's slots and whatever shows relationships are brought in line.
+    const _saveBonds = () => {
+        try { saveSettings(); } catch (e) { console.warn('[Dooms Tracker] relationships settings save failed', e); }
+        try { refreshDiceInjection(); updatePortraitBar(); notifyBondsChanged({ source: 'settings' }); } catch (e) { /* non-fatal */ }
+    };
+    $(document).on('change', '#rpg-bonds-enabled', function () {
+        getBondsRules().enabled = $(this).prop('checked');
+        $('.rpg-bonds-sub').toggleClass('is-off', !$(this).prop('checked'));
+        _saveBonds();
+    });
+    $(document).on('change', '#rpg-bonds-tell', function () { getBondsRules().tellTheAI = $(this).prop('checked'); _saveBonds(); });
+    $(document).on('change', '#rpg-bonds-changes', function () { getBondsRules().aiChanges = $(this).prop('checked'); _saveBonds(); });
+    $(document).on('change', '#rpg-bonds-chips', function () { getBondsRules().chips = $(this).prop('checked'); _saveBonds(); });
+    $(document).on('change', '#rpg-bonds-feelings [data-bond-feeling]', function () {
+        getBondsRules().feelings[$(this).attr('data-bond-feeling')] = $(this).prop('checked');
+        _saveBonds();
+    });
     // ── Live World ──
     const _saveWorld = ({ reload = false } = {}) => {
         try { saveSettings(); } catch (e) { console.warn('[Dooms Tracker] Live World settings save failed', e); }
@@ -3513,6 +3554,7 @@ function bindSettingsUI() {
     try { renderVitalsSettings(); } catch (e) { console.warn('[Dooms Tracker] Vitals settings failed to render', e); }
     try { renderAttributesSettings(); } catch (e) { console.warn('[Dooms Tracker] Attributes settings failed to render', e); }
     try { renderInventorySettings(); } catch (e) { console.warn('[Dooms Tracker] Inventory settings failed to render', e); }
+    try { renderBondsSettings(); } catch (e) { console.warn('[Dooms Tracker] Relationships settings failed to render', e); }
     try { renderLiveWorldSettings(); } catch (e) { console.warn('[Dooms Tracker] Live World settings failed to render', e); }
     try { renderCanonSettings(); } catch (e) { console.warn('[Dooms Tracker] Canon settings failed to render', e); }
     try { renderImageGenSettings(); } catch (e) { console.warn('[Dooms Tracker] Image Generation settings failed to render', e); }
@@ -5073,7 +5115,7 @@ jQuery(async () => {
             // original relative registration order within each event type.
             // The chat-change handlers, in the order SillyTavern calls them. Kept as a list so that they can be run again
             // when the extension's data turns out to be another chat's (src/core/chatGuard.js, D215).
-            const chatLoaders = [onCharacterChanged, updatePersonaAvatar, clearSessionAvatarPrompts, clearPortraitCache, clearExpressionSyncCache, clearStatsCache, onChatChangedTtsCleanup, onChatChangedDecorations, onDiceChatChanged, updateVitalCards, onInventoryChatChanged, onWorldChatChanged, onCanonChatChanged, onHubChatChanged, onSceneChatChanged, refreshMobileQuickJump, onChatChangedVoices, onGlintChatChanged];
+            const chatLoaders = [onCharacterChanged, updatePersonaAvatar, clearSessionAvatarPrompts, clearPortraitCache, clearExpressionSyncCache, clearStatsCache, onChatChangedTtsCleanup, onChatChangedDecorations, onDiceChatChanged, updateVitalCards, onInventoryChatChanged, onBondsChatMoved, onWorldChatChanged, onCanonChatChanged, onHubChatChanged, onSceneChatChanged, refreshMobileQuickJump, onChatChangedVoices, onGlintChatChanged];
             setChatLoaders(chatLoaders);
             registerAllEvents({
                 // onDiceMessageSent rolls and attaches; refreshDiceInjection then
@@ -5091,19 +5133,19 @@ jQuery(async () => {
                 [event_types.GENERATION_ENDED]: [onGenerationEnded, onGlintGenerationEnded, onWorldGenerationEnded, onSceneGenerationEnded],
                 // chatLoaded last: the handlers before it have run for the chat in front (src/core/chatGuard.js, D215).
                 [event_types.CHAT_CHANGED]: [...chatLoaders, chatLoaded],
-                [event_types.MESSAGE_SWIPED]: [onMessageSwiped, onCanonMessageSwiped, onMessageSwipedBubbles, injectFullSheetButtonForMessage, syncTrackerJsonForMessage, onMessageChangedVoices, onDiceReplyRendered, onInventoryReplyRendered, syncRollCardForMessage, syncVitalCardForMessage],
+                [event_types.MESSAGE_SWIPED]: [onMessageSwiped, onCanonMessageSwiped, onMessageSwipedBubbles, injectFullSheetButtonForMessage, syncTrackerJsonForMessage, onMessageChangedVoices, onDiceReplyRendered, onInventoryReplyRendered, syncRollCardForMessage, syncVitalCardForMessage, onBondsChatMoved],
                 [event_types.USER_MESSAGE_RENDERED]: [updatePersonaAvatar, onUserMessageRenderedDecorations, onUserMessageRenderedVoices, onGlintUserMessageRendered],
                 [event_types.SETTINGS_UPDATED]: [updatePersonaAvatar, onHubPlayerChanged],    // the persona in use may be another: who is played, and the continuity books that follow (D230)
                 // onDiceReplyRendered reads a game-master call from the reply and
                 // decorates its tag; it runs after the bubble decorations so it
                 // sees the final markup, and before the roll box sync.
-                [event_types.CHARACTER_MESSAGE_RENDERED]: [onCharacterMessageRenderedDecorations, onDiceReplyRendered, onInventoryReplyRendered, syncRollCardForMessage, syncVitalCardForMessage, onGlintMessageRendered],
-                [event_types.MESSAGE_UPDATED]: [onMessageUpdatedDecorations, onDiceReplyRendered, onInventoryReplyRendered, syncRollCardForMessage, syncVitalCardForMessage],
+                [event_types.CHARACTER_MESSAGE_RENDERED]: [onCharacterMessageRenderedDecorations, onDiceReplyRendered, onInventoryReplyRendered, syncRollCardForMessage, syncVitalCardForMessage, onGlintMessageRendered, onBondsChatMoved],
+                [event_types.MESSAGE_UPDATED]: [onMessageUpdatedDecorations, onDiceReplyRendered, onInventoryReplyRendered, syncRollCardForMessage, syncVitalCardForMessage, onBondsChatMoved],
                 // Regenerate deletes the last reply after GENERATION_STARTED has
                 // set the slots, so the inventory it put back must be re-injected
                 // here, before the prompt is built (wrapped: the event's argument
                 // is a number, not the options object).
-                [event_types.MESSAGE_DELETED]: [onMessageDeletedDecorations, onMessageChangedVoices, updateRollCards, updateVitalCards, onInventoryMessageDeleted, onWorldMessageDeleted, onCanonMessageDeleted, onHubMessageDeleted, () => refreshDiceInjection()],
+                [event_types.MESSAGE_DELETED]: [onMessageDeletedDecorations, onMessageChangedVoices, updateRollCards, updateVitalCards, onInventoryMessageDeleted, onWorldMessageDeleted, onCanonMessageDeleted, onHubMessageDeleted, () => refreshDiceInjection(), onBondsChatMoved],
                 [event_types.CONNECTION_PROFILE_CREATED]: onConnectionProfilesChanged,
                 [event_types.CONNECTION_PROFILE_DELETED]: onConnectionProfilesChanged,
                 [event_types.CONNECTION_PROFILE_UPDATED]: onConnectionProfilesChanged,
