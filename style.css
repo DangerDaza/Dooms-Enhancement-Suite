@@ -8184,6 +8184,27 @@ details.dooms-bond-group > .dooms-bond + .dooms-bond { margin-top: 6px; }
 @media (max-width: 600px) {
     .dooms-bond-reason { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+/* The Workshop's Relationships tab: a card for each person, a slider a feeling with its word. */
+.cw-bond-hint { margin: 0 0 8px; font-size: 0.82em; line-height: 1.4; color: #8d8d9a; }
+.cw-bond-section-title { margin: 12px 0 6px; font-size: 0.78em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8d8d9a; }
+.cw-bond { padding: 10px 12px; margin-bottom: 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.03); display: flex; flex-direction: column; gap: 5px; }
+.cw-bond-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-bottom: 2px; }
+.cw-bond-now { margin: 0 0 2px; font-size: 0.86em; line-height: 1.4; color: #c9c9d6; }
+.cw-bond-row { display: grid; grid-template-columns: 86px minmax(80px, 1fr) minmax(90px, 150px) 24px; align-items: center; gap: 8px; font-size: 0.86em; }
+.cw-bond-name { color: #a9a9b8; margin: 0; }
+.cw-bond-slider { width: 100%; min-width: 0; margin: 0; }
+.cw-bond-word { color: #d4d4de; font-style: italic; overflow-wrap: anywhere; }
+.cw-bond-row.is-hand .cw-bond-word { color: var(--rpg-highlight, #e94560); }
+.cw-bond-undo { appearance: none; cursor: pointer; width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.05); color: #bbb; font-size: 0.8em; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.cw-bond-undo:hover, .cw-bond-undo:focus-visible { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.cw-bond .dooms-bond-reasons { margin-top: 4px; }
+.cw-bond-add { margin: 4px 0 0; }
+.cw-bond-add-pick { width: auto; max-width: 100%; }
+.cw-bond-toward { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 0.88em; }
+@media (max-width: 600px) {
+    .cw-bond-row { grid-template-columns: 74px minmax(0, 1fr) 24px; }
+    .cw-bond-word { grid-column: 1 / -1; grid-row: 2; margin: -4px 0 2px; }
+}
 /* A reply that changed how someone feels, in Doom Scroll: a small line under its words. */
 .dooms-bond-chips { display: flex; flex-direction: column; gap: 2px; margin: 6px 0 2px; }
 .dooms-bond-chip { font-size: 0.78em; line-height: 1.35; color: #a9a9b8; overflow-wrap: anywhere; }
