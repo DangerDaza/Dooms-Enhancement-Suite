@@ -175,9 +175,37 @@ try {
     const back = await look(null);
     check('with that mark gone the dashboard is the new chat\'s again', !!back && /Start chapter 1: read this chat first/.test(back.dash), back ? back.dash.slice(0, 200) : '');
   }
+  // The chat carries The Eld already and is no story yet; the campaign that is on sits in no world (D244): the walk-through
+  // comes up, not the old panel, and puts that campaign in the world picked. "Not now" opens the Atlas as it was.
+  {
+    const arm = async (id, name) => page.evaluate(async ({ b, id, name }) => {
+      const a = await import(`${b}/systems/ui/atlas.js`); const st = await import(`${b}/core/state.js`); const l = st.extensionSettings.lorebook;
+      a.closeAtlas();
+      l.campaigns[id] = { id, name, icon: 'fa-book', color: '#e94560', books: [] }; if (Array.isArray(l.campaignOrder)) l.campaignOrder.push(id);
+      l.activeCampaignId = id;
+      a.openAtlas(); await new Promise(r => setTimeout(r, 1500));
+    }, { b: base, id, name });
+    await arm('campaign_later', 'Later');
+    t = await joinText(); await shot('11-held-ask.png');
+    check('a chat that carries a world, with the campaign that is on in no world: the walk-through asks, and names the campaign', /not part of the Atlas system yet/.test(t) && /Later is the campaign that is on, and it is in no world yet/.test(t), t.slice(0, 300));
+    await press('[data-join="go:how"]'); await press('[data-join="go:worlds"]');
+    await page.click('#dooms-atlas-join [data-join="world"][data-id="hask"]'); await sleep(500);
+    t = await joinText(); await shot('12-held-put.png');
+    check('picking a world offers to put that campaign in it, and says the campaigns there stay', /Put Later in The Eld\?/.test(t) && /The campaigns already in The Eld stay as they are/.test(t), t.slice(0, 300));
+    await press('[data-join="use-held"]'); await sleep(2500);
+    t = await joinText(); h = await hubNow();
+    check('it is put there: Later is a campaign in The Eld, beside Bloodwine and Miros, and no story moved', /Later is a campaign in The Eld/.test(t) && h.campaigns.campaign_later && h.campaigns.campaign_later.world === 'hask' && h.campaigns[BW].world === 'hask' && Object.values(h.campaigns).filter(c => c.world === 'hask').length === 3 && h.stories.hask[0] === BW && h.stories['hask~2'][0] === BW, JSON.stringify([t.slice(0, 120), h.campaigns]));
+    await press('[data-join="go:ready"]'); await press('[data-join="great"]'); await sleep(1500);
+    await arm('campaign_maybe', 'Maybe');
+    await press('[data-join="close"]'); await sleep(1500);
+    const gate = await page.evaluate(() => { const a = document.getElementById('dooms-atlas'); const g = a && a.querySelector('.dooms-atlas-gate'); return g ? g.innerText.replace(/\s+/g, ' ') : ''; });
+    await shot('13-not-now-gate.png');
+    check('Not now opens the Atlas as it was, and its panel says only what is true', /Maybe is in no world yet/i.test(gate) && /shares it with the other campaigns there/.test(gate) && /in it too, and stay/.test(gate) && !/without one/.test(gate) && !/has one world/.test(gate), gate.slice(0, 500));
+    await page.evaluate(async (b) => { const st = await import(`${b}/core/state.js`); const l = st.extensionSettings.lorebook; delete l.campaigns.campaign_maybe; l.activeCampaignId = 'campaign_later'; }, base);
+  }
   await page.evaluate(async () => SillyTavern.getContext().saveSettingsDebounced()); await sleep(2000);
   await open(); h = await hubNow();
-  check('after another reload everything is as it was left', !!h.campaigns[BW] && Object.keys(h.campaigns).length === 3 && h.stories.hask[0] === BW, JSON.stringify(h.campaigns));
+  check('after another reload everything is as it was left', !!h.campaigns[BW] && Object.keys(h.campaigns).length === 4 && h.stories.hask[0] === BW, JSON.stringify(h.campaigns));
   check('no errors on the page', errors.length === 0, errors.slice(0, 4).join(' | '));
 } catch (e) { failed++; console.log('CRASH', String(e && e.stack || e).slice(0, 900)); }
 finally { if (browser) await browser.close(); st.kill(); model.close(); }

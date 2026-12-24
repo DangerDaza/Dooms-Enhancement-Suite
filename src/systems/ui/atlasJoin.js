@@ -9,12 +9,13 @@ import { extensionSettings } from '../../core/state.js';
 import { ensureCss } from '../../core/cssLoader.js';
 import { pushWindow, popWindow, takesEscape } from './windowStack.js';
 import { joinState, goTo, goBack, joinStepHtml, joinShellHtml, joinDescribePrompt, readDescription } from '../../utils/atlasJoin.js';
-import { joinWorlds, joinChat, campaignStoryNames, activeBookNames, writeShort } from '../features/hub.js';
+import { joinWorlds, joinChat, campaignStoryNames, activeBookNames, writeShort, campaignAwaitingWorld } from '../features/hub.js';
 
 const ROOT = 'dooms-atlas-join';
 let J = null;              // the walk-through's state; null while closed
 let books = [];            // the lorebooks on now, read when the walk-through opens
 let onDone = null;         // what opens once the chat is added (the Atlas)
+let onNotNow = null;       // what opens when the question is turned down, for a chat that already carries a world (D244)
 
 const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
@@ -100,7 +101,7 @@ function onClick(ev) {
     const id = b.dataset.id || '';
     const worlds = data().worlds;
     if (act === 'back') return set(goBack(J));
-    if (act === 'close') return closeJoin();
+    if (act === 'close') { const after = onNotNow; closeJoin(); if (typeof after === 'function') after(); return; }
     if (act.startsWith('go:')) return set(goTo(J, act.slice(3)));
     if (act === 'world' || act === 'alt-world') {
         const w = worlds.find(x => x.id === id);
@@ -136,6 +137,13 @@ function onClick(ev) {
         J = { ...J, camp: { ...J.camp, books: act === 'books:yes' ? 'yes' : 'no' } };
         const world = J.world ? { id: J.world.id } : { fresh: { name: J.fresh.name, description: J.fresh.desc, icon: J.fresh.icon, cast: J.fresh.chars } };
         return run(() => finish({ world, campaign: campaignPlan() }, 'done'));
+    }
+    if (act === 'use-held') {
+        // The campaign that is on, put in the world picked (or the new one), with this chat (D244).
+        if (!J.held) return;
+        const world = J.world ? { id: J.world.id } : { fresh: { name: J.fresh.name, description: J.fresh.desc, icon: J.fresh.icon, cast: J.fresh.chars } };
+        J = { ...J, used: { id: J.held.id, name: J.held.name }, camp: { ...J.camp, books: '' } };
+        return run(() => finish({ world, campaign: { id: J.held.id } }, 'done'));
     }
     if (act === 'use-camp') {
         const w = worlds.find(x => J.world && x.id === J.world.id);
@@ -187,11 +195,14 @@ function onKey(ev) {
  * The walk-through opened (D239). `then` is called when the person
  * presses Great! at the end: the Atlas opens on the chat's world.
  */
-export async function openJoin({ then = null } = {}) {
+export async function openJoin({ then = null, notNow = null } = {}) {
     try { await ensureCss('atlas-join'); } catch (e) { /* the sheet failed to load: the window still opens */ }
     try { books = await activeBookNames(); } catch (e) { books = []; }
     onDone = then;
-    J = joinState();
+    onNotNow = notNow;
+    let held = null;
+    try { held = campaignAwaitingWorld(); } catch (e) { held = null; }
+    J = joinState({ held });
     let root = el();
     if (!root) {
         root = document.createElement('div');
@@ -208,6 +219,7 @@ export async function openJoin({ then = null } = {}) {
 export function closeJoin() {
     J = null;
     onDone = null;
+    onNotNow = null;
     popWindow('atlas-join');
     const root = el();
     if (root) root.innerHTML = '';

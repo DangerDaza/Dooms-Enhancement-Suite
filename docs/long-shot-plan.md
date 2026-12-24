@@ -2684,3 +2684,14 @@ Found on a real player's install the hour D238 to D242 were merged. The Campaign
 Now one question, `otherCampaign()` in `src/systems/ui/atlas.js`: is the story shown part of a campaign other than the one picked? When it is, the sidebar offers nothing of that story: no Chapters tab, no facts, no End, no Undo, no Start, no Move the world on. The status line and the dashboard say whose chapter the open chat is and what to do: "The chat that is open is a chapter of Bloodwine, not of Miros. Pick Bloodwine above to see its chapters, or open Miros's own chat and press Atlas there." The world's own parts (map, people, news, lorebooks) stay, since the world is shared.
 
 Checked in a real SillyTavern (`tools/atlas-real-st.mjs`, three new checks).
+
+## 84. A campaign in no world yet gets the walk-through, and the old panel says only what is true (D244)
+
+Found on the same install an hour later. The player opened the chat they wanted to add (a copy of a story played elsewhere), with its campaign picked, and pressed Atlas. The walk-through (D239) did not come up: the chat already carried one of the player's worlds in its saved data, and `chatNeedsJoin` asked only whether the chat's world was one of the player's. The Atlas fell through to the D213 panel, which still said "A campaign has one world" and "using it here leaves First Descent without one". Since D238 neither is true: `attachWorld` takes a world from nobody.
+
+- `chatNeedsJoin` is also true when the chat is no story yet and the campaign that is on sits in no world (`campaignAwaitingWorld()` in `src/systems/features/hub.js`).
+- The walk-through knows that campaign (`held` in its state). The first screen names it, and the campaign step leads with "Put Miros in The Eld?", which puts that campaign in the world picked (or the new one) in place of making another. The new-campaign form stays under it.
+- "Not now" on such a chat opens the Atlas as it was (`openAtlas({ ask: false })`), so "Show this chat's map for now" and the rest are not lost.
+- The panel (`atlasWorldChoiceHtml`) now says a campaign sits in one world and shares it, and each world row says which campaigns are in it too and that they stay. The result lines say "Miros is a campaign in The Eld now."
+
+Checked in a real SillyTavern (`tools/atlas-real-st.mjs`, four new checks) and in `tools/hub-flow-test.mjs`.
