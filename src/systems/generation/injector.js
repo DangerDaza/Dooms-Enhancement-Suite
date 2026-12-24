@@ -32,6 +32,8 @@ import { DEFAULT_PLOT_TWIST_TEMPLATE_PROMPT, DEFAULT_KNIFE_TEMPLATE_PROMPT, DEFA
 import { buildDiceVerdictForGeneration, buildDiceRulesForGeneration, DICE_VERDICT_SLOT, DICE_RULES_SLOT } from '../features/diceRolls.js';
 import { buildVitalLimitsForGeneration, VITAL_LIMIT_SLOT } from '../features/vitalLimits.js';
 import { buildInventoryLineForGeneration, buildInventoryRulesForGeneration, INVENTORY_LINE_SLOT, INVENTORY_RULES_SLOT } from '../features/inventory.js';
+import { buildBondsLineForGeneration, buildBondsRulesForGeneration } from '../features/bonds.js';
+import { BONDS_LINE_SLOT, BONDS_RULES_SLOT } from '../../utils/bonds.js';
 import { buildQuestCutForGeneration } from '../features/questCut.js';
 import { QUEST_CUT_SLOT } from '../../utils/questCut.js';
 import { lastReply, replyLacksTracker } from './trackerRecovery.js';
@@ -720,6 +722,12 @@ export function refreshDiceInjection({ suppress = false } = {}) {
         setExtensionPrompt(INVENTORY_LINE_SLOT, carried ? `\n${carried}\n` : '', extension_prompt_types.IN_CHAT, depth, false, role);
         const itemRules = on ? buildInventoryRulesForGeneration() : '';
         setExtensionPrompt(INVENTORY_RULES_SLOT, itemRules ? `\n${itemRules}\n` : '', extension_prompt_types.IN_CHAT, depth, false, role);
+        // How the people in the scene stand with each other, and how the game
+        // master records a change (docs/relationships-plan.md). Same message.
+        const stand = on ? buildBondsLineForGeneration() : '';
+        setExtensionPrompt(BONDS_LINE_SLOT, stand ? `\n${stand}\n` : '', extension_prompt_types.IN_CHAT, depth, false, role);
+        const bondRules = on ? buildBondsRulesForGeneration() : '';
+        setExtensionPrompt(BONDS_RULES_SLOT, bondRules ? `\n${bondRules}\n` : '', extension_prompt_types.IN_CHAT, depth, false, role);
         // A cut to a quest the player asked for on the shelf (Phase 5b): rides
         // the montage's generation and its swipes, until their next message.
         const cut = on ? buildQuestCutForGeneration() : '';
@@ -758,6 +766,8 @@ export async function onGenerationStarted(type, data, dryRun) {
         setExtensionPrompt(DICE_RULES_SLOT, '', extension_prompt_types.IN_CHAT, 0, false);
         setExtensionPrompt(INVENTORY_LINE_SLOT, '', extension_prompt_types.IN_CHAT, 0, false);
         setExtensionPrompt(INVENTORY_RULES_SLOT, '', extension_prompt_types.IN_CHAT, 0, false);
+        setExtensionPrompt(BONDS_LINE_SLOT, '', extension_prompt_types.IN_CHAT, 0, false);
+        setExtensionPrompt(BONDS_RULES_SLOT, '', extension_prompt_types.IN_CHAT, 0, false);
         setExtensionPrompt(QUEST_CUT_SLOT, '', extension_prompt_types.IN_CHAT, 0, false);
         setExtensionPrompt(TRACKER_AGAIN_SLOT, '', extension_prompt_types.IN_CHAT, 0, false);
         // Also drop any historical-context payload queued from a prior

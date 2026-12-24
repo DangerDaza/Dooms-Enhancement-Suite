@@ -55,6 +55,7 @@ import { vitalsConfig, readVitals, vitalColor, vitalIsLow, clampVital, vitalsFor
 import { attributesOn } from '../../utils/d20.js';
 // Inventory (Project Short Fuse, Phase 5): the shelf's pages show while it is on.
 import { isInventoryOn, INVENTORY_CHANGED_EVENT } from '../features/inventory.js';
+import { isBondsOn, BONDS_CHANGED_EVENT } from '../features/bonds.js';
 // Live World (Phase 6, D56): the shelf's Map page shows while it is on.
 
 /** A long press this long, moving no further than the slop, opens the card menu on a touch screen. */
@@ -538,6 +539,7 @@ export function initPortraitBar() {
     // The inventory and the quests change outside the shelf; repaint the page.
     window.addEventListener(INVENTORY_CHANGED_EVENT, () => updatePortraitBar());
     window.addEventListener('dooms:quests-rendered', () => updatePortraitBar());
+    window.addEventListener(BONDS_CHANGED_EVENT, () => updatePortraitBar());
 
     // Initial render
     updatePortraitBar();
@@ -588,6 +590,7 @@ const SHELF_PAGES = {
     inventory: { label: 'Inventory', title: 'Inventory', icon: 'fa-box-open' },
     quests: { label: 'Quests', title: 'Quests', icon: 'fa-scroll' },
     canon: { label: 'Canon', title: 'Canon', icon: 'fa-book-bookmark' },    // docs/hooks-canon-plan.md D110
+    bonds: { label: 'Relationships', title: 'Relationships', icon: 'fa-people-arrows' },    // docs/relationships-plan.md
 };
 let shelfPage = 'characters';
 try { shelfPage = localStorage.getItem(SHELF_PAGE_KEY) || 'characters'; } catch (e) { /* no storage */ }
@@ -601,6 +604,7 @@ function availableShelfPages() {
         if (extensionSettings.showQuests !== false) pages.push('quests');
     }
     if (canonConfig(extensionSettings).enabled) pages.push('canon');
+    if (isBondsOn()) pages.push('bonds');
     return pages;
 }
 

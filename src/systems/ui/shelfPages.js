@@ -28,6 +28,10 @@ import { startQuestCut, recordCompletedQuest } from '../features/questCut.js';
 import { CANON_KINDS, KIND_LABELS, canonConfig } from '../../utils/canon.js';
 import { getCanon, addCanonLine, editCanonLine, pinCanonLine, removeCanonLine, updateCanon, isUpdating, exportCanonToLorebook, canonMarkdownNow, canonBookName, CANON_CHANGED_EVENT } from '../features/canon.js';
 
+// Relationships (docs/relationships-plan.md): how each character stands with each other one
+import { MAX as BOND_MAX, feelingsOn, standingWords, saysSomething } from '../../utils/bonds.js';
+import { getBonds, isBondsOn, runBondsReadBack, isBondsReading } from '../features/bonds.js';
+
 const PAGE_ID = 'dooms-pb-page';
 const EDITOR_ID = 'dooms-inv-editor';
 const QUEST_MENU_ID = 'dooms-quest-menu';
@@ -52,6 +56,55 @@ function reasonText(reason, container) {
     if (reason === 'missing') return 'That item is no longer there.';
     if (reason === 'name') return 'Give it a name.';
     return 'That did not work.';
+}
+
+// ─── Relationships page ─────────────────────────────────────────────────────
+
+/** One feeling as a small bar: from the middle outward for a feeling with an opposite, from the left for one without. */
+function bondBarHtml(f, value) {
+    const share = Math.min(1, Math.abs(value) / BOND_MAX);
+    const style = f.two
+        ? `${value < 0 ? `right:50%` : `left:50%`};width:${(share * 50).toFixed(1)}%`
+        : `left:0;width:${(share * 100).toFixed(1)}%`;
+    return `<div class="dooms-bond-bar${value < 0 ? ' is-low' : ''}${f.two ? ' is-two' : ''}" data-feeling="${f.id}"><span class="dooms-bond-bar-name">${f.label}</span><span class="dooms-bond-track"><i style="${style}"></i></span></div>`;
+}
+
+/** What a reason moved, as arrows: "trust ↓, resentment ↑". */
+function bondMovesHtml(r) {
+    const moves = r.deltas.filter(d => d.delta).map(d => `${d.id} ${d.delta > 0 ? '\u2191' : '\u2193'}`).join(', ');
+    return moves || (r.faded ? 'passed' : 'no change');
+}
+
+function bondHtml(b, cfg, here) {
+    const words = standingWords(b, cfg) || 'nothing settled yet';
+    const bars = feelingsOn(cfg).filter(f => b.values[f.id]).map(f => bondBarHtml(f, b.values[f.id])).join('');
+    const reasons = b.reasons.slice(-5).reverse().map(r => `<li class="dooms-bond-reason${r.faded ? ' is-faded' : ''}${r.big ? ' is-big' : ''}" title="${r.faded ? 'A passing thing: it no longer counts' : r.passing ? 'A passing thing: it will fade' : r.big ? 'A moment that changed everything' : 'It lasts'}"><span class="dooms-bond-moves">${escapeHtml(bondMovesHtml(r))}</span><span class="dooms-bond-why">${escapeHtml(r.text)}</span></li>`).join('');
+    return `<article class="dooms-bond${here ? '' : ' is-away'}" data-from="${escapeHtml(b.from)}" data-to="${escapeHtml(b.to)}">
+        <div class="dooms-bond-head"><span class="dooms-bond-pair"><b>${escapeHtml(b.from)}</b> <span aria-hidden="true">\u2192</span> <b>${escapeHtml(b.to)}</b></span><span class="dooms-bond-words">${escapeHtml(words)}</span></div>
+        ${b.now ? `<p class="dooms-bond-now">${escapeHtml(b.now)}</p>` : ''}
+        ${bars ? `<div class="dooms-bond-bars">${bars}</div>` : ''}
+        ${reasons ? `<ul class="dooms-bond-reasons">${reasons}</ul>` : '<p class="dooms-world-muted dooms-bond-none">Where they started. Nothing in this chat has changed it yet.</p>'}
+        ${b.why && b.why.length ? `<p class="dooms-world-muted dooms-bond-earlier">From earlier chapters: ${escapeHtml(b.why.join('; '))}</p>` : ''}
+    </article>`;
+}
+
+export function bondsPageHtml() {
+    if (!isBondsOn()) return '<div class="dooms-pb-page-inner dooms-pb-page-bonds"><p class="dooms-world-muted">Relationships are off. Settings \u2192 Stats \u2192 Relationships switches them on.</p></div>';
+    const { bonds, people, cfg } = getBonds();
+    const hereNames = new Set(people.filter(p => p.here).map(p => p.name.toLowerCase()));
+    const list = [...bonds.values()].filter(b => saysSomething(b, cfg));
+    const isHere = (b) => hereNames.has(b.from.toLowerCase()) && hereNames.has(b.to.toLowerCase());
+    const newest = (b) => (b.reasons.length ? b.reasons[b.reasons.length - 1].at : -1);
+    list.sort((a, b) => (Number(isHere(b)) - Number(isHere(a))) || (newest(b) - newest(a)) || a.from.localeCompare(b.from));
+    const here = list.filter(isHere), away = list.filter(b => !isHere(b));
+    const hint = '<p class="dooms-world-muted dooms-bond-hint">How each character feels about each other one, one way at a time, built from what happened in this chat. The narrator is told the lines of whoever is in the scene. Swipe, edit or delete a reply and what it changed goes with it.</p>';
+    if (!list.length) return `<div class="dooms-pb-page-inner dooms-pb-page-bonds">${hint}<p class="dooms-world-muted dooms-bond-empty">Nothing yet. When something in the story changes how one person feels about another, it is kept here with its reason.</p></div>`;
+    const busy = isBondsReading();
+    const tools = `<div class="dooms-bond-tools"><button type="button" class="rpg-accordion-action-btn" data-bond-act="read"${busy ? ' disabled' : ''} title="One quiet request that reads the recent story and writes a sentence for how each pair stands now"><i class="fa-solid ${busy ? 'fa-spinner fa-spin' : 'fa-book-open-reader'}"></i> ${busy ? 'Reading\u2026' : 'Read back now'}</button></div>`;
+    return `<div class="dooms-pb-page-inner dooms-pb-page-bonds">${hint}${tools}
+        ${here.length ? `<section class="dooms-bond-group"><h4 class="dooms-bond-group-title">In this scene</h4>${here.map(b => bondHtml(b, cfg, true)).join('')}</section>` : ''}
+        ${away.length ? `<details class="dooms-bond-group"${here.length ? '' : ' open'}><summary class="dooms-bond-group-title">Not in this scene (${away.length})</summary>${away.map(b => bondHtml(b, cfg, false)).join('')}</details>` : ''}
+    </div>`;
 }
 
 // ─── Inventory page ─────────────────────────────────────────────────────────
@@ -653,6 +706,18 @@ function bindOnce() {
     bound = true;
     document.addEventListener('click', (e) => {
         if (!inPage(e.target)) return;
+        const bondAct = e.target.closest('[data-bond-act="read"]');
+        if (bondAct) {
+            e.preventDefault();
+            e.stopPropagation();
+            runBondsReadBack({ reason: 'manual' }).then((r) => {
+                const t = typeof window !== 'undefined' ? window.toastr : null;
+                if (!t) return;
+                if (r.ok) t.info(r.wrote ? `Wrote how ${r.wrote} pair${r.wrote === 1 ? ' stands' : 's stand'} now.` : 'Nothing new to read back.', 'Relationships', { timeOut: 4000 });
+                else if (r.reason !== 'running') t.warning(r.reason === 'busy' ? 'Another background request is running. Try again in a moment.' : r.reason === 'changed' ? 'The chat moved while it was read. Nothing was written.' : 'The read-back gave nothing that could be read. Nothing was written.', 'Relationships', { timeOut: 6000 });
+            }).catch(() => {});
+            return;
+        }
         const canonAct = e.target.closest('[data-canon-act]');
         if (canonAct) {
             e.preventDefault();
@@ -753,13 +818,13 @@ function bindOnce() {
 /**
  * Renders a page into the shelf's page container. Skips the DOM when the
  * markup is unchanged, and never pulls a box out from under an edit.
- * @param {'inventory'|'quests'} page
+ * @param {'inventory'|'quests'|'canon'|'bonds'} page
  * @param {HTMLElement} container - #dooms-pb-page
  */
 export function renderShelfPage(page, container) {
     if (!container) return;
     bindOnce();
-    const html = page === 'inventory' ? inventoryPageHtml() : page === 'quests' ? questsPageHtml() : page === 'canon' ? canonPageHtml() : '';
+    const html = page === 'inventory' ? inventoryPageHtml() : page === 'quests' ? questsPageHtml() : page === 'canon' ? canonPageHtml() : page === 'bonds' ? bondsPageHtml() : '';
     if (container.dataset.html === html) return;
     const active = document.activeElement;
     if (active && container.contains(active) && (active.isContentEditable || active.tagName === 'INPUT')) return;
