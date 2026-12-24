@@ -67,7 +67,7 @@ export function openFacePopover(anchor, name, { onBoard, onStart = null, startLa
         <div class="dooms-inv-editor-actions">
             <span class="dooms-inv-editor-spacer"></span>
             <button type="button" class="dooms-inv-btn" data-act="close">Close</button>
-            ${typeof onStart === 'function' ? `<button type="button" class="dooms-inv-btn" data-act="start" title="A fresh chat with ${escapeHtml(name)} in it, where they were last seen"><i class="fa-solid fa-play" aria-hidden="true"></i> ${escapeHtml(startLabel || 'Start a scene with them')}</button>` : ''}
+            ${typeof onStart === 'function' ? `<button type="button" class="dooms-inv-btn" data-act="start" title="A fresh chat with ${escapeHtml(name)} in it, where they were last seen"><i class="fa-solid fa-play" aria-hidden="true"></i> ${escapeHtml(startLabel || 'Start a chapter with them')}</button>` : ''}
             <button type="button" class="dooms-inv-btn is-primary" data-act="board" title="The map, at the place ${escapeHtml(name)} stands in">Show the place</button>
         </div>`;
     document.body.appendChild(el);

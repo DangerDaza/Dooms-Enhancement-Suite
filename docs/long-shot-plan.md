@@ -2618,3 +2618,61 @@ End told it, a reply with none leaving it; a stale scene not
 overwriting it). SillyTavern itself was not run, and no model was asked
 to write a plot: the request's wording is untried against a real
 narrator.
+
+## 78. One world, many campaigns; adding a chat to the Atlas (2026-12-23, D238, D239)
+
+A world held one campaign (D213), and choosing a world for a campaign took
+it from whichever campaign had it, in one tap. That is how Bloodwine was
+pushed out of The Eld when Miros was given The Eld as its world. The owner
+said the menus for all of this "absolutely suck", that "the eld is the
+world, blood wine is a campaign in that world", and designed the new way
+in themselves, screen by screen (the clickable mockup "Atlas walkthrough",
+2026-12-23), then said "build it".
+
+| # | Decision | What it means |
+| --- | --- | --- |
+| D238 | A world holds many campaigns; a campaign sits in one world; each story keeps its own campaign | **The store**: `hub.campaigns[campaignId] = { world }` and `entry.campaign` on every story (not only the world's own id). **Never taken**: putting a campaign in a world (`attachWorld`) takes no other campaign out of it and moves no other story; a campaign with stories played in its world is not moved out (`has-stories`); the world's stories that are in no campaign join it, with their continuity books. `setStoryCampaign` moves one story (and its continuity book) to another campaign of its world, for a story filed under the wrong one. **The carry-over** (`carryCampaigns`, on load, once: `hub.campaignsCarried`): each story takes its world's old campaign unless it names one, each campaign sits in the world that named it (of several, the most played). It only fills blanks. The links as they were are kept once in `extensionSettings.hubLinksBeforeCampaigns`, never written over by a later run. **Refusals**: Play as scenes refuses only a campaign that sits in another world, or a chat that began a story of another campaign. The status line says the story's campaign: "The Eld (Bloodwine): …". |
+| D239 | Atlas in a chat that is part of no world asks to add it, in the owner's own steps | **When**: `chatNeedsJoin()`: the Hub on, a chat in front (not a group), no scene, no story, and its world not one of the player's. Otherwise the Atlas opens as before. **The steps** (`src/utils/atlasJoin.js`, window `src/systems/ui/atlasJoin.js`): "It looks like this chat is not part of the Atlas system yet. Would you like to add it?"; three banners (an existing world, start fresh, alternate story); the worlds; a new campaign (name, emblem, colour, description with Write it for me, and a link to use a campaign already in the world, a guess); "Do you want to attach all lorebooks currently active to this campaign?"; done; "You're ready to go…" with the one button "Great!", which opens the Atlas. Start fresh: name, description with Write it for me, icon, the Workshop characters who belong there (the world's cast, heard of), an "i" that says what the Atlas is, then the same campaign steps. Alternate story: a world with a campaign, the campaign (its first story marked OG), the storyline's name, and the note that it shares the OG's lorebooks. **Back** always goes to the step that came before (the owner's rule, `goBack`). **What it does** (`joinChat`): makes the world when asked, makes the campaign (emblem as `icon`, `color`, `description`, the books on now when asked) or uses the one picked, puts it in the world, switches to it, and moves the chat into the world. An alternate story's name waits in the chat (`dooms_atlas_story`) and names the story the chat begins when it is read. A world's icon is `hub.icons[worldId]`. |
+
+Tests: `tools/many-campaigns-test.mjs` (the carry-over on a hub shaped like
+a real one, run twice, and the readers after it); `tools/hub-test.mjs` and
+`tools/hub-flow-test.mjs` §31 (rewritten for D238: two campaigns in one
+world, a campaign with stories not moved, a story moved with its book; and
+D239: each way in, what it changes, and refusals);
+`tools/atlas-join-browser-test.mjs` (every step at desk and phone size, Back
+where it belongs). SillyTavern itself was not run.
+
+## 79. The world's dashboard (2026-12-24, D240)
+
+**D240.** The Atlas opens on a dashboard, the first tab ("Home"), as Dazia drew it on 2026-12-23: the current time and weather, what has changed in the world, and the ways to the full map, the list of chapters and the clocks. On top of that it keeps what the sidebar already offered, so nothing is lost: a bar for the chapter being played (End chapter here, Go to it when it is open in another chat), Start chapter (which reads the chat first when it has not been read yet), Undo the End, and one step in under "More": People, World news, Rumours, Hooks, Move the world on now and World setup.
+
+- `src/systems/ui/atlasDashViews.js` is pure: `atlasDashHtml(d)` and `dashClocks(pack, state)`. Every button carries a `data-act` the Atlas already answers; the one new act is `dash-clocks`, which folds the clocks open under their button.
+- `ATLAS_TABS` gains `home` first. `openAtlas` lands on it unless a tab was asked for; the tab is no longer remembered across opens.
+- The Chapters tile shows only once the world has chapters to list.
+- Guesses, not yet confirmed by Dazia: the dashboard being a tab of the Atlas's sidebar and not a screen of its own, and which things sit under "More".
+- Tests: `tools/atlas-dash-test.mjs`, and the phone-size checks in `tools/atlas-browser-test.mjs`.
+
+## 80. Scenes are called chapters (2026-12-24, D241)
+
+**D241.** Dazia, 2026-12-23: "were renaming scenes to be Chapters". What was a played scene (a fresh chat started from the Atlas, ended with a record) is a chapter in every word a person reads: the Atlas and its sheets (Start chapter, End chapter, the Chapters tab, Play as chapters), the Doom button's Chapter entry, the Hub's settings, the World Builder's hints, the status lines, and what is said when something is refused or fails.
+
+What keeps its name, on purpose:
+- Everything stored: `scenes`, `scene`, ids `s1`…, `data-act="end-scene"`, the settings keys. Saves made before the rename open as they did.
+- The names of files and cards: a chapter's chat is still "Scene N - title", the copy kept before a chat is taken is still "… - before scenes", and the cards' tag is unchanged, so earlier ones are still found.
+- What the model is told. The requests for openings, the record, the brief and the narrator card still say "scene": a model told "chapter" may write towards an ending, and none of this was tried with a real model.
+- The scene tracker, the scene header and scene pictures: those are about the moment in the story, not about a chapter. "In the scene" on People keeps its meaning too.
+- The code's own names (`sceneMenuModel`, `commitScene`, …) and its comments.
+
+## 81. Tried in a real SillyTavern (2026-12-24)
+
+`tools/atlas-real-st.mjs` runs D238 to D241 in a real SillyTavern 1.19.1 on a hub shaped like a real player's from before the carry-over. It found one thing, now fixed: with a new campaign added to a world that already had one, the Atlas showed the neighbour campaign's story (its open chapter, its chapter list) because the story to show was still chosen from every story in the world. Shown for a campaign, a world's stories are now that campaign's own (`campaignView` in `src/systems/ui/atlas.js`), and where the story in front is still another campaign's (the campaign has none there yet and its chat is not open), the dashboard offers none of that story's chapters and says where the campaign's first chapter starts. The Map tile counts the places waiting to be placed too.
+
+## 82. A world's lorebooks (2026-12-24, D242)
+
+**D242.** Dazia, 2026-12-24, on the lorebooks that belong to a world and not to one campaign in it: "avalible to pick from". A world keeps a list of lorebooks (`hub.books[pack]`, names only). Being on the list switches nothing on. Each campaign in the world takes up the ones it uses, and a book taken up is filed with the campaign in the Lore Library, so it is switched on and off with the campaign's other books.
+
+- `src/systems/features/hub.js`: `worldBooks`, `setWorldBooks`, `addWorldBooks`, `campaignBookPicks`, `setCampaignBook` (which refuses a book the world does not list). `cleanBookNames` in `src/utils/hub.js`.
+- The walk-through (D239) gains a step, `world-books`, between the campaign and "the lorebooks that are on now", shown only for a world that has a list: tick the ones the new campaign uses.
+- The dashboard (D240) gains "World lorebooks" under More: the world's list with a tick for the campaign in front, a way to take a book off the list (the book and any campaign that uses it are left alone), and "Add the lorebooks that are on now".
+- Not done here, and only on Dazia's word: putting the 37 books of the old Lore Library campaign "The Eld" on The Eld's list (`setWorldBooks('hask', …)`), and what becomes of that campaign.
+- Tests: `tools/hub-flow-test.mjs`, `tools/atlas-dash-test.mjs`, and in a real SillyTavern `tools/atlas-real-st.mjs` (a book ticked is on in SillyTavern's own list).
