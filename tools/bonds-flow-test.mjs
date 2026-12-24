@@ -143,6 +143,26 @@ check('a feeling set to nothing stays nothing', bonds.setBondFeeling('Mara', 'Jo
 check('letting go: the story\'s own sum stands again', bonds.clearBondHand('Mara', 'Jordan', 'trust') && trust() === 3 && bonds.clearBondHand('Mara', 'Jordan') && bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).values.affection === 5 && !meta.dooms_bonds.start[bondKey('Mara', 'Jordan')], `${trust()} ${JSON.stringify(meta.dooms_bonds)}`);
 check('nobody with themselves, no unknown feeling', !bonds.setBondFeeling('Mara', 'mara', 'trust', 3) && !bonds.setBondFeeling('Mara', 'Jordan', 'hunger', 3));
 
+// the read-back: one request, a sentence for each pair with something new; feelings untouched
+let asked = null;
+bonds.__setBondsTransport(async (prompt) => { asked = prompt; return 'Mara -> Jordan: Mara has stopped taking his word for anything and is waiting for him to prove himself.'; });
+const before = trust();
+const rb = await bonds.runBondsReadBack();
+check('a read-back writes the sentence', rb.ok && rb.wrote === 1 && bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).now.startsWith('Mara has stopped'), JSON.stringify(rb));
+check('it was shown the pair and the story, without the hidden notes', asked && asked.user.includes('Mara -> Jordan:') && !asked.user.includes('<!--bonds'), asked && asked.user);
+check('feelings are not touched', trust() === before);
+check('the narrator is told the sentence', bonds.buildBondsLineForGeneration().includes('Mara has stopped taking his word for anything'));
+check('nothing new: nothing asked', (await bonds.runBondsReadBack()).wrote === 0);
+bonds.__setBondsTransport(async () => 'I cannot help with that.');
+chat.push(ai(`v${note('Mara -> Jordan: respect +1 | he stood up to the captain')}`));
+const bad = await bonds.runBondsReadBack();
+check('an answer that can\'t be read writes nothing', !bad.ok && bad.reason === 'unreadable' && bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).now.startsWith('Mara has stopped'));
+bonds.__setBondsTransport(async () => { chat.push(user('meanwhile')); return 'Mara -> Jordan: Something written for a chat that has moved on since.'; });
+check('the chat moved while it was read: nothing written', (await bonds.runBondsReadBack()).reason === 'changed');
+chat.length = 2;
+check('the chat cut back past the sentence: it is left out', !bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).now);
+bonds.__setBondsTransport(null);
+
 extensionSettings.bonds.tellTheAI = false;
 check('"Tell the AI" off: nothing told, changes still asked for', bonds.buildBondsLineForGeneration() === '' && bonds.buildBondsRulesForGeneration() !== '');
 extensionSettings.bonds.tellTheAI = true; extensionSettings.bonds.aiChanges = false;

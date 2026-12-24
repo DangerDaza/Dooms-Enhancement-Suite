@@ -367,6 +367,14 @@ async function main() {
         assert.ok(!bond.values.respect, 'and let go again');
         await page.evaluate(async (b) => (await import(`${b}/systems/ui/characterWorkshop.js`)).closeCharacterWorkshop(), base);
         console.log('ok  relationships: the Workshop tab sets a feeling by hand and lets it go');
+        // The read-back: one quiet request outside the chat writes how the pair stands now.
+        model.state.aside = `Mara -> ${bond.player}: Mara no longer takes his word for anything and is watching what he does with that ledger.`;
+        const readBack = await page.evaluate(async (b) => (await import(`${b}/systems/features/bonds.js`)).runBondsReadBack(), base);
+        model.state.aside = '';
+        assert.ok(readBack.ok && readBack.wrote === 1, `the read-back wrote a sentence: ${JSON.stringify(readBack)}`);
+        const nowHtml = await page.evaluate(async (b) => (await import(`${b}/systems/ui/shelfPages.js`)).bondsPageHtml(), base);
+        assert.match(nowHtml, /Mara no longer takes his word for anything/, 'the Relationships page shows the sentence');
+        console.log('ok  relationships: a read-back writes how a pair stands now');
         // off again, and who is here put back as the steps after this one expect (the swipes above loaded each version's own, empty, tracker)
         await page.evaluate(async (b) => {
             const { extensionSettings, lastGeneratedData } = await import(`${b}/core/state.js`);

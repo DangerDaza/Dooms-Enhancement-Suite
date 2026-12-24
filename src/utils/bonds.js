@@ -74,6 +74,9 @@ const CONFIG_DEFAULTS = Object.freeze({
     fadeAfter: 20,           // replies after which a passing reason is gone
     maxChars: 2400,          // the block the game master reads (about 600 tokens)
     chips: true,             // a small line under a reply that changed something
+    readBack: false,         // a quiet request every few replies writes a sentence for how each pair stands now (it costs a request, so it is the user's call)
+    readEvery: 12,           // replies between two read-backs
+    readMessages: 24,        // messages a read-back reads
 });
 /** Attraction is the one feeling a story may not want at all, so it starts off. */
 const FEELINGS_DEFAULT = Object.freeze({ trust: true, affection: true, respect: true, attraction: false, fear: true, resentment: true });
@@ -98,6 +101,9 @@ export function bondsConfig(settings) {
         fadeAfter: int(c.fadeAfter, 1, 500, CONFIG_DEFAULTS.fadeAfter),
         maxChars: int(c.maxChars, 300, 8000, CONFIG_DEFAULTS.maxChars),
         chips: c.chips !== false,
+        readBack: c.readBack === true,
+        readEvery: int(c.readEvery, 3, 200, CONFIG_DEFAULTS.readEvery),
+        readMessages: int(c.readMessages, 6, 80, CONFIG_DEFAULTS.readMessages),
         feelings,
     };
 }
@@ -149,10 +155,12 @@ export function normalizeStart(raw) {
             if (Number.isFinite(n) && n >= 0) { values[id] = value; at[id] = n; }
             else if (value) values[id] = value;
         }
-        if (!Object.keys(values).length) continue;
+        const now = typeof v.now === 'string' ? clean(v.now, MAX_NOW) : '';
+        if (!Object.keys(values).length && !now) continue;
         const entry = { from, to, values };
         if (Object.keys(at).length) entry.at = at;
-        if (typeof v.now === 'string' && clean(v.now, MAX_NOW)) { entry.now = clean(v.now, MAX_NOW); const n = Math.floor(Number(v.nowAt)); entry.nowAt = Number.isFinite(n) && n >= 0 ? n : 0; }
+        if (v.carried === true) entry.carried = true;
+        if (now) { entry.now = clean(v.now, MAX_NOW); const n = Math.floor(Number(v.nowAt)); entry.nowAt = Number.isFinite(n) && n >= 0 ? n : 0; }
         out[bondKey(from, to)] = entry;
     }
     return out;
@@ -331,10 +339,11 @@ export function settleChanges(changes, { resolve, cfg }) {
  * @param {object} opts
  * @param {object} opts.start   normalizeStart's shape
  * @param {object} opts.cfg     bondsConfig's
+ * @param {number} [opts.length] how many messages the chat holds (a sentence written past its end is left out)
  * @returns {Map<string, { from: string, to: string, values: object, reasons: object[] }>}
  *   `reasons`: { text, deltas, at, big, passing, faded }, oldest first; `deltas` is what the reason moved in fact.
  */
-export function computeBonds(replies, { start = {}, cfg }) {
+export function computeBonds(replies, { start = {}, cfg, length }) {
     const bonds = new Map();
     const bondOf = (from, to) => {
         const key = bondKey(from, to);
@@ -346,7 +355,9 @@ export function computeBonds(replies, { start = {}, cfg }) {
         for (const f of FEELINGS) if (cfg.feelings[f.id] && s.values[f.id]) b.values[f.id] = clampValue(f, s.values[f.id]);
         b.start = { ...s.values };
         b.at = { ...(s.at || {}) };
-        if (s.now) { b.now = s.now; b.nowAt = s.nowAt || 0; }
+        // A sentence written after messages that are gone again says nothing of the chat as it stands.
+        if (s.now && (length === undefined || (s.nowAt || 0) < length)) { b.now = s.now; b.nowAt = s.nowAt || 0; }
+        if (s.carried) b.carried = true;
     }
     const list = Array.isArray(replies) ? replies : [];
     list.forEach((reply, n) => {
@@ -400,9 +411,13 @@ export function saysSomething(bond, cfg) {
 
 const cut = (t, max) => (t.length <= max ? t : `${t.slice(0, Math.max(1, max - 1)).replace(/[\s,;:.\-]+\S*$/, '').trim()}\u2026`);
 
-/** The reasons a line of the prompt carries: the moments that changed everything first kept, then the newest, told oldest first. */
+/**
+ * The reasons a line of the prompt carries: the moments that changed everything first kept, then the newest, told oldest first.
+ * With a sentence for how the pair stands now, only what happened after it was written (the sentence covers the rest).
+ */
 export function tellReasons(bond, count = TELL_REASONS) {
-    const live = bond.reasons.map((r, i) => ({ r, i })).filter(x => !x.r.faded);
+    const since = bond.now ? (bond.nowAt || 0) : -1;
+    const live = bond.reasons.map((r, i) => ({ r, i })).filter(x => !x.r.faded && x.r.at > since);
     const picked = [...live].sort((a, b) => (Number(b.r.big) - Number(a.r.big)) || (b.i - a.i)).slice(0, count);
     return picked.sort((a, b) => a.i - b.i).map(x => cut(x.r.text.replace(/[.;]+$/, ''), TELL_REASON_CHARS));
 }
@@ -411,7 +426,66 @@ export function tellReasons(bond, count = TELL_REASONS) {
 export function bondLine(bond, cfg) {
     const words = standingWords(bond, cfg) || 'nothing settled yet';
     const why = tellReasons(bond);
-    return `${bond.from} \u2192 ${bond.to}: ${words}.${why.length ? ` Why: ${why.join('; ')}.` : ''}`;
+    const now = bond.now ? ` ${bond.now.replace(/[.\s]+$/, '')}.` : '';
+    return `${bond.from} \u2192 ${bond.to}: ${words}.${now}${why.length ? ` ${bond.now ? 'Since' : 'Why'}: ${why.join('; ')}.` : ''}`;
+}
+
+// ─── The read-back ──────────────────────────────────────────────────────
+
+/** Pairs one read-back writes a sentence for. */
+export const READ_PAIRS = 12;
+
+/** Whether a read-back is due: enough replies have come since the message the last one read through. */
+export function readBackDue(replyIndexes, readAt, every) {
+    const since = (Array.isArray(replyIndexes) ? replyIndexes : []).filter(i => i > readAt).length;
+    return since >= every;
+}
+
+/** The pairs a read-back is asked about: those with something new since their sentence, the most recently changed first. */
+export function readBackPairs(bonds, cfg, max = READ_PAIRS) {
+    const newest = (b) => (b.reasons.length ? b.reasons[b.reasons.length - 1].at : -1);
+    return [...bonds.values()]
+        .filter(b => saysSomething(b, cfg) && (!b.now || newest(b) > (b.nowAt || 0)))
+        .sort((a, b) => newest(b) - newest(a))
+        .slice(0, max);
+}
+
+/**
+ * What a read-back asks: for each pair, one sentence saying how the first
+ * stands with the second now, from the recent story and the reasons kept.
+ * @returns {{ system: string, user: string }}
+ */
+export function buildReadBackPrompt({ pairs, recent, cfg }) {
+    const system = 'You keep the record of how the characters of an ongoing story feel about each other. For each pair listed, write ONE sentence of at most 30 words saying how the first person stands with the second right now: the heart of it, and what they want from them or hold against them. Use only the recent story and the reasons given; invent nothing, and where the two disagree, the story is right. Each line is one-way. Plain words, no numbers, no quotation marks. Answer with exactly one line per pair, in the form `First -> Second: sentence`, in the order given, and nothing else.';
+    const lines = pairs.map(b => {
+        const why = b.reasons.filter(r => !r.faded).slice(-6).map(r => r.text.replace(/[.;]+$/, '')).join('; ');
+        return `${b.from} -> ${b.to}: ${standingWords(b, cfg) || 'nothing settled yet'}.${b.now ? ` Last written: ${b.now}` : ''}${why ? ` Reasons, oldest first: ${why}.` : ''}`;
+    });
+    return { system, user: `The pairs:\n${lines.join('\n')}\n\nThe recent story:\n${recent || '(nothing)'}` };
+}
+
+/**
+ * A read-back's answer, read: one sentence for each pair that was asked about. Anything else is dropped.
+ * @returns {{ from: string, to: string, now: string }[]}
+ */
+export function parseReadBack(text, pairs) {
+    const asked = new Map(pairs.map(b => [bondKey(b.from, b.to), b]));
+    const out = [];
+    const seen = new Set();
+    for (const raw of String(text ?? '').split('\n')) {
+        const line = raw.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, '').replace(/`/g, '').trim();
+        const colon = line.indexOf(':');
+        if (colon < 0) continue;
+        const who = line.slice(0, colon).split(ARROW);
+        if (who.length !== 2) continue;
+        const key = bondKey(who[0].replace(/\*/g, ''), who[1].replace(/\*/g, ''));
+        const b = asked.get(key);
+        const now = clean(line.slice(colon + 1).trim().replace(/^["\u201C]|["\u201D]$/g, ''), MAX_NOW);
+        if (!b || seen.has(key) || now.length < 8) continue;
+        seen.add(key);
+        out.push({ from: b.from, to: b.to, now });
+    }
+    return out;
 }
 
 // ─── What the game master reads ─────────────────────────────────────────

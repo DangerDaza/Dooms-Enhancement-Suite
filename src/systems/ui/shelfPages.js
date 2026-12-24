@@ -30,7 +30,7 @@ import { getCanon, addCanonLine, editCanonLine, pinCanonLine, removeCanonLine, u
 
 // Relationships (docs/relationships-plan.md): how each character stands with each other one
 import { MAX as BOND_MAX, feelingsOn, standingWords, saysSomething } from '../../utils/bonds.js';
-import { getBonds, isBondsOn } from '../features/bonds.js';
+import { getBonds, isBondsOn, runBondsReadBack, isBondsReading } from '../features/bonds.js';
 
 const PAGE_ID = 'dooms-pb-page';
 const EDITOR_ID = 'dooms-inv-editor';
@@ -81,6 +81,7 @@ function bondHtml(b, cfg, here) {
     const reasons = b.reasons.slice(-5).reverse().map(r => `<li class="dooms-bond-reason${r.faded ? ' is-faded' : ''}${r.big ? ' is-big' : ''}" title="${r.faded ? 'A passing thing: it no longer counts' : r.passing ? 'A passing thing: it will fade' : r.big ? 'A moment that changed everything' : 'It lasts'}"><span class="dooms-bond-moves">${escapeHtml(bondMovesHtml(r))}</span><span class="dooms-bond-why">${escapeHtml(r.text)}</span></li>`).join('');
     return `<article class="dooms-bond${here ? '' : ' is-away'}" data-from="${escapeHtml(b.from)}" data-to="${escapeHtml(b.to)}">
         <div class="dooms-bond-head"><span class="dooms-bond-pair"><b>${escapeHtml(b.from)}</b> <span aria-hidden="true">\u2192</span> <b>${escapeHtml(b.to)}</b></span><span class="dooms-bond-words">${escapeHtml(words)}</span></div>
+        ${b.now ? `<p class="dooms-bond-now">${escapeHtml(b.now)}</p>` : ''}
         ${bars ? `<div class="dooms-bond-bars">${bars}</div>` : ''}
         ${reasons ? `<ul class="dooms-bond-reasons">${reasons}</ul>` : '<p class="dooms-world-muted dooms-bond-none">Where they started. Nothing in this chat has changed it yet.</p>'}
     </article>`;
@@ -97,7 +98,9 @@ export function bondsPageHtml() {
     const here = list.filter(isHere), away = list.filter(b => !isHere(b));
     const hint = '<p class="dooms-world-muted dooms-bond-hint">How each character feels about each other one, one way at a time, built from what happened in this chat. The narrator is told the lines of whoever is in the scene. Swipe, edit or delete a reply and what it changed goes with it.</p>';
     if (!list.length) return `<div class="dooms-pb-page-inner dooms-pb-page-bonds">${hint}<p class="dooms-world-muted dooms-bond-empty">Nothing yet. When something in the story changes how one person feels about another, it is kept here with its reason.</p></div>`;
-    return `<div class="dooms-pb-page-inner dooms-pb-page-bonds">${hint}
+    const busy = isBondsReading();
+    const tools = `<div class="dooms-bond-tools"><button type="button" class="rpg-accordion-action-btn" data-bond-act="read"${busy ? ' disabled' : ''} title="One quiet request that reads the recent story and writes a sentence for how each pair stands now"><i class="fa-solid ${busy ? 'fa-spinner fa-spin' : 'fa-book-open-reader'}"></i> ${busy ? 'Reading\u2026' : 'Read back now'}</button></div>`;
+    return `<div class="dooms-pb-page-inner dooms-pb-page-bonds">${hint}${tools}
         ${here.length ? `<section class="dooms-bond-group"><h4 class="dooms-bond-group-title">In this scene</h4>${here.map(b => bondHtml(b, cfg, true)).join('')}</section>` : ''}
         ${away.length ? `<details class="dooms-bond-group"${here.length ? '' : ' open'}><summary class="dooms-bond-group-title">Not in this scene (${away.length})</summary>${away.map(b => bondHtml(b, cfg, false)).join('')}</details>` : ''}
     </div>`;
@@ -702,6 +705,18 @@ function bindOnce() {
     bound = true;
     document.addEventListener('click', (e) => {
         if (!inPage(e.target)) return;
+        const bondAct = e.target.closest('[data-bond-act="read"]');
+        if (bondAct) {
+            e.preventDefault();
+            e.stopPropagation();
+            runBondsReadBack({ reason: 'manual' }).then((r) => {
+                const t = typeof window !== 'undefined' ? window.toastr : null;
+                if (!t) return;
+                if (r.ok) t.info(r.wrote ? `Wrote how ${r.wrote} pair${r.wrote === 1 ? ' stands' : 's stand'} now.` : 'Nothing new to read back.', 'Relationships', { timeOut: 4000 });
+                else if (r.reason !== 'running') t.warning(r.reason === 'busy' ? 'Another background request is running. Try again in a moment.' : r.reason === 'changed' ? 'The chat moved while it was read. Nothing was written.' : 'The read-back gave nothing that could be read. Nothing was written.', 'Relationships', { timeOut: 6000 });
+            }).catch(() => {});
+            return;
+        }
         const canonAct = e.target.closest('[data-canon-act]');
         if (canonAct) {
             e.preventDefault();
