@@ -282,7 +282,7 @@ console.log('\n§1 the store and the card');
     const create = calls.find(c => c.url === '/api/characters/create');
     check('Make a narrator card: the create call with the world\'s name and no greeting, then bound', made.ok && made.avatar === 'Narrator of Elsewhere.png' && create && create.body.ch_name === 'Narrator of Elsewhere' && create.body.first_mes === '' && create.body.description.includes('A second world.') && hub.cardOf('elsewhere').name === 'Narrator of Elsewhere', JSON.stringify(made));
     const lines = await hub.hubStatusLines();
-    check('a status line per world', lines.length === 2 && lines[0].line.startsWith('Harbourside: narrated by Mara Vane; 0 scenes played; no scene ended yet.'), JSON.stringify(lines));
+    check('a status line per world', lines.length === 2 && lines[0].line.startsWith('Harbourside: narrated by Mara Vane; 0 chapters played; no chapter ended yet.'), JSON.stringify(lines));
     check('a plain chat on the bound card is not a scene; End is refused', !hub.isScene() && (await hub.prepareEnd()).reason === 'not-scene' && (await hub.commitEnd({})).reason === 'not-scene');
 }
 
@@ -324,7 +324,7 @@ let firstFile = '';
     check('a quiet generation gets none, and no brief', !globalThis.__DES_SLOTS__['dooms-tracker-example'] && globalThis.__DES_SLOTS__['dooms-scene-brief'].value === '');
     const again = await hub.prepareScene({ worldId: 'harbourside', place: { id: 'the-quay' } });
     check('another Start while a scene is open is refused with the scene', !again.ok && again.reason === 'scene-open' && again.scene.id === 's1');
-    check('the status line says so', (await hub.hubStatusLines())[0].line.includes('scene 1 open at The Anchor, a tavern since Day 1'));
+    check('the status line says so', (await hub.hubStatusLines())[0].line.includes('chapter 1 open at The Anchor, a tavern since Day 1'));
 }
 
 console.log('\n§3 played, then ended');
@@ -339,7 +339,7 @@ console.log('\n§3 played, then ended');
     check('a reply counted by Live World and Canon as in any chat', lw.getWorldState().sinceLast === 1 && cn.getCanon().sinceLast === 1);
     {
         const m = hub.sceneMenu();
-        check('the scene in front for the Doom button\'s menu (D200): its number, where it is, how long it has run, Continue fresh and End scene', !!m && m.label === 'Scene 1' && m.line.startsWith('Scene 1') && m.where === 'The Anchor, a tavern · Day 1 · 3 messages' && same(m.items.map(x => x.id), ['continue', 'end']) && m.busy === false && m.long === false && typeof hub.continueFresh === 'function', JSON.stringify(m));
+        check('the scene in front for the Doom button\'s menu (D200): its number, where it is, how long it has run, Continue fresh and End scene', !!m && m.label === 'Chapter 1' && m.line.startsWith('Chapter 1') && m.where === 'The Anchor, a tavern · Day 1 · 3 messages' && same(m.items.map(x => x.id), ['continue', 'end']) && m.busy === false && m.long === false && typeof hub.continueFresh === 'function', JSON.stringify(m));
     }
     let recapAsked = null;
     hub.__setRecapTransport(async (p) => { recapAsked = p; return '{"recap":"Jordan asked Old Marit about the ring; she said it sank with the Kestrel.","plot":"Jordan is after the governor\'s ring, said to have sunk with the Kestrel."}'; });
@@ -363,7 +363,7 @@ console.log('\n§3 played, then ended');
     check('End keeps the overarching plot with the story (D236)', e.plot === 'Jordan is after the governor\'s ring, said to have sunk with the Kestrel.' && ce.plot === 'kept');
     check('End again is refused: not open', (await hub.prepareEnd()).reason === 'not-open');
     check('ended, the menu offers Continue fresh and Reopen in End\'s place', hub.sceneMenu().ended === true && same(hub.sceneMenu().items.map(x => x.id), ['continue', 'reopen']) && /\(ended\)$/.test(hub.sceneMenu().line));
-    check('the status line: one scene played, the world\'s date', (await hub.hubStatusLines())[0].line === 'Harbourside: narrated by Mara Vane; 1 scene played; the world\'s date is Day 2, morning.', (await hub.hubStatusLines())[0].line);
+    check('the status line: one scene played, the world\'s date', (await hub.hubStatusLines())[0].line === 'Harbourside: narrated by Mara Vane; 1 chapter played; the world\'s date is Day 2, morning.', (await hub.hubStatusLines())[0].line);
 }
 
 console.log('\n§4 the second scene, days later');
@@ -882,7 +882,7 @@ console.log('\n§15 going straight on in a fresh chat (D181)');
     const before = hub.worldEntry(W).scenes.length;
     const steps0 = [];
     const c0 = await hub.continueScene({ onStep: (w) => steps0.push(w) });
-    check('from a scene that has ended already, the next is opened straight on and nothing is ended again', c0.ok && c0.stage === 'start' && hub.worldEntry(W).scenes.length === before + 1 && same(steps0, ['Writing how the next scene opens…', 'Opening the next scene…']) && hub.isScene() && !hub.currentScene().ended, JSON.stringify([c0, steps0]));
+    check('from a scene that has ended already, the next is opened straight on and nothing is ended again', c0.ok && c0.stage === 'start' && hub.worldEntry(W).scenes.length === before + 1 && same(steps0, ['Writing how the next chapter opens…', 'Opening the next chapter…']) && hub.isScene() && !hub.currentScene().ended, JSON.stringify([c0, steps0]));
     // Played on: the tracker says where the story is and who is there now.
     const box = JSON.stringify({ date: { value: 'Day 62' }, time: { start: 'dusk', end: 'night' }, location: { value: 'The Black Stair, third landing' }, weather: { emoji: '🕯', forecast: 'still air' } });
     const thoughts = JSON.stringify({ characters: [{ name: 'Kiyoha', emoji: '🪓', thoughts: { content: 'x' } }, { name: 'Lysandra', emoji: '🦊', thoughts: { content: 'y' } }, { name: 'Jordan', emoji: '🙂', thoughts: { content: 'z' } }] });
@@ -902,7 +902,7 @@ console.log('\n§15 going straight on in a fresh chat (D181)');
     const entry = hub.worldEntry(W);
     const prev = entry.scenes.find(x => x.id === playedId);
     const nextScene = entry.scenes[entry.scenes.length - 1];
-    check('one go: the scene is ended with its record and the next is opened, each step said', c.ok && same(steps, ['Writing the record of the scene…', 'Remembering the scene…', 'Writing how the next scene opens…', 'Opening the next scene…']) && prev.status === 'ended' && prev.recap.startsWith('They went down to the third landing') && nextScene.status === 'open' && nextScene.id !== playedId && ctxTarget.chatId === c.file && ctxTarget.chatId !== playedFile, JSON.stringify([c, steps]));
+    check('one go: the scene is ended with its record and the next is opened, each step said', c.ok && same(steps, ['Writing the record of the chapter…', 'Remembering the chapter…', 'Writing how the next chapter opens…', 'Opening the next chapter…']) && prev.status === 'ended' && prev.recap.startsWith('They went down to the third landing') && nextScene.status === 'open' && nextScene.id !== playedId && ctxTarget.chatId === c.file && ctxTarget.chatId !== playedFile, JSON.stringify([c, steps]));
     check('no time passes, so the world is not moved', gapRuns === 0);
     check('the next scene is where the story stood and with who was there, not where the last one began', meta.dooms_hub.place.label === 'The Black Stair, third landing' && same(meta.dooms_hub.cast, ['Kiyoha', 'Lysandra']) && meta.dooms_hub.gap.id === 'now', JSON.stringify([meta.dooms_hub.place, meta.dooms_hub.cast]));
     check('its opening is asked for as going straight on, with the words the last scene stopped on and the record of it', openersAsked.user.includes('What brought us here: The story goes straight on from the moment the last scene stopped') && openersAsked.user.includes('"Well? Are you coming, healer?"') && /this scene opens right after/i.test(openersAsked.user) && openersAsked.user.includes('Last scene: They went down to the third landing'), openersAsked.user.slice(0, 900));
@@ -1673,7 +1673,7 @@ console.log('\n§22 a scene opened from the list: its file looked for first, its
         const m = hub.sceneMenu();
 
         check('from a chat that is no scene, the scene being played is found: of several worlds, the one started last', !!latest && !!away && away.worldId === latest.id && away.scene.id === latest.x.id, JSON.stringify([latest && [latest.id, latest.x.id], away && [away.worldId, away.scene.id]]));
-        check('the Doom button\'s entry is then the way to it: its number, that it is not in front, Go to scene N', !!m && m.away === true && m.worldId === away.worldId && m.sceneId === away.scene.id && same(m.items.map(x => x.id), ['goto']) && m.items[0].label === `Go to scene ${away.scene.id.replace(/^s/, '')}`, JSON.stringify(m));
+        check('the Doom button\'s entry is then the way to it: its number, that it is not in front, Go to scene N', !!m && m.away === true && m.worldId === away.worldId && m.sceneId === away.scene.id && same(m.items.map(x => x.id), ['goto']) && m.items[0].label === `Go to chapter ${away.scene.id.replace(/^s/, '')}`, JSON.stringify(m));
         const went = await hub.openSceneChat(m.worldId, m.sceneId);
         check('pressed, its chat is in front, and the entry is the scene\'s own again', went.ok && hub.currentScene() && hub.currentScene().scene.id === away.scene.id && hub.sceneAway() === null && hub.sceneMenu().away === false, JSON.stringify(went));
         extensionSettings.liveWorld.enabled = false;
@@ -1867,10 +1867,10 @@ console.log('\n§25 an ended scene deleted: what it changed in the world is take
     const d3 = await hub.deleteScene(W, 's3');
     const B = snap();
     check('the newest ended scene deleted: its record, its chat and its log go, and its number is free', d3.ok && d3.taken.log === true && d3.taken.kept === 0 && d3.taken.undone === plan3.undone && !entry().scenes.some(x => x.id === 's3') && !files.has(file3) && !userFiles.has(log3) && entry().seq === 2, JSON.stringify([d3.ok, d3.reason, d3.taken]));
-    check('the world\'s memory is as the scene before left it: the date, the ledger, everything', same(B.memory, A2.memory), JSON.stringify([B.memory.facts, ledger()]));
-    check('where people stand and the threads are as the scene before left them: Bo back at the inn, Cy and her letter gone', same(B.people, A2.people) && same(B.threads, A2.threads), JSON.stringify([B.people, B.threads]));
+    check('the world\'s memory is as the chapter before left it: the date, the ledger, everything', same(B.memory, A2.memory), JSON.stringify([B.memory.facts, ledger()]));
+    check('where people stand and the threads are as the chapter before left them: Bo back at the inn, Cy and her letter gone', same(B.people, A2.people) && same(B.threads, A2.threads), JSON.stringify([B.people, B.threads]));
     check('the continuity book says the same: Cy\'s entry is taken out, Bo\'s is put back', !bookOf().some(x => x.startsWith('Cy,')) && bookOf().some(x => x === 'Bo, as the story stands now: At the inn, owed two coins.') && !bookOf().some(x => /Cy carries a sealed letter/.test(x)) && d3.taken.book === 'ok', JSON.stringify(bookOf()));
-    check('the Atlas says how much was taken back', /^Scene 3 is deleted, and its chat is deleted\. \d+ things it changed in the world are taken back\./.test(hubUtils.describeDeleteResult(d3)), hubUtils.describeDeleteResult(d3));
+    check('the Atlas says how much was taken back', /^Chapter 3 is deleted, and its chat is deleted\. \d+ things it changed in the world are taken back\./.test(hubUtils.describeDeleteResult(d3)), hubUtils.describeDeleteResult(d3));
 
     // A scene from the middle: what a later scene changed again stays, what still stands as it left it goes.
     const plan1 = await hub.deletePlan(W, 's1');
@@ -2144,7 +2144,7 @@ console.log('\n§27 a narrator card of its own for every scene: made at Start, i
     const opensAt = opens.length;
     const d3 = await hub.deleteScene(W, 's3');
     check('the scene in front, never ended, deleted: the world\'s latest other scene is opened in its place, then the card is deleted with its chat', d3.ok && d3.card === 'deleted' && d3.chat === 'deleted' && d3.opened && d3.opened.name === c2.file && ctxTarget.characterId === at('Narrator.png') && ctxTarget.chatId === c2.file && !cardsNow().includes('Narrator1.png') && !files.has(c3.file) && !sceneOf('s3') && opens.slice(opensAt).includes('delete-card:Narrator1.png') && ctxTarget.tagMap['Narrator1.png'] === undefined, JSON.stringify([d3, cardsNow(), opens.slice(opensAt)]));
-    check('it is said in words', hubUtils.describeDeleteResult(d3) === `Scene 3 is deleted, and its narrator card and its chat are deleted. "${c2.file}" is open in its place.`, hubUtils.describeDeleteResult(d3));
+    check('it is said in words', hubUtils.describeDeleteResult(d3) === `Chapter 3 is deleted, and its narrator card and its chat are deleted. "${c2.file}" is open in its place.`, hubUtils.describeDeleteResult(d3));
     check('the world\'s tag stays while another of its scene cards carries it', ctxTarget.tags.some(t => t.name === 'Cardland: scenes') && same(tagOf('Narrator.png'), ['Cardland: scenes']));
 
     // An ended scene, not in front, deleted: the card goes with every chat on it, what it changed is taken back, the chat in front stays.
@@ -2162,7 +2162,7 @@ console.log('\n§27 a narrator card of its own for every scene: made at Start, i
     globalThis.__DES_CREATE_FAILS__ = true;
     const noCard = await hub.commitScene(pend.token, { choice: 0 });
     globalThis.__DES_CREATE_FAILS__ = false;
-    check('when SillyTavern will not make the card nothing is started: no scene, no file, and it says why', noCard.ok === false && noCard.reason === 'card' && entry().scenes.length === scenesWere && files.size === filesWere && hub.pendingStart() !== null && /could not make the scene's narrator card/.test(hubUtils.describeStartResult(noCard)), JSON.stringify(noCard));
+    check('when SillyTavern will not make the card nothing is started: no scene, no file, and it says why', noCard.ok === false && noCard.reason === 'card' && entry().scenes.length === scenesWere && files.size === filesWere && hub.pendingStart() !== null && /could not make the chapter's narrator card/.test(hubUtils.describeStartResult(noCard)), JSON.stringify(noCard));
     // A file that cannot be written: the card made for it is taken away again.
     const cardsWere = cardsNow().length;
     globalThis.__DES_CHAT_SAVE_FAILS__ = true;
@@ -2490,31 +2490,26 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     check('made again, the new one takes a free name; the world the campaign had is in no campaign, and is still there', again.ok && again.worldId === 'alpha-2' && again.was === 'alpha' && hub.worldOfCampaign('cA') === 'alpha-2' && hub.campaignOfWorld('alpha') === null && packsNow().includes('alpha') && worldOf('alpha').campaign === '', JSON.stringify(again));
     check('a campaign that is not there, a world that is not the player\'s: refused, nothing changed', (await hub.makeCampaignWorld('nobody')).reason === 'no-campaign' && (await hub.attachWorld('nobody', 'alpha')).reason === 'no-campaign' && (await hub.attachWorld('cA', 'nowhere')).reason === 'no-world' && (await hub.attachWorld('cA', 'blank')).reason === 'no-world' && hub.worldOfCampaign('cA') === 'alpha-2');
 
-    // Attached, taken, swapped.
+    // A world holds many campaigns (D240): putting one in a world takes nothing from another.
     const took = await hub.attachWorld('cB', 'alpha-2');
-    check('a world attached to another campaign is taken from the one it was in, which is left without a world', took.ok && took.from === 'cA' && took.was === '' && hub.worldOfCampaign('cB') === 'alpha-2' && hub.worldOfCampaign('cA') === '' && camp('cA').world === null, JSON.stringify(took));
+    check('a second campaign put in a world takes nothing from the first: both sit in it', took.ok && took.from === '' && took.was === '' && hub.worldOfCampaign('cB') === 'alpha-2' && hub.worldOfCampaign('cA') === 'alpha-2' && same(hub.worldCampaigns('alpha-2').map(c => c.id), ['cA', 'cB']) && same(worldOf('alpha-2').campaigns.map(c => c.id), ['cA', 'cB']), JSON.stringify(took));
     const back = await hub.attachWorld('cA', 'alpha');
-    check('a world in no campaign attached: nothing is taken from anyone', back.ok && back.from === '' && back.was === '' && hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cB') === 'alpha-2');
-    const swapped = await hub.attachWorld('cA', 'alpha-2');
-    check('a mix-up put right: the campaign is pointed at the other world; the one it had is in no campaign, the campaign the other was in has none', swapped.ok && swapped.was === 'alpha' && swapped.from === 'cB' && hub.worldOfCampaign('cA') === 'alpha-2' && hub.worldOfCampaign('cB') === '' && hub.campaignOfWorld('alpha') === null, JSON.stringify(swapped));
-    check('and the other way round', (await hub.attachWorld('cB', 'alpha')).ok && (await hub.attachWorld('cA', 'alpha')).from === 'cB' && (await hub.attachWorld('cB', 'alpha-2')).ok && hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cB') === 'alpha-2');
+    check('a campaign with no stories yet can be moved to another world: the other campaign stays where it is', back.ok && back.from === '' && back.was === 'alpha-2' && hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cB') === 'alpha-2' && same(hub.worldCampaigns('alpha-2').map(c => c.id), ['cB']));
     const same1 = await hub.attachWorld('cA', 'alpha');
-    check('attached to the world it has: nothing moves', same1.ok && same1.was === '' && same1.from === '' && hub.worldOfCampaign('cA') === 'alpha');
-    // From before one campaign had one world: a second world that names the campaign lets it go when the campaign's world is set.
-    extensionSettings.hub.worlds.cardland = { ...extensionSettings.hub.worlds.cardland, campaign: 'cA' };
-    await hub.attachWorld('cA', 'alpha');
-    check('one campaign, one world: another world that named the campaign lets it go', extensionSettings.hub.worlds.cardland.campaign === '' && hub.worldOfCampaign('cA') === 'alpha');
+    check('put in the world it is in: nothing moves', same1.ok && same1.was === '' && same1.from === '' && hub.worldOfCampaign('cA') === 'alpha');
 
-    // The continuity book goes with its world.
+    // A story in no campaign joins the campaign put in its world, with its continuity book; leaving moves no book.
     extensionSettings.hub.worlds.alpha = { ...extensionSettings.hub.worlds.alpha, continuity: { people: [], threads: [], seq: 0, book: { name: 'Alpha - Scenes Continuity', people: {}, threads: null } } };
-    lb.campaigns.cA.books = ['Alpha lore', 'Alpha - Scenes Continuity'];
+    lb.campaigns.cA.books = ['Alpha lore'];
     filed.length = 0;
+    unfiled.length = 0;
     const gone = await hub.attachWorld('cA', '');
-    check('a campaign left without a world: its world keeps everything, and its continuity book is taken out of the campaign\'s books', gone.ok && gone.was === 'alpha' && hub.worldOfCampaign('cA') === '' && hub.worldEntry('alpha').continuity.book.name === 'Alpha - Scenes Continuity' && same(unfiled, [['cA', 'Alpha - Scenes Continuity']]) && same(lb.campaigns.cA.books, ['Alpha lore']), JSON.stringify([gone, unfiled, lb.campaigns.cA.books]));
+    check('a campaign with no stories taken out of its world: the world keeps everything, and no book is taken out', gone.ok && gone.was === 'alpha' && hub.worldOfCampaign('cA') === '' && hub.worldEntry('alpha').continuity.book.name === 'Alpha - Scenes Continuity' && same(unfiled, []) && same(lb.campaigns.cA.books, ['Alpha lore']), JSON.stringify([gone, unfiled, lb.campaigns.cA.books]));
     const rejoined = await hub.attachWorld('cC', 'alpha');
-    check('attached to a campaign, its continuity book is filed with that campaign\'s books', rejoined.ok && same(filed, [['cC', 'Alpha - Scenes Continuity']]) && lb.campaigns.cC.books.includes('Alpha - Scenes Continuity'), JSON.stringify(filed));
+    check('a campaign put in a world whose stories are in none: nothing played there yet, so no story joins and no book is filed', rejoined.ok && same(filed, []) && hub.worldOfCampaign('cC') === 'alpha', JSON.stringify(filed));
+    await hub.attachWorld('cC', '');
     await hub.attachWorld('cA', 'alpha');
-    check('(back with Alpha: Gamma has no world again)', hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cC') === '' && filed[filed.length - 1][0] === 'cA');
+    check('(Alpha sits in its world again; Gamma in none)', hub.worldOfCampaign('cA') === 'alpha' && hub.worldOfCampaign('cC') === '');
 
     // A new chat's world (D216): the blank one, whatever campaign is on; a chat is put into a world by hand.
     lw.__setNewChatWorld(null);
@@ -2532,7 +2527,7 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
 
     // Play as scenes: the campaign decides the world.
     const theirs = hub.scenesPlan();
-    check('a chat of another campaign\'s world is not played into this one: it says whose world it is', theirs.ok === false && theirs.reason === 'other-campaign' && same(theirs.theirs, { id: 'cA', name: 'Alpha' }) && theirs.world.id === 'alpha' && theirs.campaign.id === 'cB', JSON.stringify(theirs));
+    check('a chat of a world the campaign does not sit in is not played into it: it names the campaign\'s own world', theirs.ok === false && theirs.reason === 'other-world' && same(theirs.other, { id: 'alpha-2', name: 'Alpha' }) && theirs.world.id === 'alpha' && theirs.campaign.id === 'cB', JSON.stringify(theirs));
     lb.activeCampaignId = 'cA';
     const own = hub.scenesPlan();
     check('with its own campaign on it is: the campaign\'s world, nothing made', own.ok && own.world.id === 'alpha' && own.world.made === false && own.campaign.id === 'cA' && own.replaces === false, JSON.stringify(own));
@@ -2543,8 +2538,28 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     const joins = hub.scenesPlan();
     check('while the campaign has no world: the chat\'s own world becomes the campaign\'s', joins.ok && joins.world.id === 'alpha' && joins.world.made === false && joins.campaign.id === 'cC', JSON.stringify(joins));
     const taken = await hub.commitAdopt({ recap: 'The story so far.' });
-    check('played as scenes, the world is attached to the campaign that was on', taken.ok && taken.worldId === 'alpha' && hub.worldOfCampaign('cC') === 'alpha' && same(hub.campaignOfWorld('alpha'), { id: 'cC', name: 'Gamma' }), JSON.stringify([taken.ok, taken.reason, hub.worldOfCampaign('cC')]));
-    await hub.attachWorld('cC', '');
+    check('played as scenes, the story is the campaign\'s and the campaign sits in the world', taken.ok && taken.worldId === 'alpha' && hub.worldOfCampaign('cC') === 'alpha' && same(hub.campaignOfWorld('alpha'), { id: 'cC', name: 'Gamma' }) && same(hub.campaignStories('cC'), ['alpha']), JSON.stringify([taken.ok, taken.reason, hub.worldOfCampaign('cC')]));
+    // A story filed under the wrong campaign is moved to another of its world, with its continuity book (D238).
+    extensionSettings.hub.worlds.alpha = { ...extensionSettings.hub.worlds.alpha, continuity: { ...(extensionSettings.hub.worlds.alpha.continuity || { people: [], threads: [], seq: 0 }), book: { name: 'Alpha - Scenes Continuity', people: {}, threads: null } } };
+    lb.campaigns.cC.books = ['Alpha - Scenes Continuity'];
+    filed.length = 0;
+    unfiled.length = 0;
+    const toB = await hub.setStoryCampaign('alpha', 'cB');
+    check('a story cannot be moved to a campaign that sits in another world', toB.reason === 'other-world' && hub.campaignOfWorld('alpha').id === 'cC', JSON.stringify(toB));
+    lb.campaigns.cF = { id: 'cF', name: 'Phi', books: [] };
+    const toF = await hub.setStoryCampaign('alpha', 'cF');
+    check('moved to a campaign in no world: the story is its, the campaign sits in the story\'s world, and the book goes with it', toF.ok && toF.was === 'cC' && hub.campaignOfWorld('alpha').id === 'cF' && hub.worldOfCampaign('cF') === 'alpha' && hub.worldOfCampaign('cC') === 'alpha' && same(unfiled, [['cC', 'Alpha - Scenes Continuity']]) && same(filed, [['cF', 'Alpha - Scenes Continuity']]), JSON.stringify([toF, unfiled, filed]));
+    check('a story that is not one is not moved', (await hub.setStoryCampaign('nowhere', 'cC')).reason === 'no-story' && (await hub.setStoryCampaign('alpha', 'nobody')).reason === 'no-campaign');
+    await hub.setStoryCampaign('alpha', 'cC');
+    delete lb.campaigns.cF;
+    delete extensionSettings.hub.campaigns.cF;
+    const stuck = await hub.attachWorld('cC', '');
+    const moved = await hub.attachWorld('cC', 'alpha-2');
+    check('a campaign with a story in its world is never moved out of it: refused, nothing changes', stuck.reason === 'has-stories' && moved.reason === 'has-stories' && hub.worldOfCampaign('cC') === 'alpha' && hub.campaignOfWorld('alpha').id === 'cC', JSON.stringify([stuck, moved]));
+    // Another campaign, with no world yet, for what follows.
+    lb.campaigns.cE = { id: 'cE', name: 'Epsilon', books: [] };
+    lb.campaignOrder.push('cE');
+    lb.activeCampaignId = 'cE';
     // (The card of the chat just taken narrates that world now: one card, one world. Another card's chat.)
     ctxTarget.characters.push({ name: 'Drifter', avatar: 'Drifter.png', chat: 'Drifter - plain' });
     ctxTarget.characterId = at('Drifter.png');
@@ -2552,7 +2567,7 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     files.set('Drifter - a blank one', { header: { chat_metadata: {} }, messages: [], avatar: 'Drifter.png', chName: 'Drifter' });
     await openPlain('Drifter - a blank one');
     const fresh = hub.scenesPlan();
-    check('a chat with no world of the player\'s, in a campaign with none: a new world named after the campaign, under a free name', fresh.ok && fresh.world.made === true && fresh.world.name === 'Gamma' && fresh.world.id === 'gamma' && fresh.campaign.id === 'cC', JSON.stringify(fresh));
+    check('a chat with no world of the player\'s, in a campaign with none: a new world named after the campaign, under a free name', fresh.ok && fresh.world.made === true && fresh.world.name === 'Epsilon' && fresh.world.id === 'epsilon' && fresh.campaign.id === 'cE', JSON.stringify(fresh));
     // A chat on a card that narrates another world (D214): with a card for every scene it is taken all the same.
     ctxTarget.characterId = at('Teller.png');
     ctxTarget.name2 = 'Teller';
@@ -2567,7 +2582,6 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     const takenBound = await hub.commitAdopt({ recap: 'So far.' });
     const gw = takenBound.ok ? hub.worldEntry(takenBound.worldId) : null;
     check('taken: the new world has no narrator card of its own, the card stays the other world\'s, and the chat is kept as scene 0 on its own card', takenBound.ok && takenBound.sceneCards === true && gw.card === '' && hub.worldEntry('cardland').card === 'Teller.png' && gw.scenes[0].id === 's0' && gw.scenes[0].card === 'Teller.png' && hub.startPlanFor(takenBound.worldId).ok && hub.startPlanFor(takenBound.worldId).newCard === true, JSON.stringify([takenBound.ok, takenBound.reason, gw && gw.card, gw && gw.scenes[0]]));
-    await hub.attachWorld('cC', '');
     await hub.attachWorld('cA', 'alpha');
     await hub.attachWorld('cB', 'alpha-2');
     lb.activeCampaignId = 'cA';
@@ -2581,6 +2595,7 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     const fileA = sa.file;
     await onTeller('Wanderer - away');
     hub.__setOpenersTransport(async () => '{"when":{"date":"Day 1","time":"morning"},"openers":[{"title":"The quay","text":"The quay is wet.","who":[]},{"title":"b","text":"Second.","who":[]},{"title":"c","text":"Third.","who":[]}]}');    // (the sandbox keeps chats by name alone)
+    await new Promise(r => setTimeout(r, 5));    // "started last" is told by the clock: the two must not start in one millisecond
     const sb = await start('alpha-2');
     await onTeller('Wanderer - away two');
     check('(a scene is being played in each of two worlds, and neither is in front)', sa.ok && sb.ok && hub.currentScene() === null, JSON.stringify([sa.ok, sa.reason, sb.ok, sb.reason]));
@@ -2588,8 +2603,8 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     check('with a campaign on, the scene to go back to is its world\'s', hub.sceneAway().worldId === 'alpha' && hub.sceneMenu().worldId === 'alpha');
     lb.activeCampaignId = 'cB';
     check('with the other campaign on, the other world\'s', hub.sceneAway().worldId === 'alpha-2' && hub.sceneMenu().worldId === 'alpha-2');
-    lb.activeCampaignId = 'cC';
-    check('a campaign with no world has no scene to go back to: another campaign\'s scene is not its own', hub.sceneAway() === null && hub.sceneMenu() === null);
+    lb.activeCampaignId = 'cE';
+    check('a campaign whose world has no scene being played has none to go back to: another world\'s scene is not its own', hub.sceneAway() === null && hub.sceneMenu() === null);
     lb.activeCampaignId = null;
     check('with no campaign on, the scene started last, as before', hub.sceneAway().worldId === 'alpha-2');
     await openFile(fileA);
@@ -2608,9 +2623,9 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     extensionSettings.liveWorld.customPacks.loose = JSON.stringify({ ...example, id: 'loose', name: 'Looseland' });
     const mk = await hub.makeCampaign('  Delta  ', { worldId: 'loose' });
     check('a campaign made with a world: made in the Lore Library, the world attached, and switched to', mk.ok && mk.id === 'c_delta' && mk.name === 'Delta' && hub.campaignNow().id === 'c_delta' && hub.worldOfCampaign('c_delta') === 'loose' && same(hub.campaignOfWorld('loose'), { id: 'c_delta', name: 'Delta' }), JSON.stringify(mk));
-    check('one with no name, or the name of one there is, is not made', (await hub.makeCampaign('   ')).reason === 'no-name' && (await hub.makeCampaign('alpha')).reason === 'taken' && Object.keys(lb.campaigns).length === 4);
+    check('one with no name, or the name of one there is, is not made', (await hub.makeCampaign('   ')).reason === 'no-name' && (await hub.makeCampaign('alpha')).reason === 'taken' && Object.keys(lb.campaigns).length === 5);
     const lines = await hub.hubStatusLines();
-    check('the status lines say whose world each is', lines.find(l => l.id === 'alpha').line.startsWith('Alpha (Alpha\'s world): ') && lines.find(l => l.id === 'loose').line.startsWith('Looseland (Delta\'s world): ') && lines.find(l => l.id === 'cardland').line.startsWith('Cardland (in no campaign): '), JSON.stringify(lines.map(l => l.line.slice(0, 40))));
+    check('the status lines say which campaign each story is in', lines.find(l => l.id === 'alpha').line.includes('(Gamma): ') && lines.find(l => l.id === 'loose').line.startsWith('Looseland (Delta): ') && lines.find(l => l.id === 'cardland').line.startsWith('Cardland (in no campaign): '), JSON.stringify(lines.map(l => l.line.slice(0, 40))));
     // The Lore Library switched off: no campaign decides anything.
     lb.enabled = false;
     check('with the Lore Library off no campaign decides the world: none is on, and the scene to go back to is the one started last, as before', hub.campaignsDecide() === false && hub.campaignNow() === null && (await (async () => { await openPlain('Wanderer - library off'); return hub.sceneAway(); })()).worldId === 'alpha-2' && lw.getWorldState().pack === (extensionSettings.liveWorld.pack || 'blank'), JSON.stringify([hub.campaignsDecide(), hub.campaignNow(), lw.getWorldState().pack]));
@@ -2621,6 +2636,57 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     lb.campaignOrder = lb.campaignOrder.filter(x => x !== 'c_delta');
     lb.activeCampaignId = 'cA';
     check('a campaign deleted in the Lore Library leaves its world in no campaign, with its scenes', hub.campaignOfWorld('loose') === null && worldOf('loose').campaign === '' && packsNow().includes('loose'));
+
+    // Adding a chat to the Atlas (D239): a chat in no world is asked to be added; each way in does only what it says.
+    hub.__setActiveBooks(() => ['Alpha lore', 'Shared lore']);
+    lw.__setNewChatWorld(null);
+    await onTeller('Wanderer - to be added');
+    check('a chat in no world of the player\'s needs adding; a scene or a chat in a world does not', hub.chatNeedsJoin() === true && lw.getWorldState().pack === 'blank');
+    const worldsBefore = JSON.stringify(hub.joinWorlds().map(w => [w.id, w.campaigns.map(c => c.id)]));
+    const camps = Object.keys(lb.campaigns).length;
+    const joinedNew = await hub.joinChat({ world: { id: 'alpha' }, campaign: { name: 'Omega', emblem: 'dragon', colour: '#4fb286', desc: 'A new road.', books: true } });
+    const omega = joinedNew.ok ? lb.campaigns[joinedNew.campaignId] : null;
+    check('existing world, new campaign: made with its emblem, colour, description and the lorebooks on now, put in the world and switched to; the chat moves into the world', joinedNew.ok && !!omega && omega.name === 'Omega' && omega.icon === 'fa-dragon' && omega.color === '#4fb286' && omega.description === 'A new road.' && same(omega.books, ['Alpha lore', 'Shared lore']) && hub.worldOfCampaign(joinedNew.campaignId) === 'alpha' && hub.campaignNow().id === joinedNew.campaignId && lw.getWorldState().pack === 'alpha' && Object.keys(lb.campaigns).length === camps + 1, JSON.stringify([joinedNew, omega]));
+    check('every campaign already in the world stays in it', hub.worldCampaigns('alpha').map(c => c.id).includes('cA') && hub.worldCampaigns('alpha').map(c => c.id).includes('cC') && hub.worldCampaigns('alpha').map(c => c.id).includes(joinedNew.campaignId), JSON.stringify([worldsBefore, hub.worldCampaigns('alpha')]));
+    check('once added it needs no adding, and asking again is refused', hub.chatNeedsJoin() === false && (await hub.joinChat({ world: { id: 'alpha' }, campaign: { id: 'cA' } })).reason === 'not-needed');
+    await onTeller('Wanderer - fresh one');
+    const joinedFresh = await hub.joinChat({ world: { fresh: { name: 'Brightmoor', description: 'Moors.', icon: 'tree', cast: ['Kiyoha', 'Kiyoha', ''] } }, campaign: { name: 'Lantern', emblem: 'moon', books: false } });
+    const bm = joinedFresh.ok ? JSON.parse(extensionSettings.liveWorld.customPacks[joinedFresh.worldId]) : null;
+    check('start fresh: a new world with its description, icon and Workshop characters as its cast, then the new campaign in it', joinedFresh.ok && bm.name === 'Brightmoor' && bm.description === 'Moors.' && same(bm.cast.map(m => m.name), ['Kiyoha']) && extensionSettings.hub.icons[joinedFresh.worldId] === 'tree' && hub.worldOfCampaign(joinedFresh.campaignId) === joinedFresh.worldId && same(lb.campaigns[joinedFresh.campaignId].books, []) && lw.getWorldState().pack === joinedFresh.worldId, JSON.stringify([joinedFresh, bm && bm.cast]));
+    check('a world of a name there is already is not made twice', (await hub.makeWorld({ name: 'brightmoor' })).reason === 'taken' && (await hub.makeWorld({ name: '  ' })).reason === 'no-name');
+    await onTeller('Wanderer - another way');
+    const joinedAlt = await hub.joinChat({ world: { id: 'alpha' }, campaign: { id: 'cC' }, story: 'The other road' });
+    check('alternate story: the chat joins the campaign that is going, in its world, and the story\'s name waits in the chat', joinedAlt.ok && joinedAlt.campaignId === 'cC' && hub.campaignNow().id === 'cC' && lw.getWorldState().pack === 'alpha', JSON.stringify(joinedAlt));
+    const altPlan = hub.scenesPlan();
+    const altTaken = altPlan.ok ? await hub.commitAdopt({ recap: 'Another way it went.' }) : altPlan;
+    check('read as a story, it is a new story of that campaign, under the name it was given, beside the OG', altTaken.ok && altTaken.worldId !== 'alpha' && hub.worldEntry(altTaken.worldId).name === 'The other road' && hub.campaignOfWorld(altTaken.worldId).id === 'cC' && hub.campaignStories('cC')[0] === 'alpha' && hub.campaignStoryNames('cC').includes('The other road'), JSON.stringify([altPlan.reason, altTaken.ok, altTaken.reason, altTaken.worldId]));
+    await onTeller('Wanderer - wrong way');
+    check('a campaign of another world is refused for an alternate story', (await hub.joinChat({ world: { id: 'alpha-2' }, campaign: { id: 'cC' } })).reason === 'other-world' && lw.getWorldState().pack === 'blank');
+    hub.__setActiveBooks(null);
+
+
+    // A world's lorebooks (D242): the world keeps a list, and each campaign in it takes up the ones it uses.
+    {
+        const before = JSON.stringify(lb.campaigns.cA.books);
+        check('a world starts with no lorebooks of its own', same(hub.worldBooks('alpha'), []) && same(hub.campaignBookPicks('cA').books, []));
+        const set = hub.setWorldBooks('alpha~2', ['ELD - Nero', ' ELD - Mara ', 'ELD - Nero', '', 7]);
+        check('the list is the world\'s, whichever of its stories it is set from: names, trimmed, each once', set.ok && same(hub.worldBooks('alpha'), ['ELD - Nero', 'ELD - Mara', '7']) && same(hub.joinWorlds().find(w => w.id === 'alpha').books, ['ELD - Nero', 'ELD - Mara', '7']));
+        check('listing them switches nothing on and changes no campaign\'s books', JSON.stringify(lb.campaigns.cA.books) === before && hub.campaignBookPicks('cA').books.every(b => b.on === false) && hub.campaignBookPicks('cA').world === 'alpha');
+        const took = await hub.setCampaignBook('cA', 'ELD - Nero', true);
+        check('a campaign in the world takes one up: it is filed with the campaign, and only that campaign', took.ok && lb.campaigns.cA.books.includes('ELD - Nero') && !lb.campaigns.cC.books.includes('ELD - Nero') && same(hub.campaignBookPicks('cA').books.map(b => [b.name, b.on]), [['ELD - Nero', true], ['ELD - Mara', false], ['7', false]]) && hub.campaignBookPicks('cC').books.every(b => !b.on));
+        check('a book the world does not list, or a campaign that is not there, is refused', (await hub.setCampaignBook('cA', 'Somebody else\'s', true)).reason === 'no-book' && (await hub.setCampaignBook('nobody', 'ELD - Nero', true)).reason === 'no-campaign' && (await hub.setCampaignBook('cB', 'ELD - Nero', true)).reason === 'no-book');
+        const put = await hub.setCampaignBook('cA', 'ELD - Nero', false);
+        check('and puts it down again: out of the campaign\'s books, still on the world\'s list', put.ok && !lb.campaigns.cA.books.includes('ELD - Nero') && hub.worldBooks('alpha').includes('ELD - Nero'));
+        hub.addWorldBooks('alpha', ['ELD - Mara', 'ELD - Tobin']);
+        check('more are added after the ones there, none twice', same(hub.worldBooks('alpha'), ['ELD - Nero', 'ELD - Mara', '7', 'ELD - Tobin']));
+        lw.__setNewChatWorld(null);
+        await onTeller('Wanderer - with the world\'s books');
+        hub.__setActiveBooks(() => []);
+        const j = await hub.joinChat({ world: { id: 'alpha' }, campaign: { name: 'Sigma', books: false, picks: ['ELD - Tobin', 'Not the world\'s'] } });
+        check('a campaign made in the world from the walk-through starts with the ones ticked, and only ones the world lists', j.ok && same(lb.campaigns[j.campaignId].books.filter(n => /^ELD|^Not/.test(n)), ['ELD - Tobin']), JSON.stringify(j.ok ? lb.campaigns[j.campaignId].books : j));
+        hub.setWorldBooks('alpha', []);
+        check('emptied, the world has no list, and the campaign keeps what it took', same(hub.worldBooks('alpha'), []) && lb.campaigns[j.campaignId].books.includes('ELD - Tobin'));
+    }
 
     // Tidy.
     lw.__setNewChatWorld(() => (extensionSettings.liveWorld && extensionSettings.liveWorld.pack) || '');
@@ -3154,7 +3220,7 @@ console.log('\n§36 a Start that does not wait for good, as many openings as cho
     const failed = await start({});
     check('a request that fails is said, and the sheet is not left waiting', failed.ok && failed.openers.length === 0 && /the connection dropped/.test(failed.errors.join(' ')));
     hub.cancelStart();
-    check('in words for the sheet: a step that did not answer, something that went wrong', /did not answer in 5 minutes\. Nothing was started, and your words are kept/.test(hubUtils.describeStartResult({ ok: false, reason: 'timeout', error: 'The world did not answer in 5 minutes' })) && /Something went wrong while the scene was prepared \(boom\)/.test(hubUtils.describeStartResult({ ok: false, reason: 'error', error: 'boom' })));
+    check('in words for the sheet: a step that did not answer, something that went wrong', /did not answer in 5 minutes\. Nothing was started, and your words are kept/.test(hubUtils.describeStartResult({ ok: false, reason: 'timeout', error: 'The world did not answer in 5 minutes' })) && /Something went wrong while the chapter was prepared \(boom\)/.test(hubUtils.describeStartResult({ ok: false, reason: 'error', error: 'boom' })));
     hub.__setHubTiming({ startMaxMs: 300000, readMaxMs: 20000 });
     answer = async () => JSON.stringify(five(3));
 

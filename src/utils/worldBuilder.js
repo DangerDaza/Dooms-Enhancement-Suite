@@ -62,7 +62,7 @@ export function packWarnings(pack) {
     const clocks = Array.isArray(pack.clocks) ? pack.clocks : [];
     const cast = Array.isArray(pack.cast) ? pack.cast : [];
     if (!places.length) w.push('No places yet: the Map adds places as the story names them, so this is fine; the Places tab lets you lay the map out in advance instead.');
-    if (!clocks.length) w.push('No clocks: clocks are what makes a world move between scenes (a blockade tightening, a fever spreading, a feud nearing blows); add one on the Clocks tab, or play without and the Map still follows the places and the people.');
+    if (!clocks.length) w.push('No clocks: clocks are what makes a world move between chapters (a blockade tightening, a fever spreading, a feud nearing blows); add one on the Clocks tab, or play without and the Map still follows the places and the people.');
     for (const c of clocks) {
         const steps = Object.keys(c.effects || {}).length;
         if (!steps) w.push(`The clock "${c.label}" has no step texts: on the Clocks tab, write for each step what anyone in the world could see or hear, so the narrator can show it.`);

@@ -90,7 +90,7 @@ function emptyEditorHtml(worlds) {
     const any = worlds.some(x => x && x.custom);
     return `<div class="dooms-wb-hint dooms-wb-welcome">
         <p>${any ? 'Pick a world on the left, or make one.' : 'Make a world: New world, Draft from this chat, Start from Harbourside, or Import a file.'}</p>
-        <p>A world is its <strong>places</strong> (a tree: a region, its districts, the rooms the story uses), its <strong>clocks</strong> (what builds between scenes, with what anyone could see at each step) and its <strong>cast</strong> (who lives there, and where). A chat keeps the world it starts in; new chats start in the one chosen in Settings → Live World, the blank world unless you choose another. The blank world grows from play: the places the story names, the people who speak; Make this a world in the Map window keeps what grew.</p>
+        <p>A world is its <strong>places</strong> (a tree: a region, its districts, the rooms the story uses), its <strong>clocks</strong> (what builds between chapters, with what anyone could see at each step) and its <strong>cast</strong> (who lives there, and where). A chat keeps the world it starts in; new chats start in the one chosen in Settings → Live World, the blank world unless you choose another. The blank world grows from play: the places the story names, the people who speak; Make this a world in the Map window keeps what grew.</p>
     </div>`;
 }
 
@@ -125,7 +125,7 @@ function editorHtml({ draft, selectedId, dirty, tab, note, adoptOnSave, where, w
         <button type="button" class="rpg-accordion-action-btn" data-act="export"${errors.length ? ' disabled' : ''} title="Download the world as a JSON file"><i class="fa-solid fa-file-export" aria-hidden="true"></i> Export</button>
         ${!isNew && !isTemplate ? `<button type="button" class="rpg-accordion-action-btn" data-act="use"${inChat || !where.chatOpen || dirty ? ' disabled' : ''} title="${inChat ? 'The open chat plays in this world' : !where.chatOpen ? 'Open a chat first' : dirty ? 'Save the world first' : 'The open chat plays in this world from now on. What it carries of another world is left behind; from the blank world, the places it has been to are kept. It can be put back.'}"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> ${inChat ? 'This chat is in it' : 'Use for this chat'}</button>` : ''}
         ${where.moved ? `<button type="button" class="rpg-accordion-action-btn" data-act="use-undo" title="The open chat's world as it was before it was moved"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> ${where.moved.blank ? 'Put this chat back' : `Put this chat back in ${e(where.moved.name)}`}</button>` : ''}
-        ${!isNew && !isTemplate ? '<button type="button" class="rpg-accordion-action-btn" data-act="play" title="This world in the Atlas: its map, its news, its scenes; a scene of it is started from there"><i class="fa-solid fa-earth-europe" aria-hidden="true"></i> Play in the Atlas</button>' : ''}
+        ${!isNew && !isTemplate ? '<button type="button" class="rpg-accordion-action-btn" data-act="play" title="This world in the Atlas: its map, its news, its chapters; a chapter of it is started from there"><i class="fa-solid fa-earth-europe" aria-hidden="true"></i> Play in the Atlas</button>' : ''}
         ${!isNew && !isTemplate ? '<button type="button" class="rpg-accordion-action-btn is-danger" data-act="delete" title="Remove the world; a chat in it goes on in the blank world until it is imported back"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>' : ''}
     </div>`;
     return `${head}<nav class="dooms-wb-tabs" role="tablist" aria-label="The world's parts">${tabs}</nav><div class="dooms-wb-pane" data-tab="${active}">${pane}</div><div class="dooms-wb-status">${statusHtml(errors, warnings, note)}</div>${foot}`;
@@ -158,7 +158,7 @@ function field(key, label, control, hint) {
 }
 
 function worldPane(d) {
-    return `<p class="dooms-wb-hint">A world is what Live World keeps moving while you play: its <strong>places</strong> (the Places tab), its <strong>clocks</strong>, the pressures that build between scenes (Clocks), and the <strong>people</strong> who live there (Cast). Every few replies a quiet request, the plot advancer, reads what happened and moves the clocks and the people; each turn the narrator is told in one line where things stand. This tab is the world itself: what it is called, what it is, and how the narrator hears of it.</p>
+    return `<p class="dooms-wb-hint">A world is what Live World keeps moving while you play: its <strong>places</strong> (the Places tab), its <strong>clocks</strong>, the pressures that build between chapters (Clocks), and the <strong>people</strong> who live there (Cast). Every few replies a quiet request, the plot advancer, reads what happened and moves the clocks and the people; each turn the narrator is told in one line where things stand. This tab is the world itself: what it is called, what it is, and how the narrator hears of it.</p>
     <div class="dooms-wb-fields">
         ${field('name', 'Name', `<input type="text" class="rpg-accordion-input" data-f="name" value="${attr(d.name)}" maxlength="80" placeholder="The world's name">`, 'Shown across the top of the Map window, and in the narrator\'s line as "World of …".')}
         ${field('id', 'Id', `<input type="text" class="rpg-accordion-input" data-f="id" value="${attr(d.id)}" maxlength="60" placeholder="a-short-slug">`, 'A short handle in letters, digits and dashes: the name of the file when the world is exported, and how a chat remembers which world it plays in. Changing it on a saved world moves the world, and the chats in it follow.')}
@@ -227,8 +227,8 @@ function clocksPane(d) {
             <div class="dooms-wb-steps">${steps}</div>
         </div>`;
     }).join('');
-    return `<p class="dooms-wb-hint">A clock is a pressure that grows or eases between scenes: a blockade, a fever, a feud. The advancer moves it by at most its step each run; the text at each step is what anyone in the world could see or hear, and Rumours shows the current one.</p>
-    <div class="dooms-wb-rows">${cards || '<p class="dooms-world-muted">No clocks yet: nothing moves between scenes until there is one.</p>'}</div>
+    return `<p class="dooms-wb-hint">A clock is a pressure that grows or eases between chapters: a blockade, a fever, a feud. The advancer moves it by at most its step each run; the text at each step is what anyone in the world could see or hear, and Rumours shows the current one.</p>
+    <div class="dooms-wb-rows">${cards || '<p class="dooms-world-muted">No clocks yet: nothing moves between chapters until there is one.</p>'}</div>
     <button type="button" class="rpg-accordion-action-btn" data-act="add-clock"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add a clock</button>`;
 }
 
@@ -280,7 +280,7 @@ function castPane(d) {
         <select class="rpg-accordion-select dooms-wb-tier" data-f="cast.${i}.tier" aria-label="Tier" title="Known: the player has met them. Heard of: only spoken of"><option value="known"${m.tier === 'known' ? ' selected' : ''}>known</option><option value="heard"${m.tier !== 'known' ? ' selected' : ''}>heard of</option></select>
         <button type="button" class="dooms-wb-remove" data-act="remove" data-kind="cast" data-i="${i}" title="Remove" aria-label="Remove ${attr(m.name)}">&times;</button>
     </div>`).join('');
-    return `<p class="dooms-wb-hint">The people of the world and where they start. Known: on the Map's People panel from the first scene; heard of: named, not met yet. The story adds whoever speaks; the player is never cast.</p>
+    return `<p class="dooms-wb-hint">The people of the world and where they start. Known: on the Map's People panel from the first chapter; heard of: named, not met yet. The story adds whoever speaks; the player is never cast.</p>
     <div class="dooms-wb-rows">${rows || '<p class="dooms-world-muted">No one yet.</p>'}</div>
     <button type="button" class="rpg-accordion-action-btn" data-act="add-person"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add a person</button>`;
 }

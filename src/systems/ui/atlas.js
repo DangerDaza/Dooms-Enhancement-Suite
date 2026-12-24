@@ -26,11 +26,12 @@ import { sourceProblem } from '../features/imageGen.js';
 import { startTravelCut, getPendingQuestCut, getCompletedQuests, QUESTS_DONE_CHANGED_EVENT } from '../features/questCut.js';
 import { getHooks, isProposing, proposeHooks, takeHook, setHookAside, HOOKS_CHANGED_EVENT } from '../features/questHooks.js';
 import { worldEmptyMessage, statusText, newsHtml, rumoursHtml, hooksHtml, doneHtml, peopleHtml, FEED_LIMITS } from './worldViews.js';
+import { atlasDashHtml, dashClocks } from './atlasDashViews.js';
 import { openFacePopover, closeFacePopover, isFacePopoverOpen } from './worldFace.js';
 import { ATLAS_ID, ATLAS_TABS, openersLabel, openersNote, BUSY_HINT_MS, atlasShellHtml, atlasSideHtml, atlasPlacesHtml, atlasResultsHtml, atlasCardHtml, atlasStartHtml, atlasTrailHtml, atlasSetupHtml, atlasFillHtml, atlasScenesHtml, scenesRefusalText, atlasStartSceneHtml, atlasEndSceneHtml, atlasRoadHtml, roadTimeHours, atlasWorldGenHtml, worldGenFigureHtml, atlasNamesHtml , atlasSceneListHtml, atlasWaysHtml, atlasWorldHooksHtml, atlasCampaignGateHtml, atlasWorldChoiceHtml, sceneSummaryText } from './atlasViews.js';
 import { isCanonOn } from '../features/canon.js';
 import { isVoicesEnabled, getEngine, getEngineIfLoaded, unlockVoicesAudio } from '../voices/voiceBoot.js';
-import { lastScenePresent, sceneAway, deletePlan, scenesPlan, prepareAdopt, commitAdopt, adoptReach, stopAdopt, adoptPaused, dropAdoptRead, readAdoptLedger, isScene, isHubOn, atlasSource, setWorldBook, openSceneChat, HUB_CHANGED_EVENT, sceneStartPlan, prepareScene, commitScene, pendingStart, askOpenersAgain, cancelStart, stopStartWait, openersWanted, setOpenersWanted, openerLengthWanted, setOpenerLengthWanted, openersWarning, currentScene, prepareEnd, commitEnd, continueScene, canUndoEnd, undoEnd, startPlanFor, worldSource, worldEntry, worldNews, setNewsShared, removeWorldNews, campaignNow, campaignsDecide, campaignList, worldOfCampaign, worldsWithCampaigns, worldStories, lastStory, storyInFront, worldMap, setWorldMap, attachWorld, makeCampaignWorld, switchCampaign, makeCampaign, refreshScenes, setSceneAside, resumeScene, removeGoneScene, deleteScene, hubHooks, isHooksBusy, proposeHubHooks, setHubHookAside } from '../features/hub.js';
+import { campaignStories, campaignOfWorld, worldBooks, setWorldBooks, addWorldBooks, campaignBookPicks, setCampaignBook, activeBookNames, lastScenePresent, sceneAway, deletePlan, scenesPlan, prepareAdopt, commitAdopt, adoptReach, stopAdopt, adoptPaused, dropAdoptRead, readAdoptLedger, isScene, isHubOn, atlasSource, setWorldBook, openSceneChat, HUB_CHANGED_EVENT, sceneStartPlan, prepareScene, commitScene, pendingStart, askOpenersAgain, cancelStart, stopStartWait, openersWanted, setOpenersWanted, openerLengthWanted, setOpenerLengthWanted, openersWarning, currentScene, prepareEnd, commitEnd, continueScene, canUndoEnd, undoEnd, startPlanFor, worldSource, worldEntry, worldNews, setNewsShared, removeWorldNews, campaignNow, campaignsDecide, campaignList, worldOfCampaign, worldsWithCampaigns, worldStories, lastStory, storyInFront, worldMap, setWorldMap, attachWorld, makeCampaignWorld, switchCampaign, makeCampaign, refreshScenes, setSceneAside, resumeScene, removeGoneScene, deleteScene, hubHooks, isHooksBusy, proposeHubHooks, setHubHookAside, chatNeedsJoin } from '../features/hub.js';
 import { describeStartResult, describeEndResult, describeDeleteResult, gapOf, hubConfig, packOf, readDirection, describeDirection, openersCount, openerLength, startStepWords, elapsedWords, MAX_NOTE } from '../../utils/hub.js';
 
 const MOVE_KEY = 'dooms-atlas-moving';
@@ -66,6 +67,10 @@ let setup = null;         // the set-up in hand (D159): { step, notes, reach, co
 let undoBook = null;      // the book as it was before a set-up was applied, with its world: one Undo, until the Atlas closes
 let startDismissed = '';   // the world whose Start panel was waved away this session
 let brokenPicture = '';   // a world's picture that would not load: the drawn land stands in
+
+let dashPanel = '';        // the dashboard's open panel: 'clocks', 'books' or none
+let dashOnNow = [];        // the lorebooks switched on now, read when the books panel opens (D242)
+let dashBooksBusy = false;
 
 function readTab() {
     try { const raw = localStorage.getItem(TAB_KEY); return ATLAS_TABS.some(t => t.id === raw) ? raw : ATLAS_TABS[0].id; } catch (e) { return ATLAS_TABS[0].id; }
@@ -143,7 +148,7 @@ function saveTheBook(next) {
     if (setWorldMap(packOf(source.worldId), book)) return '';
     const r = setWorldBook(source.worldId, book, { pack: picked ? pickedPack : null });    // a world that is not the player's own keeps it in its memory, as before (D173, D194)
     if (r.ok) { source = { ...source, memory: { ...source.memory, stores: { ...source.memory.stores, dooms_atlas: normalizeBook(book) } } }; return ''; }
-    if (r.reason === 'scene-open') return `Scene ${sceneNumber(r.scene.id)} is being played: the map is changed there. "Go to it" is under the world's name.`;
+    if (r.reason === 'scene-open') return `Chapter ${sceneNumber(r.scene.id)} is being played: the map is changed there. "Go to it" is under the world's name.`;
     return 'The map could not be saved: this world has no memory yet.';
 }
 
@@ -157,8 +162,8 @@ function statusLine(state, cfg) {
     try { cur = picked ? null : currentScene(); } catch (e) { cur = null; }    // a world shown from its memory is between scenes, whatever scene the chat in front is (D213)
     if (!cur && !between()) return full;
     const last = full.split(' · ')[0];
-    if (cur && !cur.ended) return `${last} · held while scene ${sceneNumber(cur.mark.scene)} is played: the clocks tick when it ends.`;
-    return `${last} · the clocks tick when a scene ends, and for the time that passes before the next.`;
+    if (cur && !cur.ended) return `${last} · held while chapter ${sceneNumber(cur.mark.scene)} is played: the clocks tick when it ends.`;
+    return `${last} · the clocks tick when a chapter ends, and for the time that passes before the next.`;
 }
 
 const sceneNumber = (id) => { const m = /^s(\d+)$/.exec(String(id || '')); return m ? m[1] : '?'; };
@@ -224,9 +229,15 @@ function campaignView() {
     const storyOf = (w) => {
         let list = [];
         try { list = worldStories(w); } catch (e) { list = []; }
+        // A world holds many campaigns (D238): shown for a campaign, the stories are that campaign's own, never a
+        // neighbour's. (A world asked for by name, or with the Lore Library off, lists every story it has.)
+        let own = false;
+        if (on && campaign && w === world) {
+            try { const ids = new Set(campaignStories(campaign.id)); list = list.filter(x => ids.has(x.id)); own = true; } catch (e) { own = false; }
+        }
         const picked1 = storyChoice && packOf(storyChoice) === w && list.some(x => x.id === storyChoice) ? storyChoice : '';
         let last = '';
-        try { last = lastStory(w); } catch (e) { last = ''; }
+        try { last = own ? ((list.slice().sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0))[0] || {}).id || '') : lastStory(w); } catch (e) { last = ''; }
         return { list, story: picked1 || (mine && packOf(mine) === w ? mine : '') || last || w };
     };
     const liveIn = (story, list) => (cur ? cur.worldId === story : !!st && st.pack === packOf(story) && list.length === 0);
@@ -498,14 +509,50 @@ function hubWorld() {
 function whyNoStart() {
     if (startPlan.ok) return '';
     const sc = startPlan.scene;
-    if (startPlan.reason === 'scene-open') return `${sc ? `Scene ${sceneNumber(sc.id)}${sc.title ? ` (${sc.title})` : ''}` : 'A scene'} is open: end it or set it aside first.`;
-    if (startPlan.reason === 'not-scenes') return 'This chat\'s world is not played as scenes yet: Play as scenes, at the foot, begins it from here.';
+    if (startPlan.reason === 'scene-open') return `${sc ? `Chapter ${sceneNumber(sc.id)}${sc.title ? ` (${sc.title})` : ''}` : 'A chapter'} is open: end it or set it aside first.`;
+    if (startPlan.reason === 'not-scenes') return 'This chat\'s world is not played as chapters yet: Play as chapters, at the foot, begins it from here.';
     if (startPlan.reason === 'no-card') return 'This world has no narrator card yet: pick one in Settings → Live World → The Hub.';
-    if (startPlan.reason === 'off') return 'Scenes are off: Settings → Live World → The Hub switches them on.';
+    if (startPlan.reason === 'off') return 'Chapters are off: Settings → Live World → The Hub switches them on.';
     return describeStartResult(startPlan);
 }
 
+/** The campaign whose ticks the dashboard's lorebooks show (D242): the active one when it sits in the world shown, else none. */
+function dashCampaign(pack) {
+    try { return pack && view.on && view.campaign && view.world === pack.id ? view.campaign : null; } catch (e) { return null; }
+}
+
+/** The world's lorebooks for the dashboard (D242). */
+function dashBooks(pack) {
+    if (!pack) return null;
+    try {
+        const c = dashCampaign(pack);
+        const list = c ? campaignBookPicks(c.id).books : worldBooks(pack.id).map(name => ({ name, on: false }));
+        const listed = new Set(list.map(b => b.name));
+        return { campaign: c ? c.name : '', list, onNow: dashOnNow.filter(n => !listed.has(n)).length, busy: dashBooksBusy };
+    } catch (e) { return null; }
+}
+
 function tabBody({ state, pack, cfg }) {
+    // The dashboard (D240): the time, what has changed, the chapter being played, and the ways on from there.
+    if (tab === 'home') {
+        const shown = hubWorld();
+        // The story shown is another campaign's (this campaign has none in the world yet, and no chat of its own is in
+        // front): its chapters are not this campaign's to end, start or list.
+        let other = false;
+        try { const c = shown && view.on && view.campaign ? campaignOfWorld(shown) : null; other = !!c && c.id !== view.campaign.id; } catch (e) { other = false; }
+        const id = other ? '' : shown;
+        const entry = id ? worldEntry(id) : null;
+        let cur = null;
+        try { cur = other ? null : currentScene(); } catch (e) { cur = null; }
+        const here = !picked && cur && !cur.ended ? { id: cur.mark.scene, number: sceneNumber(cur.mark.scene), title: (cur.scene && cur.scene.title) || '', here: true } : null;
+        const away = !here && !other && between() && source.open ? { id: source.open.id, number: sceneNumber(source.open.id), title: source.open.title || '', here: false } : null;
+        let changes = [];
+        try { changes = state && pack ? recentChanges(state, pack, { limit: 5, spoilerFree: !!cfg.spoilerFree }) : []; } catch (e) { changes = []; }
+        let undo = null;
+        try { const c = picked || other ? null : canUndoEnd(); if (c && c.ok) undo = { number: sceneNumber(c.scene) }; } catch (e) { undo = null; }
+        const story = view.stories && view.stories.length > 1 ? (view.stories.find(x => x.id === id) || { name: '' }).name : '';
+        return atlasDashHtml({ facts: sceneFacts(), changes, clocks: dashClocks(pack, state), open: here || away, chapters: entry ? entry.scenes.length : null, places: model ? model.markers.length + (Array.isArray(model.tray) ? model.tray.length : 0) : 0, start: other ? { ok: false, why: `${view.campaign.name} has no story here yet. Open the chat it is played in and press Atlas: its first chapter starts from there.` } : { ok: startPlan.ok, number: startPlan.number, why: startPlan.ok ? '' : whyNoStart() }, undo, read: !other && !id && adoptHere(), story, canAdvance: !between(), advancing: isAdvancing(), world: (pack && pack.name) || '', panel: dashPanel, books: dashBooks(pack) });
+    }
     // Every line of News and Rumours and every face of People is a way into a scene while one can be started (D193).
     if (tab === 'people') return atlasWaysHtml({ kind: 'person', on: startPlan.ok, number: startPlan.number, body: peopleHtml({ state, pack, portraits: portraitOf, present: between() ? [] : presentNamesFromTracker(), sceneText: sceneFacts().location || '' }) });
     if (tab === 'news') return atlasWaysHtml({ kind: 'news', on: startPlan.ok, number: startPlan.number, body: newsHtml({ state, pack, cfg, feed: feedLimit }) });
@@ -563,7 +610,7 @@ function mixup() {
     const fixes = (other) => {
         const out = [];
         if (other.campaign && (!now || other.campaign !== now.id)) out.push({ act: 'campaign-switch', id: other.campaign, label: `Switch to ${other.campaignName}`, title: `${other.campaignName} becomes the active campaign: its lorebooks on, its versions of the characters in play` });
-        if (!other.campaign && now) out.push({ act: 'world-use', id: other.id, label: `Make it ${now.name}'s world`, title: mine ? `${mine.name} keeps its scenes and its memory, and is in no campaign afterwards` : '' });
+        if (!other.campaign && now) out.push({ act: 'world-use', id: other.id, label: `Make it ${now.name}'s world`, title: mine ? `${mine.name} keeps its chapters and its memory, and is in no campaign afterwards` : '' });
         return out;
     };
     const whose = (other) => (other.campaign ? `${other.campaignName}'s world` : 'in no campaign');
@@ -577,7 +624,7 @@ function mixup() {
         try { began = storyInFront(); } catch (e) { began = ''; }
         // Not once the chat has begun a story: its world is that story's then.
         if (m && !began) {
-            const next = view.apart ? ` It is not part of a story of ${mine ? mine.name : 'this world'} yet: Play as scenes, at the foot, begins one of its own from it.` : '';
+            const next = view.apart ? ` It is not part of a story of ${mine ? mine.name : 'this world'} yet: Play as chapters, at the foot, begins one of its own from it.` : '';
             return { text: `${m.blank ? `This chat was moved into ${mine ? mine.name : 'this world'}.` : `This chat was moved here from ${m.name}.`}${next}`, actions: [{ act: 'chat-move-undo', label: m.blank ? 'Put it back' : `Put it back in ${m.name}` }] };
         }
     }
@@ -587,10 +634,10 @@ function mixup() {
     if (view.front) {
         if (!now) return { text: 'This is the chat in front. No campaign is on.', actions: [toWorld] };
         if (!mine) return { text: `This is the chat in front. ${now.name} has no world yet.`, actions: [toWorld] };
-        if (!view.stranger) return { text: `This is the chat in front as it stands, not ${mine.name} as its scenes left it.`, actions: [toWorld] };
+        if (!view.stranger) return { text: `This is the chat in front as it stands, not ${mine.name} as its chapters left it.`, actions: [toWorld] };
         if (front) {
             const other = worldRow(front.world.id);
-            return { text: `This is the chat in front: ${front.scene ? `scene ${front.scene} of ` : 'it is in '}${other.name}, ${whose(other)}, ${against}.`, actions: [...move(other), ...fixes(other), toWorld] };
+            return { text: `This is the chat in front: ${front.scene ? `chapter ${front.scene} of ` : 'it is in '}${other.name}, ${whose(other)}, ${against}.`, actions: [...move(other), ...fixes(other), toWorld] };
         }
         // A chat with no world of the player's own.
         return { text: `This is the chat in front. It is not part of ${mine.name} yet.`, actions: [...move(null), toWorld] };
@@ -604,14 +651,14 @@ function mixup() {
     // The campaign's world is shown; the chat in front is of it, and is part of none of its stories (D216).
     if (view.apart && mine) {
         const shownStory = view.stories.find(x => x.id === view.story);
-        return { text: `The chat in front is in ${mine.name} and is not part of ${view.stories.length > 1 && shownStory ? `this story (${shownStory.name})` : 'its story'}. Play as scenes, at the foot, begins a story of its own from it.`, actions: [{ act: 'front-show', label: 'Show this chat', title: 'The chat in front as it stands: its own map, people and news' }] };
+        return { text: `The chat in front is in ${mine.name} and is not part of ${view.stories.length > 1 && shownStory ? `this story (${shownStory.name})` : 'its story'}. Play as chapters, at the foot, begins a story of its own from it.`, actions: [{ act: 'front-show', label: 'Show this chat', title: 'The chat in front as it stands: its own map, people and news' }] };
     }
     // The campaign's world is shown, and the chat in front is not part of it.
     if (!view.stranger || !mine) return null;
     const show = { act: 'front-show', label: 'Show this chat', title: 'The chat in front as it stands: its own map, people and news' };
     if (front) {
         const other = worldRow(front.world.id);
-        return { text: `The chat in front is ${front.scene ? `scene ${front.scene} of ` : 'in '}${other.name}, ${whose(other)}, not this world.`, actions: [...move(other), ...fixes(other), show] };
+        return { text: `The chat in front is ${front.scene ? `chapter ${front.scene} of ` : 'in '}${other.name}, ${whose(other)}, not this world.`, actions: [...move(other), ...fixes(other), show] };
     }
     return { text: `The chat in front is not part of ${mine.name}.`, actions: [...move(null), show] };
 }
@@ -701,7 +748,7 @@ function renderSide(ctx) {
     }));
     if (typed) $(`${root()} .dooms-atlas-gate-name`).val(typed);
     // Between scenes (D173) there is no chat for the AI to read or to act in: what needs one waits for a scene.
-    if (between()) $(`${root()} .dooms-atlas-side`).find('[data-act="setup"], [data-act="fill"], [data-act="tidy"], [data-act="names"]').prop('disabled', true).attr('title', 'Between scenes: this needs a scene being played');
+    if (between()) $(`${root()} .dooms-atlas-side`).find('[data-act="setup"], [data-act="fill"], [data-act="tidy"], [data-act="names"]').prop('disabled', true).attr('title', 'Between chapters: this needs a chapter being played');
     $(`${root()} .dooms-atlas-body`).scrollTop(scroll);
     $(`${root()} [data-act="edit"]`).prop('disabled', !state || !pack);
     if (undoBook && undoBook.world === worldKey()) $(`${root()} .dooms-atlas-foot-actions`).append(`<button type="button" class="dooms-atlas-btn" data-act="setup-undo" title="Put the map back as it was before the ${undoBook.what === 'world' ? 'world was made' : 'set-up was applied'}"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span>${undoBook.what === 'world' ? 'Undo world gen' : 'Undo set-up'}</span></button>`);
@@ -966,13 +1013,13 @@ function applyNamesNow() {
 /** The last End put back, all of it: from the End sheet once the scene is ended, or from the sidebar's foot until the next scene starts. */
 async function undoEndNow() {
     const can = canUndoEnd();
-    if (!can.ok) { result = 'There is no End to undo: the next scene has started, or this is not that scene\'s chat.'; if (setup && setup.end) { setup = null; renderSetup(); } render(); return; }
+    if (!can.ok) { result = 'There is no End to undo: the next chapter has started, or this is not that chapter\'s chat.'; if (setup && setup.end) { setup = null; renderSetup(); } render(); return; }
     if (setup && setup.end) { setup = { ...setup, undoing: true }; renderSetup(); }
     const r = await undoEnd();
     setup = setup && setup.end ? null : setup;
     renderSetup();
     result = r.ok
-        ? `The End of scene ${sceneNumber(r.scene)} is undone: the scene is open again, and the record, the world, where people stand, the threads and the ledger are as they were before it.${r.book === 'failed' ? ' The continuity book could not be put back: look it over in the Lore Library.' : ''}`
+        ? `The End of chapter ${sceneNumber(r.scene)} is undone: the chapter is open again, and the record, the world, where people stand, the threads and the ledger are as they were before it.${r.book === 'failed' ? ' The continuity book could not be put back: look it over in the Lore Library.' : ''}`
         : r.reason === 'busy' ? 'A reply is still being written. Try again when it is done.' : `The End could not be undone (${r.error || r.reason || 'unknown'}).`;
     render();
 }
@@ -1429,7 +1476,7 @@ async function openEndScene() {
     if (board) board.closeCard();
     arm(null);
     const cur = currentScene();
-    if (!cur) { result = 'This chat is not a scene, so there is nothing to end.'; render(); return; }
+    if (!cur) { result = 'This chat is not a chapter, so there is nothing to end.'; render(); return; }
     setup = { end: true, prep: { scene: cur.scene, mark: cur.mark }, busy: true, states: {}, result: null, error: '', world: worldKey(), wrap: '', wrapIn: '', next: '' };
     $(`${root()} .dooms-atlas-start`).prop('hidden', true);
     renderSetup();
@@ -1448,7 +1495,7 @@ function syncWrapRow() {
     const inRecord = !!text && text === String(setup.wrapIn || '').trim();
     const $p = $(`${root()} .dooms-atlas-setup`);
     $p.find('[data-act="end-rewrap"]').prop('disabled', !text || inRecord || endRunning());
-    $p.find('.dooms-atlas-end-wrap-note').text(inRecord ? 'The record below was written with it.' : 'Not in the record yet: End scene writes it in first.');
+    $p.find('.dooms-atlas-end-wrap-note').text(inRecord ? 'The record below was written with it.' : 'Not in the record yet: End chapter writes it in first.');
 }
 
 /**
@@ -1463,9 +1510,9 @@ async function rewriteRecord() {
     setup = { ...setup, busy: true, error: '', passes: null };
     const p = await prepareWithBar({ wrap });
     if (!setup || !setup.end) return false;
-    if (!p.ok && p.reason === 'stopped') { setup = { ...setup, busy: false, error: 'Stopped. The record as it was stands; End scene writes your words in first.' }; renderSetup(); return false; }
+    if (!p.ok && p.reason === 'stopped') { setup = { ...setup, busy: false, error: 'Stopped. The record as it was stands; End chapter writes your words in first.' }; renderSetup(); return false; }
     if (!p.ok) { setup = { ...setup, busy: false, error: describeEndResult(p) }; renderSetup(); return false; }
-    if (p.error) { setup = { ...setup, busy: false, error: `The record could not be written again with it (${p.error}). The record as it was stands; End scene keeps your words with the scene all the same.`, wrapIn: wrap }; renderSetup(); return false; }
+    if (p.error) { setup = { ...setup, busy: false, error: `The record could not be written again with it (${p.error}). The record as it was stands; End chapter keeps your words with the chapter all the same.`, wrapIn: wrap }; renderSetup(); return false; }
     setup = { ...setup, prep: p, busy: false, wrapIn: wrap };
     renderSetup();
     return true;
@@ -1518,18 +1565,18 @@ async function endSceneGo({ thenContinue = false, thenNext = false } = {}) {
         setup = null;
         renderSetup();
         render();
-        if (!startPlan.ok) { result = `The scene is ended. ${whyNoStart()}`; render(); return; }
+        if (!startPlan.ok) { result = `The chapter is ended. ${whyNoStart()}`; render(); return; }
         openSceneStart({ note });
         if (note && setup && setup.start) await writeOpenings();
         return;
     }
     if (!thenContinue) return;
     // End and continue here (D181): the next scene opened straight on from this one, its first opening taken as it comes.
-    setup = { ...setup, error: '', going: 'Writing how the next scene opens…' };
+    setup = { ...setup, error: '', going: 'Writing how the next chapter opens…' };
     renderSetup();
     const c = await continueScene({ onStep: (word) => { if (setup && setup.end) { setup = { ...setup, going: word }; renderSetup(); } } });
     if (!setup || !setup.end) return;
-    if (!c.ok) { setup = { ...setup, going: '', error: c.reason === 'openers' ? 'The scene is ended, but no opening came back for the next one. Open a place on the map and press Start scene here.' : `The scene is ended, but the next one could not be opened (${c.reason}). Open a place on the map and press Start scene here.` }; renderSetup(); return; }
+    if (!c.ok) { setup = { ...setup, going: '', error: c.reason === 'openers' ? 'The chapter is ended, but no opening came back for the next one. Open a place on the map and press Start chapter here.' : `The chapter is ended, but the next one could not be opened (${c.reason}). Open a place on the map and press Start chapter here.` }; renderSetup(); return; }
     setup = null;
     renderSetup();
     closeAtlas();    // the next scene's chat is in front
@@ -1639,7 +1686,7 @@ async function takeScenes() {
     if (!setup || !setup.scenes) return;
     setup = { ...setup, taking: false };
     if (!r.ok) { setup = { ...setup, step: 'review', progress: null, error: r.reason === 'has-memory' ? 'Tick the box to replace what it remembers.' : scenesRefusalText(r) }; renderSetup(); return; }
-    result = `${r.worldName} is played as scenes now.`;
+    result = `${r.worldName} is played as chapters now.`;
     justMoved = false;   // the chat has begun a story: its world is that story's
     showFront = null;    // the chat is part of the world now: what is shown is the campaign's to say again
     // The chat is on the world now (a new one, when one was made for it): the panel is keyed to the world as it is before
@@ -1788,7 +1835,7 @@ function showAnywhere(id) {
 
 /** A person's card by their face: where they have been, Show the place, and a scene with them while one can be started (D193). Of the world shown, not only the chat's. */
 function openFace(anchor, name) {
-    return openFacePopover(anchor, name, { onBoard: showPlaceOf, onStart: startPlan.ok ? startWithPerson : null, startLabel: startPlan.ok ? `Start scene ${startPlan.number} with them` : '', state: theState(), pack: thePack() });
+    return openFacePopover(anchor, name, { onBoard: showPlaceOf, onStart: startPlan.ok ? startWithPerson : null, startLabel: startPlan.ok ? `Start chapter ${startPlan.number} with them` : '', state: theState(), pack: thePack() });
 }
 
 // ─── The campaign and its world (D213) ──────────────────────────────────────
@@ -1878,7 +1925,7 @@ async function useWorld(worldId) {
     campaignBusy = false;
     if (!isOpen) return;
     if (!r.ok) {
-        campaignError = r.reason === 'busy' ? 'A scene is being ended or read: wait for it to finish first.'
+        campaignError = r.reason === 'busy' ? 'A chapter is being ended or read: wait for it to finish first.'
             : r.reason === 'no-world' ? 'That world is gone.'
             : 'The world could not be changed.';
         render();
@@ -1890,7 +1937,7 @@ async function useWorld(worldId) {
     storyChoice = '';
     changing = false;
     layer = '';
-    const left = r.was && had ? ` ${had.name} keeps its scenes and its memory, and is in no campaign now.` : '';
+    const left = r.was && had ? ` ${had.name} keeps its chapters and its memory, and is in no campaign now.` : '';
     const took = r.from && next && next.campaignName ? ` ${next.campaignName} has no world now.` : '';
     result = next ? `${next.name} is ${c.name}'s world.${left}${took}` : `${c.name} has no world now.${left}`;
     render();
@@ -1960,7 +2007,7 @@ async function makeWorldForCampaign() {
     storyChoice = '';
     changing = false;
     layer = '';
-    result = `${r.name} is made, and is ${c.name}'s world.${r.was && had ? ` ${had.name} keeps its scenes and its memory, and is in no campaign now.` : ''} Its first scene starts from the Scenes tab.`;
+    result = `${r.name} is made, and is ${c.name}'s world.${r.was && had ? ` ${had.name} keeps its chapters and its memory, and is in no campaign now.` : ''} Its first chapter starts from the Chapters tab.`;
     render();
     if (followWait) await followWait;
 }
@@ -2059,6 +2106,27 @@ function build() {
             if (act === 'party') { if (!(model && model.partyId && showAnywhere(model.partyId))) { result = 'The party is nowhere on a map yet.'; render(); } return; }
             if (act === 'layer') { setLayer(this.getAttribute('data-id') || ''); return; }
             if (act === 'enter') { ev.stopPropagation(); enter(this.getAttribute('data-id') || ''); return; }
+            if (act === 'dash-books') {
+                dashPanel = dashPanel === 'books' ? '' : 'books';
+                render();
+                if (dashPanel === 'books') { try { const el = document.querySelector(`${root()} .dooms-dash-panel`); if (el) el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* it is there to scroll to */ } }
+                if (dashPanel === 'books') activeBookNames().then(n => { dashOnNow = Array.isArray(n) ? n : []; if (dashPanel === 'books') render(); }).catch(() => {});
+                return;
+            }
+            if (act === 'dash-book' || act === 'dash-book-drop' || act === 'dash-books-add') {
+                const p = thePack();
+                const name = this.getAttribute('data-name') || '';
+                if (!p || dashBooksBusy) return;
+                if (act === 'dash-book-drop') { setWorldBooks(p.id, worldBooks(p.id).filter(n => n !== name)); render(); return; }
+                if (act === 'dash-books-add') { addWorldBooks(p.id, dashOnNow); render(); return; }
+                const c = dashCampaign(p);
+                if (!c) return;
+                const on = this.getAttribute('aria-pressed') !== 'true';
+                dashBooksBusy = true; render();
+                setCampaignBook(c.id, name, on).then(r => { if (!r.ok) result = 'That lorebook could not be changed for the campaign.'; }).catch(() => {}).then(() => { dashBooksBusy = false; render(); });
+                return;
+            }
+            if (act === 'dash-clocks') { dashPanel = dashPanel === 'clocks' ? '' : 'clocks'; render(); return; }
             if (act === 'tab') { closeFacePopover(); deleting = ''; const next = this.getAttribute('data-tab') || ''; if (next !== tab) { tab = ATLAS_TABS.some(t => t.id === next) ? next : ATLAS_TABS[0].id; keep(TAB_KEY, tab); render(); } return; }
             if (act === 'kind') { const k = this.getAttribute('data-kind') || ''; setHidden(hidden.includes(k) ? hidden.filter(x => x !== k) : [...hidden, k]); return; }
             if (act === 'kinds-on') { setHidden([]); return; }
@@ -2086,7 +2154,7 @@ function build() {
                 const id = this.getAttribute('data-id') || '';
                 if (!between() || !id) return;
                 const r = await openSceneChat(source.worldId, id);
-                if (!r.ok) { result = 'That scene\'s chat could not be opened.'; render(); }
+                if (!r.ok) { result = 'That chapter\'s chat could not be opened.'; render(); }
                 return;    // opened, the chat change draws the Atlas again from the scene
             }
             if (act === 'scenes') { openScenes(); return; }
@@ -2137,7 +2205,7 @@ function build() {
                 if (r.ok) {
                     closeAtlas();
                     // A chat that came up with nothing in it is said, not left to be read as a blank screen (D202).
-                    if (r.empty) { try { toastr.warning('This scene\'s chat opened with no messages in it. If it had some, SillyTavern keeps copies of chats in its backups folder (data, your user, backups).', 'Scene', { timeOut: 15000 }); } catch (e) { /* no notices */ } }
+                    if (r.empty) { try { toastr.warning('This chapter\'s chat opened with no messages in it. If it had some, SillyTavern keeps copies of chats in its backups folder (data, your user, backups).', 'Chapter', { timeOut: 15000 }); } catch (e) { /* no notices */ } }
                 } else { result = describeStartResult(r); render(); }
                 return;
             }
@@ -2184,12 +2252,12 @@ function build() {
                 render();
                 return;
             }
-            if (act === 'sc-aside') { result = setSceneAside(hubWorld(), sid) ? 'Set aside: nothing of it is remembered until it is ended. Another scene can be started.' : 'That scene could not be set aside.'; render(); return; }
+            if (act === 'sc-aside') { result = setSceneAside(hubWorld(), sid) ? 'Set aside: nothing of it is remembered until it is ended. Another chapter can be started.' : 'That chapter could not be set aside.'; render(); return; }
             if (act === 'sc-remove') { removeGoneScene(hubWorld(), sid); render(); return; }
             if (act === 'sc-continue') {
                 const entry = worldEntry(hubWorld());
                 const sc = entry ? entry.scenes.find(x => x.id === sid) : null;
-                if (sc) openSceneStart({ seed: { kind: 'scene', id: sc.id, label: `scene ${sceneNumber(sc.id)}${sc.title ? `, ${sc.title}` : ''}`, text: sc.recap ? `The scene before: ${sc.recap}` : '' }, place: sc.place && (sc.place.id || sc.place.label) ? { id: sc.place.id || '', label: sc.place.label || '' } : null, cast: sc.cast });
+                if (sc) openSceneStart({ seed: { kind: 'scene', id: sc.id, label: `chapter ${sceneNumber(sc.id)}${sc.title ? `, ${sc.title}` : ''}`, text: sc.recap ? `The chapter before: ${sc.recap}` : '' }, place: sc.place && (sc.place.id || sc.place.label) ? { id: sc.place.id || '', label: sc.place.label || '' } : null, cast: sc.cast });
                 return;
             }
             // Hooks between scenes (D193): the round in the world's memory.
@@ -2519,6 +2587,12 @@ function build() {
  * `front` for the chat in front whatever the campaign (an End).
  */
 export async function openAtlas({ place = '', name = '', worldId = '', tab: openTab = '', start = false, front = false } = {}) {
+    // A chat that is part of no world yet is asked to be added first (D239); once added, the Atlas opens on its world.
+    if (!worldId && !start) {
+        let join = false;
+        try { join = chatNeedsJoin(); } catch (e) { join = false; }
+        if (join) { const m = await import('./atlasJoin.js'); await m.openJoin({ then: () => { openAtlas({ place, name, tab: openTab, front }); } }); return; }
+    }
     try { await ensureCss('atlas'); } catch (e) { /* the sheet failed to load: the window still opens */ }
     // What the Atlas reads is the chat in front's: where the extension is still holding another chat's, it is loaded first (D215).
     let stale = false;
@@ -2539,7 +2613,8 @@ export async function openAtlas({ place = '', name = '', worldId = '', tab: open
     campaignError = '';
     opening = '';
     followWait = null;
-    if (openTab && ATLAS_TABS.some(t => t.id === openTab)) tab = openTab;    // not remembered: the tab asked for this once
+    tab = openTab && ATLAS_TABS.some(t => t.id === openTab) ? openTab : 'home';    // the dashboard (D240), unless a tab was asked for this once
+    dashPanel = '';
     try { recordCurrentScene(); } catch (e) { /* the map stays as it is */ }    // the place the chat stands in, if no reply recorded it
     // A world asked for by name is shown whatever the campaign, with a word when it is not the campaign's (D213); so is the
     // chat in front when it is a scene and the Atlas was opened to end it.

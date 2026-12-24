@@ -199,7 +199,7 @@ function newWorld() {
     dirty = true;
     adoptOnSave = false;
     tab = 'world';
-    note = 'A world with nothing in it yet. Name it here, lay out its places, add the clocks that will move between scenes and the people who live there, then Save. Or leave the places empty: the story fills them in as it names them.';
+    note = 'A world with nothing in it yet. Name it here, lay out its places, add the clocks that will move between chapters and the people who live there, then Save. Or leave the places empty: the story fills them in as it names them.';
     render();
 }
 
