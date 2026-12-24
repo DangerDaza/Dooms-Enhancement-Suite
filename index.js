@@ -27,6 +27,7 @@ import { loadSettings, saveSettings, saveChatData, loadChatData, updateMessageSw
 import { SlashCommandParser } from '../../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../../slash-commands/SlashCommand.js';
 import { topBarHidden, canHideFlyoutItem, repairFabSettings, rescuedFabSettings, SETTINGS_ITEM } from './src/utils/fabGuard.js';
+import { isTouchDevice, TOUCH_DEVICE } from './src/utils/device.js';
 import { registerAllEvents } from './src/core/events.js';
 import { registerSettingsUIInitializer, ensureSettingsUI } from './src/core/lazyUI.js';
 import { ensureCss, removeCss } from './src/core/cssLoader.js';
@@ -842,6 +843,18 @@ function applyHideStTopBar() {
     $('#extensionTopBar').toggle(!shouldHide);
 }
 
+let deviceKindWatched = false;
+/** The button is looked at again when the device's main pointer changes (a tablet's keyboard and trackpad put on or taken off). */
+function watchDeviceKind() {
+    if (deviceKindWatched || !window.matchMedia) return;
+    deviceKindWatched = true;
+    try {
+        const kind = window.matchMedia(TOUCH_DEVICE);
+        const again = () => { try { applyFabVisibility(); } catch (e) { /* not mounted yet */ } };
+        if (kind.addEventListener) kind.addEventListener('change', again); else if (kind.addListener) kind.addListener(again);
+    } catch (e) { /* no media queries: the button simply shows */ }
+}
+
 /**
  * The Doom button itself follows Settings → Doom Button → Show the Doom button (D58).
  * Hidden means hidden whatever else styles the button: the class carries the
@@ -851,7 +864,10 @@ function applyHideStTopBar() {
  * Every Doom button element on the page is covered, not only the first.
  */
 function applyFabVisibility() {
-    const hidden = !!(extensionSettings.fab && extensionSettings.fab.hidden === true);
+    // Only a phone or tablet hides it. The settings are shared between devices, and on a computer there is no swipe
+    // to reach the menu by, so there the button always shows (src/utils/device.js).
+    const hidden = !!(extensionSettings.fab && extensionSettings.fab.hidden === true) && isTouchDevice();
+    watchDeviceKind();
     document.querySelectorAll('#dooms-settings-fab, .dooms-settings-fab').forEach((fab) => {
         fab.classList.toggle('is-hidden', hidden);
         if (hidden) {

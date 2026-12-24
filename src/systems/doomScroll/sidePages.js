@@ -73,7 +73,7 @@ export function offsetOf(side, opening, travel, width) {
  *   show()     it is about to come onto the screen: make it whole
  *   hide()     it has gone from the screen
  */
-export function makeSidePages({ win, log = console }) {
+export function makeSidePages({ win, allowed = () => true, log = console }) {
     const pages = new Map();                 // key -> page
     const decks = { left: ['left'], right: ['right'] };    // which keys each side holds, in order (a page put under 'left' or 'right' alone is that side's one)
     let stack = [];          // the keys up, bottom first, all from one side
@@ -81,7 +81,7 @@ export function makeSidePages({ win, log = console }) {
     let moving = null;       // a page under a finger: { key, opening }
     const leaving = new Map();    // key -> timer, for pages on their way out
     const narrow = win.matchMedia ? win.matchMedia(NARROW) : null;
-    const fits = () => !narrow || narrow.matches;
+    const fits = () => (!narrow || narrow.matches) && !!allowed();    // `allowed`: DES hands it whether this is a phone or tablet at all
     const safely = (fn) => { try { return fn(); } catch (err) { log.error('[Doom Scroll] a side page failed', err); return null; } };
     const elOf = (key) => (pages.get(key) ? pages.get(key).el || null : null);
     const listed = (s) => decks[s].filter(k => pages.has(k) && elOf(k));
