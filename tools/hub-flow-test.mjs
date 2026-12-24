@@ -2688,6 +2688,25 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
         check('emptied, the world has no list, and the campaign keeps what it took', same(hub.worldBooks('alpha'), []) && lb.campaigns[j.campaignId].books.includes('ELD - Tobin'));
     }
 
+    // A chat that already carries one of the player's worlds, while the campaign that is on sits in no world yet (D244):
+    // the same question is asked, and the campaign is put in the world picked, beside the ones there.
+    {
+        lb.campaigns.c_held = { id: 'c_held', name: 'Held', books: ['Held lore'] };
+        lb.campaignOrder = [...lb.campaignOrder, 'c_held'];
+        lw.__setNewChatWorld(() => 'alpha');
+        await openPlain('Wanderer - carries alpha');
+        lb.activeCampaignId = 'cA';
+        const quiet = hub.chatNeedsJoin();
+        lb.activeCampaignId = 'c_held';
+        const inAlpha = hub.worldCampaigns('alpha').map(c => c.id);
+        const stories = JSON.stringify(Object.entries(extensionSettings.hub.worlds).map(([k, w]) => [k, w.campaign]));
+        check('a chat that carries a world, with the campaign that is on in no world yet, is asked to be added; with a campaign that has its world it is not', lw.getWorldState().pack === 'alpha' && !hub.storyInFront() && quiet === false && hub.chatNeedsJoin() === true && same(hub.campaignAwaitingWorld(), { id: 'c_held', name: 'Held' }), JSON.stringify([lw.getWorldState().pack, hub.storyInFront(), quiet, hub.chatNeedsJoin(), hub.campaignAwaitingWorld()]));
+        const j = await hub.joinChat({ world: { id: 'alpha' }, campaign: { id: 'c_held' } });
+        check('the campaign that is on is put in the world picked: no campaign leaves it, no story changes campaign, its lorebooks are its own still', j.ok && j.campaignId === 'c_held' && hub.worldOfCampaign('c_held') === 'alpha' && inAlpha.every(id => hub.worldCampaigns('alpha').map(c => c.id).includes(id)) && JSON.stringify(Object.entries(extensionSettings.hub.worlds).map(([k, w]) => [k, w.campaign])) === stories && same(lb.campaigns.c_held.books, ['Held lore']) && hub.campaignNow().id === 'c_held', JSON.stringify([j, hub.worldCampaigns('alpha')]));
+        const p = hub.scenesPlan();
+        check('once it is in a world the chat needs no adding, and reading it would begin a story of that campaign', hub.chatNeedsJoin() === false && hub.campaignAwaitingWorld() === null && p.ok && p.campaign && p.campaign.id === 'c_held', JSON.stringify({ ok: p.ok, reason: p.reason, campaign: p.campaign }));
+    }
+
     // Tidy.
     lw.__setNewChatWorld(() => (extensionSettings.liveWorld && extensionSettings.liveWorld.pack) || '');
     hub.__setCampaignApi(null);

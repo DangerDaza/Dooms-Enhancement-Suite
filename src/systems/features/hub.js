@@ -2799,8 +2799,22 @@ export function chatNeedsJoin() {
         if (currentScene() || storyInFront()) return false;
         const state = getWorldState();
         if (!state) return false;
-        return ownWorlds(extensionSettings)[state.pack] === undefined;
+        if (ownWorlds(extensionSettings)[state.pack] === undefined) return true;
+        // The chat carries one of the player's worlds, and is no story of it; the campaign that is on sits in no world yet (D244): the same question.
+        return !!campaignAwaitingWorld();
     } catch (e) { return false; }
+}
+
+/**
+ * The campaign that is on, when it sits in no world yet (D244): { id, name }; else null. The walk-through offers to put
+ * it in the world picked, in place of making another campaign.
+ */
+export function campaignAwaitingWorld() {
+    try {
+        if (!campaignsDecide()) return null;
+        const c = activeCampaign();
+        return c && c.id && !campaignWorldId(extensionSettings, c.id) ? { id: c.id, name: c.name || c.id } : null;
+    } catch (e) { return null; }
 }
 
 /** Every world of the player's for the walk-through: its campaigns, stories and chapters. */

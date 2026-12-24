@@ -280,7 +280,7 @@ function read() {
         source = { kind: 'chat' };
         startPlan = { ok: false, reason: view.gate ? 'gate' : 'opening' };
         model = null;
-        const word = view.gate === 'campaign' ? 'Pick a campaign: its world is drawn here.' : view.gate === 'world' ? `${esc(view.campaign.name)} has no world yet: give it one, and it is drawn here.` : 'Opening the world…';
+        const word = view.gate === 'campaign' ? 'Pick a campaign: its world is drawn here.' : view.gate === 'world' ? `${esc(view.campaign.name)} is in no world yet: put it in one, and the world is drawn here.` : 'Opening the world…';
         return { state: null, pack: null, cfg: liveWorldConfig(extensionSettings), empty: `<p>${word}</p>`, gate: view.gate };
     }
     if (picked) {
@@ -1961,9 +1961,8 @@ async function useWorld(worldId) {
     storyChoice = '';
     changing = false;
     layer = '';
-    const left = r.was && had ? ` ${had.name} keeps its chapters and its memory, and is in no campaign now.` : '';
-    const took = r.from && next && next.campaignName ? ` ${next.campaignName} has no world now.` : '';
-    result = next ? `${next.name} is ${c.name}'s world.${left}${took}` : `${c.name} has no world now.${left}`;
+    const left = r.was && had ? ` ${had.name} stays as it is.` : '';
+    result = next ? `${c.name} is a campaign in ${next.name} now.${left}` : `${c.name} is in no world now.${left}`;
     render();
     if (followWait) await followWait;
 }
@@ -2031,7 +2030,7 @@ async function makeWorldForCampaign() {
     storyChoice = '';
     changing = false;
     layer = '';
-    result = `${r.name} is made, and is ${c.name}'s world.${r.was && had ? ` ${had.name} keeps its chapters and its memory, and is in no campaign now.` : ''} Its first chapter starts from the Chapters tab.`;
+    result = `${r.name} is made, and ${c.name} is a campaign in it.${r.was && had ? ` ${had.name} stays as it is.` : ''} Its first chapter starts from the Chapters tab.`;
     render();
     if (followWait) await followWait;
 }
@@ -2610,12 +2609,15 @@ function build() {
  * `worldId` asks for another by name (the World Builder, Settings), and
  * `front` for the chat in front whatever the campaign (an End).
  */
-export async function openAtlas({ place = '', name = '', worldId = '', tab: openTab = '', start = false, front = false } = {}) {
+export async function openAtlas({ place = '', name = '', worldId = '', tab: openTab = '', start = false, front = false, ask = true } = {}) {
     // A chat that is part of no world yet is asked to be added first (D239); once added, the Atlas opens on its world.
-    if (!worldId && !start) {
+    if (!worldId && !start && ask) {
         let join = false;
         try { join = chatNeedsJoin(); } catch (e) { join = false; }
-        if (join) { const m = await import('./atlasJoin.js'); await m.openJoin({ then: () => { openAtlas({ place, name, tab: openTab, front }); } }); return; }
+        // "Not now" on a chat that carries a world already (its campaign sits in none yet, D244) opens the Atlas as it was: nothing it offers is lost.
+        let has = false;
+        try { has = join && !!getWorldState() && !!frontWorld(); } catch (e) { has = false; }
+        if (join) { const m = await import('./atlasJoin.js'); await m.openJoin({ then: () => { openAtlas({ place, name, tab: openTab, front }); }, notNow: has ? () => { openAtlas({ place, name, tab: openTab, front, ask: false }); } : null }); return; }
     }
     try { await ensureCss('atlas'); } catch (e) { /* the sheet failed to load: the window still opens */ }
     // What the Atlas reads is the chat in front's: where the extension is still holding another chat's, it is loaded first (D215).

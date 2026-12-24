@@ -26,9 +26,10 @@ export const JOIN_COLOURS = ['#e94560', '#f2c14e', '#4fb286', '#4f8fe0', '#9b6bd
 export const JOIN_WORLD_ICONS = ['earth-europe', 'city', 'mountain-sun', 'tree', 'water', 'moon', 'sun', 'dragon', 'rocket', 'skull', 'dungeon', 'snowflake'];
 
 /** A fresh walk-through. */
-export function joinState() {
+export function joinState({ held = null } = {}) {
     return {
         at: 'ask', hist: [],
+        held: held && held.id ? { id: String(held.id), name: String(held.name || held.id) } : null,    // the campaign that is on and sits in no world yet (D244)
         world: null,                                                            // { id, name }: the world picked
         fresh: { name: '', desc: '', icon: 'earth-europe', chars: [], info: false },
         camp: { name: '', emblem: 'crown', colour: JOIN_COLOURS[0], desc: '', books: '', picks: [] },    // picks: the world's own lorebooks ticked for it (D242)
@@ -76,7 +77,7 @@ export function joinStepHtml(s, data) {
     const world = s.world ? worlds.find(w => w.id === s.world.id) || { ...s.world, campaigns: [], stories: 0, scenes: 0 } : null;
     switch (s.at) {
     case 'ask':
-        return `<h2>This chat isn't part of the Atlas yet</h2><p>It looks like this chat is not part of the Atlas system yet. Would you like to add it?</p>${acts(btn('go:how', 'Yes, add it', { primary: true }), btn('close', 'Not now'))}`;
+        return `<h2>This chat isn't part of the Atlas yet</h2><p>It looks like this chat is not part of the Atlas system yet. Would you like to add it?</p>${s.held ? `<p class="dooms-join-muted">${e(s.held.name)} is the campaign that is on, and it is in no world yet. You can put it in a world on the way.</p>` : ''}${acts(btn('go:how', 'Yes, add it', { primary: true }), btn('close', 'Not now'))}`;
     case 'how':
         return `<h2>Where should this chat go?</h2><p>Do you want to add this chat to an existing world? Or would you rather start fresh?</p>
 <div class="dooms-join-banners">
@@ -90,7 +91,12 @@ ${banner('go:alt-world', 'code-branch', 'Alternate story', 'Put this chat in a c
     case 'camp': {
         const c = s.camp;
         const has = world && world.campaigns.length;
-        return `<h2>A new campaign in ${e(world ? world.name : s.fresh.name || 'the new world')}</h2>
+        const where = world ? world.name : s.fresh.name || 'the new world';
+        const heldBox = s.held ? `<h2>Put ${e(s.held.name)} in ${e(where)}?</h2>
+<p class="dooms-join-muted">${e(s.held.name)} is the campaign that is on now, and it is in no world yet. It keeps its lorebooks and its characters. ${world && world.campaigns.length ? `The campaigns already in ${e(world.name)} stay as they are.` : ''}</p>
+${acts(btn('use-held', `Put ${s.held.name} in ${where}`, { primary: true, icon: 'flag', off }))}
+<p class="dooms-join-muted" style="margin-top:14px">Or make another campaign for this chat:</p>` : '';
+        return `${heldBox}<${s.held ? 'h3' : 'h2'}>A new campaign in ${e(where)}</${s.held ? 'h3' : 'h2'}>
 <p class="dooms-join-muted">The world keeps its map and places. The campaign keeps its own characters, lorebooks, stories and chapters, and each campaign keeps its own version of every character.</p>
 <label class="dooms-join-field"><span>Name</span><input data-join-input="camp-name" maxlength="80" placeholder="For example: Miros" value="${attr(c.name)}"></label>
 <div class="dooms-join-field"><span>Emblem</span><div class="dooms-join-picks">${JOIN_EMBLEMS.map(i => `<button type="button" class="dooms-join-pick${c.emblem === i ? ' is-on' : ''}" data-join="emblem" data-id="${i}" aria-label="${i}" aria-pressed="${c.emblem === i}"><i class="fa-solid fa-${i}"></i></button>`).join('')}</div></div>
@@ -98,7 +104,7 @@ ${banner('go:alt-world', 'code-branch', 'Alternate story', 'Put this chat in a c
 <label class="dooms-join-field"><span>Description</span><textarea data-join-input="camp-desc" rows="4" placeholder="What this campaign is about. Write your own, or let DES write one.">${e(c.desc)}</textarea></label>
 ${acts(btn('write-camp', 'Write it for me', { icon: 'wand-magic-sparkles', off }))}
 ${has ? `<p class="dooms-join-muted" style="margin-top:10px"><button type="button" class="dooms-join-link" data-join="go:pick-camp">Or use a campaign that's already in ${e(world.name)}</button></p>` : ''}
-${errorLine(s)}${acts(back(off), btn('camp-next', 'Next', { primary: true, icon: 'chevron-right', off }))}`;
+${errorLine(s)}${acts(back(off), btn('camp-next', 'Next', { primary: !s.held, icon: 'chevron-right', off }))}`;
     }
     case 'pick-camp':
         return `<h2>Campaigns already in ${e(world ? world.name : '')}</h2><p class="dooms-join-muted">This chat joins the campaign you pick.</p>
