@@ -611,8 +611,7 @@ function collectCharacterNames() {
 }
 
 function resolveRelationshipEmoji(name) {
-    // Persistent user-set override wins over the AI's per-turn classification:
-    // the one written for whoever is played, else the shared one (D234).
+    // Persistent user-set override wins over the AI's per-turn classification.
     const override = relationshipFor(extensionSettings, name, resolveActiveUserName());
     if (override && REL_EMOJI[override]) return REL_EMOJI[override];
     // Fallback: best-effort read from volatile lastGeneratedData.

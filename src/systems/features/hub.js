@@ -1222,7 +1222,7 @@ function regionOf(pack, placeId) {
     return top && top.id !== id ? top.label : '';
 }
 
-/** The people's lines for the brief and the openers: the Workshop's description (the one written for whoever is played, where there is one: D234), else the tier the world knows them by. */
+/** The people's lines for the brief and the openers: the Workshop's description (one for everyone: D246), else the tier the world knows them by. */
 function castLines(names, worldState) {
     const inj = extensionSettings.characterInjection && typeof extensionSettings.characterInjection === 'object' ? extensionSettings.characterInjection : {};
     const sides = extensionSettings.characterWith && typeof extensionSettings.characterWith === 'object' ? extensionSettings.characterWith : {};

@@ -8,7 +8,7 @@
  * Exit:   0 = pass, 1 = failure
  */
 import { strict as assert } from 'node:assert';
-import { cleanView, cleanWith, withOf, playersWith, viewFor, relationshipFor, descriptionFor, setView, withChoices, WITH_RELATIONSHIP_MAX } from '../src/utils/characterWith.js';
+import { cleanView, cleanWith, withOf, playersWith, viewFor, relationshipFor, descriptionFor, setView, WITH_RELATIONSHIP_MAX } from '../src/utils/characterWith.js';
 
 const { extensionSettings } = await import('../src/core/state.js');
 const cp = await import('../src/systems/lorebook/campaignProfiles.js');
@@ -31,36 +31,25 @@ const world = () => ({
     },
 });
 
-// ── 1. The rule ──
-test('a player with a side reads their own', () => {
+// ── 1. The rule (D246): one relationship and one description, whoever is played ──
+test('a side saved for a player is not read: everyone reads the shared ones', () => {
     const s = world();
-    assert.equal(relationshipFor(s, 'Roxy', 'Eli Vega'), 'Enemy');
-    assert.equal(descriptionFor(s, 'Roxy', 'Eli Vega'), 'Roxy Vance, 26, bartender. Knows Eli only as the Minotaur.');
-});
-test('a player with none reads the shared ones', () => {
-    const s = world();
+    assert.equal(relationshipFor(s, 'Roxy', 'Eli Vega'), 'Lover');
+    assert.equal(descriptionFor(s, 'Roxy', 'Eli Vega'), 'Roxy Vance, 26, bartender. Jack\'s on-and-off girlfriend.');
     assert.equal(relationshipFor(s, 'Roxy', 'Jack'), 'Lover');
-    assert.equal(descriptionFor(s, 'Roxy', 'Jack'), 'Roxy Vance, 26, bartender. Jack\'s on-and-off girlfriend.');
     assert.equal(relationshipFor(s, 'Mara', 'Eli Vega'), 'Friend');
-});
-test('nobody played reads the shared ones', () => {
-    const s = world();
     assert.equal(relationshipFor(s, 'Roxy', ''), 'Lover');
     assert.equal(relationshipFor(s, 'Roxy', null), 'Lover');
     assert.equal(descriptionFor(s, 'Roxy'), 'Roxy Vance, 26, bartender. Jack\'s on-and-off girlfriend.');
 });
-test('a field left empty for a player is the shared one', () => {
+test('...and the saved side is left where it was', () => {
     const s = world();
-    s.characterWith.Roxy['Eli Vega'] = { relationship: 'Enemy' };
-    assert.equal(relationshipFor(s, 'Roxy', 'Eli Vega'), 'Enemy');
-    assert.equal(descriptionFor(s, 'Roxy', 'Eli Vega'), 'Roxy Vance, 26, bartender. Jack\'s on-and-off girlfriend.');
-    s.characterWith.Roxy['Eli Vega'] = { description: 'Only the notes.' };
-    assert.equal(relationshipFor(s, 'Roxy', 'Eli Vega'), 'Lover');
-    assert.equal(descriptionFor(s, 'Roxy', 'Eli Vega'), 'Only the notes.');
+    relationshipFor(s, 'Roxy', 'Eli Vega'); descriptionFor(s, 'Roxy', 'Eli Vega');
+    assert.deepEqual(s.characterWith.Roxy, { 'Eli Vega': { relationship: 'Enemy', description: 'Roxy Vance, 26, bartender. Knows Eli only as the Minotaur.' } });
 });
 test('names are found whatever their case', () => {
     const s = world();
-    assert.equal(relationshipFor(s, 'roxy', 'eli vega'), 'Enemy');
+    assert.equal(relationshipFor(s, 'roxy', 'eli vega'), 'Lover');
     assert.equal(relationshipFor(s, 'ROXY', 'JACK'), 'Lover');
     assert.deepEqual(viewFor(s, 'roxy', 'ELI VEGA'), s.characterWith.Roxy['Eli Vega']);
 });
@@ -102,7 +91,7 @@ test('what is stored is read safely and never handed out to be changed', () => {
 test('setting a field keeps the other', () => {
     const s = world();
     assert.deepEqual(setView(s, 'Roxy', 'Eli Vega', { relationship: 'Ally' }), { relationship: 'Ally', description: 'Roxy Vance, 26, bartender. Knows Eli only as the Minotaur.' });
-    assert.equal(relationshipFor(s, 'Roxy', 'Eli Vega'), 'Ally');
+    assert.equal(viewFor(s, 'Roxy', 'Eli Vega').relationship, 'Ally');
 });
 test('clearing a field leaves the other; clearing both drops the side and the entry', () => {
     const s = world();
@@ -134,25 +123,6 @@ test('nothing is set for no one', () => {
     assert.deepEqual(Object.keys(s.characterWith.Roxy), ['Eli Vega']);
 });
 
-// ── 4. The Workshop's choices ──
-test('fewer than two user characters and nothing written: no choice to make', () => {
-    assert.deepEqual(withChoices(['Jack'], {}), []);
-    assert.deepEqual(withChoices([], null), []);
-});
-test('two user characters: everyone, then each', () => {
-    assert.deepEqual(withChoices(['Jack', 'Eli Vega'], { 'Eli Vega': { relationship: 'Enemy' } }), [
-        { id: '', label: 'Everyone', written: true, gone: false },
-        { id: 'Jack', label: 'Jack', written: false, gone: false },
-        { id: 'Eli Vega', label: 'Eli Vega', written: true, gone: false },
-    ]);
-});
-test('a side for someone who is no longer a user character can still be reached', () => {
-    const c = withChoices(['Jack'], { 'Old Hand': { description: 'Notes.' } });
-    assert.deepEqual(c.map(x => x.id), ['', 'Jack', 'Old Hand']);
-    assert.equal(c[2].gone, true);
-    assert.equal(c[2].written, true);
-});
-
 // ── 5. A campaign's version of a character carries its own sides ──
 function resetSettings() {
     for (const k of ['characterInjection', 'characterRelationships', 'characterWith', 'npcAvatars', 'npcAvatarsFullRes', 'npcAvatarHistory', 'characterKnives', 'heroPositions', 'generatedPortraits', 'characterVoices', 'characterAppearance', 'characterLoras']) extensionSettings[k] = {};
@@ -176,7 +146,7 @@ test('a version made from another starts with its sides, and then keeps its own'
     assert.deepEqual(extensionSettings.characterWith.Nina, { Jack: { relationship: 'Lover' } }, 'the base sides are back');
     assert.deepEqual(cp.getProfile('nd', 'Nina').with, { Eli: { relationship: 'Enemy' } }, 'the campaign kept its own');
     switchTo('nd');
-    assert.equal(relationshipFor(extensionSettings, 'Nina', 'Eli'), 'Enemy');
+    assert.equal(relationshipFor(extensionSettings, 'Nina', 'Eli'), 'Friend');    // the sides are kept, not read (D246)
     assert.equal(relationshipFor(extensionSettings, 'Nina', 'Jack'), 'Friend');
 });
 test('a character the campaign has no version of keeps one set of sides', () => {
