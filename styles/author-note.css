@@ -1,0 +1,69 @@
+/* ── Saved Author's Notes (src/systems/ui/authorNote.js): the window the Doom button's menu opens, and the same thing
+   in Doom Scroll's side panel. Loaded when either first opens (ensureCss('author-note')). No colour of its own: in
+   Doom Scroll it reads Doom Scroll's (--ds-…), elsewhere the look in force (--ov-…, --rpg-…). ── */
+.dooms-an, #dooms-author-note {
+    --an-bg: var(--ds-surface, var(--ov-panel, #191923));
+    --an-field: var(--ds-field, var(--ov-panel2, rgba(255, 255, 255, 0.05)));
+    --an-line: var(--ds-line, var(--ov-line, rgba(255, 255, 255, 0.14)));
+    --an-text: var(--ds-text, var(--ov-text, var(--rpg-text, #ececf1)));
+    --an-muted: var(--ds-muted, var(--ov-muted, #9a9aa8));
+    --an-accent: var(--ds-accent, var(--ov-accent, var(--rpg-highlight, #e94560)));
+    --an-on-accent: var(--ds-on-accent, var(--ov-on-accent, #fff));
+    --an-danger: var(--ds-danger, #e5484d);
+    --an-r: var(--ds-radius-small, var(--ov-radius-sm, 8px));
+}
+
+/* The window. */
+#dooms-author-note .dooms-an-veil { position: fixed; inset: 0; z-index: 10050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
+#dooms-author-note .dooms-an-card { display: flex; flex-direction: column; width: min(640px, 100%); max-height: calc(100dvh - 32px); background: var(--an-bg); color: var(--an-text); border: 1px solid var(--an-line); border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); text-shadow: none; }
+#dooms-author-note .dooms-an-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--an-line); }
+#dooms-author-note .dooms-an-top h2 { margin: 0; font-size: 1.2em; color: var(--an-text); }
+#dooms-author-note .dooms-an-top h2 i { margin-right: 6px; color: var(--an-accent); }
+#dooms-author-note .dooms-an-x { width: 44px; height: 44px; flex: none; border: 1px solid var(--an-line); border-radius: var(--an-r); background: var(--an-field); color: var(--an-text); font: inherit; cursor: pointer; }
+#dooms-author-note .dooms-an-body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px 18px; }
+@media (max-width: 600px) {
+    #dooms-author-note .dooms-an-veil { padding: 0; }
+    #dooms-author-note .dooms-an-card { width: 100%; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+}
+
+/* In Doom Scroll's side panel the page is the frame. */
+.ds-panel-body.dooms-an-host { padding: 12px; }
+
+/* The note and the saved notes, the same in both. */
+.dooms-an { display: grid; gap: 16px; min-width: 0; color: var(--an-text); text-align: left; }
+.dooms-an .dooms-an-part { display: grid; gap: 8px; min-width: 0; }
+.dooms-an .dooms-an-part + .dooms-an-part { padding-top: 14px; border-top: 1px solid var(--an-line); }
+.dooms-an .dooms-an-head { margin: 0; color: var(--an-accent); font-size: 0.8em; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; }
+.dooms-an .dooms-an-meta, .dooms-an .dooms-an-empty { margin: 0; color: var(--an-muted); font-size: 0.9em; line-height: 1.5; }
+.dooms-an .dooms-an-error { margin: 0; color: var(--an-danger); }
+.dooms-an .dooms-an-field { display: grid; gap: 6px; margin: 0; min-width: 0; }
+.dooms-an .dooms-an-field > span { color: var(--an-muted); font-size: 0.9em; }
+.dooms-an .dooms-an-input { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 10px 12px; font: inherit; font-size: 16px; line-height: 1.45; color: var(--an-text); background: var(--an-field); border: 1px solid var(--an-line); border-radius: var(--an-r); }
+.dooms-an textarea.dooms-an-input { resize: vertical; min-height: 4.5em; }
+.dooms-an .dooms-an-note textarea.dooms-an-input { min-height: 7.5em; }
+.dooms-an .dooms-an-input:focus-visible { outline: 2px solid var(--an-accent); outline-offset: 1px; }
+.dooms-an .dooms-an-check { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; cursor: pointer; }
+.dooms-an .dooms-an-check input { width: 20px; height: 20px; margin: 0; flex: none; }
+.dooms-an .dooms-an-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.dooms-an .dooms-an-btn { min-height: 40px; padding: 0 14px; border-radius: var(--an-r); border: 1px solid var(--an-line); background: var(--an-field); color: var(--an-text); font: inherit; cursor: pointer; }
+.dooms-an .dooms-an-btn.is-small { min-width: 40px; padding: 0 8px; }
+.dooms-an .dooms-an-btn.is-primary { background: var(--an-accent); border-color: var(--an-accent); color: var(--an-on-accent); }
+.dooms-an .dooms-an-btn.is-danger { border-color: var(--an-danger); color: var(--an-danger); }
+.dooms-an .dooms-an-btn:disabled { opacity: 0.45; cursor: default; }
+.dooms-an .dooms-an-btn:not(:disabled):hover { border-color: var(--an-accent); }
+
+/* The saved notes: one card each, its words then its buttons. */
+.dooms-an .dooms-an-presets { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dooms-an .dooms-an-preset { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; min-width: 0; margin: 0; padding: 8px 10px; background: var(--an-field); border: 1px solid var(--an-line); border-radius: var(--an-r); }
+.dooms-an .dooms-an-preset.is-on { border-color: var(--an-accent); }
+.dooms-an .dooms-an-preset.is-editing { display: block; }
+.dooms-an .dooms-an-words { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; }
+.dooms-an .dooms-an-name { color: var(--an-text); font-weight: 650; overflow-wrap: anywhere; }
+.dooms-an .dooms-an-text { color: var(--an-muted); font-size: 0.9em; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.dooms-an .dooms-an-tag { display: inline-block; margin-left: 4px; padding: 0 7px; border: 1px solid var(--an-line); border-radius: 999px; color: var(--an-muted); font-size: 0.75em; font-weight: 500; line-height: 1.6; vertical-align: middle; }
+.dooms-an .dooms-an-tools { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.dooms-an .dooms-an-ask { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.dooms-an .dooms-an-ask > span { flex: 1 1 200px; }
+.dooms-an .dooms-an-form { display: grid; gap: 8px; min-width: 0; margin: 0; }
+.dooms-an .dooms-an-add { display: block; width: 100%; min-height: 44px; margin: 0; padding: 10px; background: none; border: 1px dashed var(--an-line); border-radius: var(--an-r); color: var(--an-muted); font: inherit; cursor: pointer; }
+.dooms-an .dooms-an-add:not(:disabled):hover { color: var(--an-text); border-color: var(--an-accent); }
