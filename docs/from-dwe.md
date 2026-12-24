@@ -29,7 +29,7 @@ became `--ds-`, `data-dwe-` became `data-ds-`, and `#dwe-root` became `#ds-root`
 | `src/systems/doomScroll/noteTags.js` | `src/noteTags.js` | Renamed only. |
 | `src/systems/doomScroll/richHtml.js` | `src/richHtml.js` | Renamed only. |
 | `src/systems/doomScroll/speech.js` | `src/speech.js` | DWE's own note tags (dice, items, quests, scene pictures) left out; `NOTE_TAGS` starts empty for DES's own to join. |
-| `src/systems/doomScroll/cast.js` | `src/cast.js` | No DWE library or Workshop; a character's picture is asked of DES (`pictureOf`, which is DES's expression-aware portrait). |
+| `src/systems/doomScroll/cast.js` | `src/cast.js` | No DWE library or Workshop; a character's picture is asked of DES (`pictureOf`, which is DES's expression-aware portrait). A character may carry other colours (`colors`, from `desLibrary.js`, written for DES), and a line in one of those is theirs. |
 | `src/systems/doomScroll/chapterScreens.js` | `src/chapterScreens.js` | No chapters, crumbs, reading mode or speaker-marking choice; the ⋯ options offer the look and "Show SillyTavern's own chat". |
 | `src/systems/doomScroll/chapterView.js` | `src/chapterView.js` | Drawn for any open SillyTavern chat (no chapters); a finished chapter's reading mode left in place but never used, so the file stays close to DWE's. |
 | `src/systems/doomScroll/stChat.js` | `src/stChat.js` | Renamed only. |

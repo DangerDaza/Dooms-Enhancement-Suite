@@ -42,6 +42,7 @@ import { normalizeLook } from './chapterScreens.js';
 import { resolveThemeCss } from '../ui/themePalettes.js';
 import { makeCastView } from './castView.js';
 import { makeDesKeeper } from './castKeeper.js';
+import { desLibrary } from './desLibrary.js';
 import { makeDesExtras } from './desExtras.js';
 import { makeSidePages, NARROW } from './sidePages.js';
 import { makeGestures, normalizeGesturePrefs } from './gestures.js';
@@ -116,33 +117,17 @@ const keyOf = (name) => String(name ?? '').replace(/\s+/g, ' ').trim().toLowerCa
 
 /**
  * The characters DES knows, in the shape cast.js reads: { characters: [{ id, name, aliases, color, bubble, portrait, pictureOf }] }.
- * DES keeps characters by name, so a character's id here is its name.
+ * DES keeps characters by name, so a character's id here is its name. One character under two spellings is one here (desLibrary.js).
  */
 export function libraryFromDes() {
-    const colors = getActiveCharacterColors() || {};
-    const known = getActiveKnownCharacters() || {};
-    const fills = getActiveBubbleFills() || {};
-    const aliasMap = extensionSettings.characterAliases || {};
-    const users = extensionSettings.userCharacters || {};
-    const names = new Map();    // key → name as DES writes it
-    for (const n of [...Object.keys(known), ...Object.keys(colors), ...Object.keys(aliasMap), ...Object.keys(users)]) {
-        const k = keyOf(n);
-        if (k && !names.has(k)) names.set(k, String(n).trim());
-    }
-    const characters = [];
-    for (const name of names.values()) {
-        const color = colors[name] || (users[name] && users[name].color) || '';
-        characters.push({
-            id: name,
-            name,
-            aliases: Array.isArray(aliasMap[name]) ? aliasMap[name].filter(a => typeof a === 'string') : [],
-            color: /^#[0-9a-f]{6}$/i.test(color) ? color : '',
-            bubble: { fill: !!fills[name] },
-            portrait: '',
-            pictureOf: () => resolvePortrait(name) || '',
-        });
-    }
-    return { characters };
+    return desLibrary({
+        colors: getActiveCharacterColors() || {},
+        known: getActiveKnownCharacters() || {},
+        fills: getActiveBubbleFills() || {},
+        aliases: extensionSettings.characterAliases || {},
+        users: extensionSettings.userCharacters || {},
+        portrait: (name) => resolvePortrait(name) || '',
+    });
 }
 
 /** The player, as cast.js draws their own messages: the active DES user character when there is one, else SillyTavern's persona name. */
@@ -157,7 +142,7 @@ function playersNow(library, ctx) {
 
 /** A short text that changes when anything about the characters that Doom Scroll draws changes. */
 const signatureOf = (library, players) => JSON.stringify([
-    library.characters.map(c => [c.name, c.color, c.bubble.fill, c.aliases.join('|')]),
+    library.characters.map(c => [c.name, c.color, (c.colors || []).join('|'), c.bubble.fill, c.aliases.join('|')]),
     players.map(p => [p.name, p.color, p.portrait]),
 ]);
 
