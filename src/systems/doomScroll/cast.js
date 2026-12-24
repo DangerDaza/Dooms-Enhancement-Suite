@@ -10,7 +10,9 @@
  * A speaker marked only by colour is found among the characters present
  * in the chapter (its players and everyone its text has named): the one
  * whose colour it is. Two present characters with one colour, or a colour
- * nobody has, and the line stays nameless rather than guessed.
+ * nobody has, and the line stays nameless rather than guessed. A character
+ * may have other colours besides their own (`colors`, DES's tracker: see
+ * desLibrary.js); a line in one of those is theirs too.
  *
  * A speaker marked by name and by colour both is found by the name, and a
  * character the Workshop knows keeps their own colour whatever colour the
@@ -143,6 +145,17 @@ export function makeCast(library, players = [], present = []) {
     const here = [...players, ...present.filter(c => !players.some(p => p.id === c.id))];
     const byColor = new Map();
     for (const c of here) byColor.set(colorOf(c), byColor.has(colorOf(c)) ? null : c);
+    // A character's other colours (`colors`: what DES's tracker has also written them in) find them too, but never take a colour that is someone's own
+    const own = new Set(byColor.keys());
+    const others = new Map();
+    for (const c of here) {
+        for (const hex of Array.isArray(c.colors) ? c.colors : []) {
+            const k = String(hex || '').toLowerCase();
+            if (!HEX.test(k) || own.has(k) || k === colorOf(c)) continue;
+            others.set(k, others.has(k) && others.get(k) !== c ? null : c);
+        }
+    }
+    for (const [k, c] of others) byColor.set(k, c);
 
     /** The character a name belongs to, or null. */
     function find(name) {
