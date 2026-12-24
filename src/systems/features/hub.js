@@ -24,6 +24,7 @@ import { saveSettings, saveChatData, getActiveKnownCharacters } from '../../core
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, waitForBackground, backgroundHolder } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
 import { sceneFactsFrom } from '../../utils/questCut.js';
+import { normalizeNotes, noteForNew } from '../../utils/authorNotes.js';
 import {
     BLANK_PACK_ID, seedWorldState, normalizeWorldState, buildGapPrompt, validateGap, applyGap, parseAdvanceReply, recentChanges,
     placeLabel, placeChain, resolvePlace, liveWorldConfig, sameName, normalizePack,
@@ -522,6 +523,8 @@ function defaultBridge() {
             if (!data || typeof data !== 'object' || data.error) return [];    // a card never opened has no chats folder: SillyTavern answers { error: true }
             return (Array.isArray(data) ? data : Object.values(data)).filter(c => c && typeof c === 'object');
         },
+        // SillyTavern's own note for new chats (its Author's Note panel's "Default Author's Note").
+        defaultNote: () => { try { const v = ctx().extensionSettings?.note?.default; return typeof v === 'string' ? v : ''; } catch (e) { return ''; } },
         saveChatFile: async ({ chName, avatar, fileName, header, messages }) => {
             await post('/api/chats/save', { ch_name: chName, file_name: fileName, chat: [header, ...messages], avatar_url: avatar, force: true });
             return true;
@@ -1883,7 +1886,11 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
     const brief = buildBrief({ premise: ownCard ? storyPremiseOf(p.worldId) : '', plot: g.entry.plot || '', world: p.pack.name, sceneNo: n, place: p.place.label, region: p.place.region, date: seeded.facts.date, time: seeded.facts.time, weather: seeded.facts.weather, gapWords: p.gap.words, cast: lines.map(l => l.line), seed: p.seed.text || p.seed.label || '', since: p.since, lastRecap: p.recaps[0] || '', beforeRecap: p.recaps[1] || '', player: p.player[0] || '', note: p.note, style: isStyleLawOn() ? g.entry.style : null, stand: bookOn ? [] : (p.stand || []), threads: bookOn ? [] : (p.threads || []) });
     const mark = hubMark({ world: p.worldId, scene: `s${n}`, title, seed: p.seed, place: p.place, cast, gap: p.gap, startedAt: now, startDate: seeded.facts.date, file: fileName, brief });
     // The brief rides DES's own slot every generation (D120): a chat-completion preset may not send the scenario at all.
-    const header = sceneHeader({ stores: seeded.stores, mark, scenario: '', worldInfo: '', integrity: b.uuid(), persona: b.userAvatar() });
+    // The chapter's Author's Note starts with the saved notes marked Always, after SillyTavern's own default note for
+    // new chats (Dazia, 24 Dec 2026: Always notes go into new chapters). None marked, the chapter is left to SillyTavern.
+    let note = '';
+    try { const presets = normalizeNotes(extensionSettings.authorNotes).presets; if (presets.some(x => x.always)) note = noteForNew(presets, typeof b.defaultNote === 'function' ? b.defaultNote() : ''); } catch (e) { log("the saved Author's Notes could not be read; the chapter starts without them", String(e && e.message || e)); }
+    const header = sceneHeader({ stores: seeded.stores, mark, scenario: '', worldInfo: '', integrity: b.uuid(), persona: b.userAvatar(), note });
     const message = list.length ? openerMessage({ name: card.name, openers: list, chosen: 0, sendDate: b.timestamp(), tracker: seeded.tracker, title }) : null;
     try {
         await b.saveChatFile({ chName: card.name, avatar: card.avatar, fileName, header, messages: message ? [message] : [] });
