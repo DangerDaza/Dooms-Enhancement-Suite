@@ -14,7 +14,7 @@ import {
     HUB_KEYS, HUB_META_KEY, GAPS, OPENERS, MAX_BRIEF, MAX_OPENER_TEXT, MAX_SCENES, RECENT_RECAPS, OLD_RECAP_CHARS,
     defaultHubConfig, hubConfig, gapOf, gapMoves, normalizeHub, normalizeWorldEntry, normalizeScene, normalizeMemory, capScenes, cutText,
     sealStores, takeSnapshot, sealSnapshot, factsFrom, weatherText, seedStores,
-    personLine, buildBrief, buildOpenersPrompt, parseOpenersReply, validateOpeners, openerMessage, sceneTitle,
+    personLine, properName, buildBrief, buildOpenersPrompt, parseOpenersReply, validateOpeners, openerMessage, sceneTitle,
     hubMark, readMark, markEnded, sceneHeader, sceneFileName,
     sceneTranscript, sceneTranscriptPages, sceneTranscriptParts, sceneMenuModel, sceneTail, TAIL, buildOpenersPrompt as openersPromptOf, buildRecapPrompt, parseRecapReply, ledgerOfReply, LEDGER_ADDS, LEDGER_DROPS, sceneCardFields, sceneCardTag, markCardsGone, SCENE_NARRATOR_NAME, lastTrackerFacts, timeReached, presentFromTracker, PRESENT_LINE, isStaleScene, markIsOfFile,
     openSceneOf, asideScenes, openScene, setSceneAside, resumeScene, endSceneRecord, reopenScene, sceneByChat, markChatGone, renameSceneChat, removeGoneScene, reconcileScenesWithChats, lastRecaps,
@@ -174,6 +174,7 @@ console.log('\n§3 the stores seeded for a scene');
 
 console.log('\n§4 the brief');
 {
+    check('a typed name takes the known spelling when only its capitals differ', properName('siffa', ['Rasha', 'Siffa']) === 'Siffa' && properName(' SIFFA ', ['siffa', 'Siffa']) === 'Siffa' && properName('Siffa', ['siffa', 'Siffa']) === 'Siffa' && properName('melios', ['Melis']) === 'melios' && properName('ottla', []) === 'ottla' && properName('', ['x']) === '');
     check('a person\'s line: the description cut short, else the pack\'s line, else the tier', personLine('Old Marit', { description: 'Keeps the Anchor. '.repeat(30) }).length <= 60 + 2 + 200 && personLine('X', { line: 'the harbourmaster' }) === 'X: the harbourmaster' && personLine('Y', { tier: 'heard' }).includes('heard of') && personLine('Z') === 'Z');
     const brief = buildBrief({ world: 'Harbourside', sceneNo: 5, place: 'Customs house', region: 'The Harbour', date: 'Day 13', time: 'morning', weather: '☀️ clear', gapWords: 'the next day', cast: [{ name: 'Captain Reyes', description: 'Runs the customs house.' }, 'Old Marit: keeps the Anchor'], seed: 'A rumour: the cutter will search every hold tonight.', since: ['Day 13 · The cutter moved to the harbour mouth'], lastRecap: 'Jordan met Marit and learned of the ring.', beforeRecap: 'Jordan arrived.', player: 'Jordan', note: 'find the ring' });
     check('the brief in order: head, where and when, who, the seed, since, last time, before that, the wish; closed', brief.startsWith('[SCENE BRIEF: Harbourside, scene 5.') && brief.includes('Where: Customs house (The Harbour).') && brief.includes('When: Day 13, morning; the next day since the last scene.') && brief.includes('Weather: ☀️ clear.') && brief.includes('Who is here: Captain Reyes: Runs the customs house; Old Marit: keeps the Anchor.') && brief.includes('What brought us here: A rumour') && brief.includes('Since last time: Day 13') && brief.includes('Last time: Jordan met Marit') && brief.includes('Before that: Jordan arrived.') && brief.includes('Jordan wants: find the ring') && brief.endsWith(']'), brief);
