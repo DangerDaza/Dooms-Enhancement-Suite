@@ -349,6 +349,24 @@ async function main() {
         await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('vanishes under your coat'), null, { timeout: 10000 });
         bond = await bondOf();
         assert.equal(bond.values.trust, -1, 'and back on the version that has it, it counts again');
+        // The Workshop's Relationships tab: Mara's feelings about each person as sliders; one set by hand is kept at once.
+        await page.evaluate(async (b) => { await (await import(`${b}/core/lazyUI.js`)).ensureSettingsUI(); (await import(`${b}/systems/ui/characterWorkshop.js`)).openCharacterWorkshop('Mara'); }, base);
+        await page.click('#character-workshop-popup .workshop-nav button[data-pane="bonds"]');
+        const card = page.locator(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"]`);
+        await card.waitFor({ timeout: 10000 });
+        assert.match(await card.innerText(), /wary[\s\S]*he hid the ledger from her/);
+        await card.locator('.cw-bond-row[data-feeling="respect"] .cw-bond-slider').evaluate((el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+        await page.waitForSelector(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"] .cw-bond-row.is-hand[data-feeling="respect"]`, { timeout: 5000 });
+        bond = await bondOf();
+        assert.equal(bond.values.respect, 5, 'a feeling set in the Workshop is kept at once');
+        assert.match(await page.locator(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"] .cw-bond-row[data-feeling="respect"] .cw-bond-word`).innerText(), /respect/);
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'relationships-workshop.png') });
+        await page.click(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"] .cw-bond-row[data-feeling="respect"] [data-act="unset"]`);
+        await page.waitForFunction(() => !document.querySelector('#cw-bonds-pane .cw-bond-row.is-hand'), null, { timeout: 5000 });
+        bond = await bondOf();
+        assert.ok(!bond.values.respect, 'and let go again');
+        await page.evaluate(async (b) => (await import(`${b}/systems/ui/characterWorkshop.js`)).closeCharacterWorkshop(), base);
+        console.log('ok  relationships: the Workshop tab sets a feeling by hand and lets it go');
         // off again, and who is here put back as the steps after this one expect (the swipes above loaded each version's own, empty, tracker)
         await page.evaluate(async (b) => {
             const { extensionSettings, lastGeneratedData } = await import(`${b}/core/state.js`);

@@ -29,6 +29,8 @@ export const MAX = 10;
 export const SETTLED = 6;
 export const MAX_NAME = 60;
 export const MAX_REASON = 160;
+/** The sentence that says how a pair stands now (the read-back writes it). */
+export const MAX_NOW = 240;
 /** Changes read from one reply. */
 export const MAX_CHANGES = 8;
 /** Reasons a relationship keeps for showing; the feelings count every one. */
@@ -105,15 +107,19 @@ export const feelingsOn = (cfg) => FEELINGS.filter(f => cfg.feelings[f.id]);
 
 const clampValue = (f, v) => Math.min(MAX, Math.max(f.two ? -MAX : 0, v));
 
-/** A set of feelings made safe: known feelings only, whole or half numbers within range, zeros left out. */
-export function normalizeValues(raw) {
+/**
+ * A set of feelings made safe: known feelings only, whole or half numbers within range.
+ * Zeros are left out unless `zeros` (a feeling set to nothing by hand is still set).
+ */
+export function normalizeValues(raw, { zeros = false } = {}) {
     const out = {};
     if (!isObj(raw)) return out;
     for (const f of FEELINGS) {
+        if (raw[f.id] === undefined || raw[f.id] === null || raw[f.id] === '') continue;
         const n = Number(raw[f.id]);
         if (!Number.isFinite(n)) continue;
         const v = clampValue(f, Math.round(n * 2) / 2);
-        if (v) out[f.id] = v;
+        if (v || zeros) out[f.id] = v;
     }
     return out;
 }
@@ -121,7 +127,11 @@ export function normalizeValues(raw) {
 // ─── Where two people start ─────────────────────────────────────────────
 
 /**
- * The starting points a chat keeps: { [bondKey]: { from, to, values } }.
+ * The starting points a chat keeps: { [bondKey]: { from, to, values, at? } }.
+ * `values` is where each feeling stood; `at[feeling]` is the number of the
+ * newest message that value already takes in (a feeling set by hand part
+ * way through: replies up to there no longer move it, later ones do).
+ * No `at` for a feeling: it is where the pair began, before any reply.
  * Anything malformed is dropped; a start that says nothing is not kept.
  */
 export function normalizeStart(raw) {
@@ -131,9 +141,19 @@ export function normalizeStart(raw) {
         if (!isObj(v)) continue;
         const from = clean(v.from, MAX_NAME), to = clean(v.to, MAX_NAME);
         if (!from || !to || nameKey(from) === nameKey(to)) continue;
-        const values = normalizeValues(v.values);
+        const all = normalizeValues(v.values, { zeros: true });
+        const values = {};
+        const at = {};
+        for (const [id, value] of Object.entries(all)) {
+            const n = isObj(v.at) ? Math.floor(Number(v.at[id])) : NaN;
+            if (Number.isFinite(n) && n >= 0) { values[id] = value; at[id] = n; }
+            else if (value) values[id] = value;
+        }
         if (!Object.keys(values).length) continue;
-        out[bondKey(from, to)] = { from, to, values };
+        const entry = { from, to, values };
+        if (Object.keys(at).length) entry.at = at;
+        if (typeof v.now === 'string' && clean(v.now, MAX_NOW)) { entry.now = clean(v.now, MAX_NOW); const n = Math.floor(Number(v.nowAt)); entry.nowAt = Number.isFinite(n) && n >= 0 ? n : 0; }
+        out[bondKey(from, to)] = entry;
     }
     return out;
 }
@@ -318,13 +338,15 @@ export function computeBonds(replies, { start = {}, cfg }) {
     const bonds = new Map();
     const bondOf = (from, to) => {
         const key = bondKey(from, to);
-        if (!bonds.has(key)) bonds.set(key, { from, to, values: {}, reasons: [] });
+        if (!bonds.has(key)) bonds.set(key, { from, to, values: {}, reasons: [], at: {} });
         return bonds.get(key);
     };
     for (const s of Object.values(start)) {
         const b = bondOf(s.from, s.to);
         for (const f of FEELINGS) if (cfg.feelings[f.id] && s.values[f.id]) b.values[f.id] = clampValue(f, s.values[f.id]);
         b.start = { ...s.values };
+        b.at = { ...(s.at || {}) };
+        if (s.now) { b.now = s.now; b.nowAt = s.nowAt || 0; }
     }
     const list = Array.isArray(replies) ? replies : [];
     list.forEach((reply, n) => {
@@ -337,6 +359,8 @@ export function computeBonds(replies, { start = {}, cfg }) {
                 const f = FEELING.get(d.id);
                 if (!f || !cfg.feelings[f.id]) continue;
                 if (faded) { moved.push({ id: f.id, delta: 0 }); continue; }
+                // Set by hand since: the value kept already takes this reply in.
+                if (b.at && b.at[f.id] !== undefined && reply.index <= b.at[f.id]) { moved.push({ id: f.id, delta: 0, before: true }); continue; }
                 const now = b.values[f.id] || 0;
                 const away = Math.sign(d.delta) === Math.sign(now) && Math.abs(now) >= SETTLED;
                 const step = away && !ch.big ? d.delta / 2 : d.delta;
@@ -371,7 +395,7 @@ export function standingWords(bond, cfg) {
 
 /** Whether there is anything to say of a relationship: a feeling worth a word, or a reason that still counts. */
 export function saysSomething(bond, cfg) {
-    return !!standingWords(bond, cfg) || bond.reasons.some(r => !r.faded);
+    return !!standingWords(bond, cfg) || !!bond.now || bond.reasons.some(r => !r.faded);
 }
 
 const cut = (t, max) => (t.length <= max ? t : `${t.slice(0, Math.max(1, max - 1)).replace(/[\s,;:.\-]+\S*$/, '').trim()}\u2026`);

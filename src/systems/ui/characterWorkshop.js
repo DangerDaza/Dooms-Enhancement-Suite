@@ -568,6 +568,7 @@ function loadVersion(name, isUser, versionId, { fullReset = false, carry = null 
     renderAliases();
     renderVoice();
     renderAttributes();
+    if (bondsPaneModule) openBondsPane();    // the Relationships tab follows the character open
     renderVersionStrip();
     if (fullReset) {
         $modal.find('#cw-knife-input').val('');
@@ -1748,6 +1749,25 @@ async function openVoicePane() {
     renderVoice();
 }
 
+// ─── Relationships tab (src/systems/ui/bondsPane.js, loaded on first open) ──
+
+let bondsPaneModule = null;
+
+/** Draws the Relationships tab for the character open. Not part of the draft: it shows and changes the open chat's own. */
+async function openBondsPane() {
+    if (!bondsPaneModule) {
+        try {
+            bondsPaneModule = await import('./bondsPane.js');
+        } catch (e) {
+            console.error('[DES Workshop] Relationships tab failed to load', e);
+            return;
+        }
+    }
+    if (!draft || !$modal) return;
+    const host = $modal.find('#cw-bonds-pane')[0];
+    if (host) bondsPaneModule.renderBondsPane(host, { name: draft.name, isUser: !!draft.isUser });
+}
+
 // ─── Attributes tab (src/systems/ui/attributesPane.js, loaded on first open) ─
 
 let attributesPaneModule = null;
@@ -2289,6 +2309,7 @@ function bindStaticListeners() {
         activatePane(pane);
         if (pane === 'voice') openVoicePane();
         if (pane === 'attributes') openAttributesPane();
+        if (pane === 'bonds') openBondsPane();
         if (pane === 'expressions') {
             // Lazy-load on first activation per character — re-renders if
             // the user already has it but the character changed.

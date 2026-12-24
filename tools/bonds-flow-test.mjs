@@ -58,6 +58,7 @@ globalThis.cancelAnimationFrame = () => {};
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 
 const chat = globalThis.__DES_CHAT__;
+const meta = globalThis.__DES_CHAT_METADATA__;
 
 const state = await import(`${DES}/src/core/state.js`);
 const { extensionSettings, lastGeneratedData } = state;
@@ -131,6 +132,16 @@ check('the player\'s own feelings are never kept', (() => { chat.push(ai(`y${not
 // a tool's record and the player's own message are not replies
 chat.push({ is_user: true, mes: `z${note('Mara -> Jordan: trust -1 | typed by the player')}`, extra: {} });
 check('a note in the player\'s own message counts for nothing', trust() === 4);
+
+// by hand: a feeling set as of now; what was said before no longer moves it, what comes after does
+check('set by hand', bonds.setBondFeeling('Mara', 'Jordan', 'trust', 8) && trust() === 8, String(trust()));
+check('kept on the chat', meta.dooms_bonds && meta.dooms_bonds.start[bondKey('Mara', 'Jordan')].values.trust === 8 && meta.dooms_bonds.start[bondKey('Mara', 'Jordan')].at.trust === chat.length - 1, JSON.stringify(meta.dooms_bonds));
+check('the Workshop word still fills in the feelings not set', bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).values.affection === 5);
+chat.push(ai(`w${note('Mara -> Jordan: trust -1 | he broke his word')}`));
+check('the story moves it on from there', trust() === 7, String(trust()));
+check('a feeling set to nothing stays nothing', bonds.setBondFeeling('Mara', 'Jordan', 'affection', 0) && !bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).values.affection);
+check('letting go: the story\'s own sum stands again', bonds.clearBondHand('Mara', 'Jordan', 'trust') && trust() === 3 && bonds.clearBondHand('Mara', 'Jordan') && bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).values.affection === 5 && !meta.dooms_bonds.start[bondKey('Mara', 'Jordan')], `${trust()} ${JSON.stringify(meta.dooms_bonds)}`);
+check('nobody with themselves, no unknown feeling', !bonds.setBondFeeling('Mara', 'mara', 'trust', 3) && !bonds.setBondFeeling('Mara', 'Jordan', 'hunger', 3));
 
 extensionSettings.bonds.tellTheAI = false;
 check('"Tell the AI" off: nothing told, changes still asked for', bonds.buildBondsLineForGeneration() === '' && bonds.buildBondsRulesForGeneration() !== '');

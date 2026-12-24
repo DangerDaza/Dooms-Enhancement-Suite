@@ -1871,6 +1871,24 @@
                     <div class="rpg-setting-divider rpg-bonds-sub">Feelings</div>
                     <div class="rpg-setting-row rpg-bonds-sub">
                         <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">How fast feelings move</span>
+                            <span class="rpg-setting-hint">How far one reply can move a feeling, on a scale of ten. Slow: one step, two for a moment that changes everything. Steady: two and three. Fast: three and five.</span>
+                        </div>
+                        <select id="rpg-bonds-pace" class="rpg-accordion-select">
+                            <option value="1">Slow</option>
+                            <option value="2">Steady</option>
+                            <option value="3">Fast</option>
+                        </select>
+                    </div>
+                    <div class="rpg-setting-row rpg-bonds-sub">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">A passing thing fades after</span>
+                            <span class="rpg-setting-hint">Replies after which a reason the AI marked as passing (a snapped word, a moment's irritation) stops counting.</span>
+                        </div>
+                        <input type="number" id="rpg-bonds-fade" class="rpg-accordion-input" min="1" max="500" />
+                    </div>
+                    <div class="rpg-setting-row rpg-bonds-sub">
+                        <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Which feelings are tracked</span>
                             <span class="rpg-setting-hint">A feeling switched off is neither recorded nor told. Attraction starts off.</span>
                         </div>
@@ -4118,6 +4136,7 @@
                     <button type="button" data-pane="knives" title="Knives">&#128298; <span class="cw-tab-label">Knives</span></button>
                     <button type="button" data-pane="attributes" title="Attributes">&#127922; <span class="cw-tab-label">Attributes</span></button>
                     <button type="button" data-pane="voice" title="Voice">&#127908; <span class="cw-tab-label">Voice</span></button>
+                    <button type="button" data-pane="bonds" title="Relationships">&#128149; <span class="cw-tab-label">Relations</span></button>
                 </nav>
                 <div class="workshop-pane-host">
 
@@ -4463,6 +4482,13 @@
                 <section class="rpg-editor-pane" data-pane="attributes">
                     <div class="rpg-editor-section" id="cw-attributes-pane">
                         <h4>&#127922; Attributes <span class="rpg-accordion-badge rpg-beta-badge">Beta</span></h4>
+                    </div>
+                </section>
+
+                <!-- RELATIONSHIPS (rendered by src/systems/ui/bondsPane.js on first open; docs/relationships-plan.md) -->
+                <section class="rpg-editor-pane" data-pane="bonds">
+                    <div class="rpg-editor-section" id="cw-bonds-pane">
+                        <h4>&#128149; Relationships <span class="rpg-accordion-badge rpg-beta-badge">Beta</span></h4>
                     </div>
                 </section>
 

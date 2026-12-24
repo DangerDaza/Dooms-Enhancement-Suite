@@ -17,6 +17,7 @@
  */
 import { getContext } from '../../../../../../extensions.js';
 import { chat, chat_metadata } from '../../../../../../../script.js';
+import { saveChatDebounced } from '../../core/chatSave.js';
 import { extensionSettings, lastGeneratedData, committedTrackerData } from '../../core/state.js';
 import { getActiveKnownCharacters, getActiveRemovedCharacters } from '../../core/persistence.js';
 import { parseTrackerJson } from '../../utils/trackerParse.js';
@@ -24,6 +25,8 @@ import { isOffScene } from '../../utils/offScene.js';
 import { relationshipFor } from '../../utils/characterWith.js';
 import { resolvePersonaName } from './diceRolls.js';
 import {
+    MAX,
+    FEELINGS,
     bondsConfig,
     bondKey,
     normalizeStart,
@@ -153,11 +156,16 @@ function startNow(people) {
     for (const p of people) {
         if (p.player) continue;
         const key = bondKey(p.name, player.name);
-        if (start[key]) continue;
         let word = '';
         try { word = relationshipFor(extensionSettings, p.name, player.name) || ''; } catch (e) { word = ''; }
-        const values = normalizeValues(startFromWord(word));
-        if (Object.keys(values).length) start[key] = { from: p.name, to: player.name, values, word };
+        const seed = normalizeValues(startFromWord(word));
+        if (!Object.keys(seed).length) continue;
+        // What the chat keeps for a feeling wins; the word fills in the others.
+        const had = start[key];
+        if (!had) start[key] = { from: p.name, to: player.name, values: seed };
+        else if (!had.carried) {
+            for (const [id, v] of Object.entries(seed)) if (had.values[id] === undefined) had.values[id] = v;
+        }
     }
     return start;
 }
@@ -238,6 +246,59 @@ export function buildBondsRulesForGeneration() {
     const people = bondsPeople();
     const here = people.filter(p => !p.player && p.here).map(p => p.name);
     return buildBondsRules({ people: here, player: bondsPlayer() || 'the player', cfg });
+}
+
+// ─── By hand ────────────────────────────────────────────────────────────────
+
+function writeStart(change) {
+    const md = metaNow();
+    if (!md) return false;
+    const rec = md[META_KEY] && typeof md[META_KEY] === 'object' ? md[META_KEY] : (md[META_KEY] = {});
+    const start = normalizeStart(rec.start);
+    change(start);
+    rec.v = 1;
+    rec.start = start;
+    try { saveChatDebounced(); } catch (e) { /* no chat open */ }
+    return true;
+}
+
+/**
+ * Sets one feeling of one relationship by hand, as of now: the value is
+ * kept with the number of the newest message, so nothing said up to here
+ * moves it any more and the story goes on from it.
+ * @returns {boolean}
+ */
+export function setBondFeeling(from, to, id, value) {
+    const f = FEELINGS.find(x => x.id === id);
+    if (!f || !from || !to || String(from).toLowerCase() === String(to).toLowerCase()) return false;
+    const want = Math.min(MAX, Math.max(f.two ? -MAX : 0, Math.round(Number(value) || 0)));
+    const at = Math.max(0, chatArray().length - 1);
+    const key = bondKey(from, to);
+    const ok = writeStart((start) => {
+        const entry = start[key] || { from, to, values: {} };
+        entry.values = { ...entry.values, [id]: want };
+        entry.at = { ...(entry.at || {}), [id]: at };
+        start[key] = entry;
+    });
+    if (ok) notifyBondsChanged({ source: 'edit' });
+    return ok;
+}
+
+/** Lets go of what was set by hand for one feeling (or, with no id, for the whole pair): the story's own sum stands again. */
+export function clearBondHand(from, to, id = '') {
+    const key = bondKey(from, to);
+    const ok = writeStart((start) => {
+        const entry = start[key];
+        if (!entry) return;
+        const ids = id ? [id] : Object.keys(entry.at || {});
+        for (const x of ids) {
+            if (entry.at && entry.at[x] !== undefined) { delete entry.at[x]; delete entry.values[x]; }
+        }
+        if (entry.at && !Object.keys(entry.at).length) delete entry.at;
+        if (!Object.keys(entry.values).length && !entry.now) delete start[key];
+    });
+    if (ok) notifyBondsChanged({ source: 'edit' });
+    return ok;
 }
 
 // ─── Events ─────────────────────────────────────────────────────────────────

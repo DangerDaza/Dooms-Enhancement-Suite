@@ -70,6 +70,20 @@ Two slots in the tracker's own message (`refreshDiceInjection`):
 - Settings › Stats › Relationships: the switch (off to start), what the AI is
   told and asked, which feelings.
 
+## By hand (step 2)
+
+The Workshop has a **Relationships** tab for each character: a slider for each
+feeling toward each person, with its word and the story's reasons, someone to
+add, and how the others feel about them (read only). It is not part of the
+Workshop's draft: a relationship belongs to the open chat, so a feeling set
+there is kept at once.
+
+A feeling set by hand is kept as "this value, as of this message"
+(`start[pair].values[feeling]` with `at[feeling]`): replies up to there no
+longer move it, later ones do. Letting go (the round arrow) brings the story's
+own sum back. Settings › Stats › Relationships also sets how fast feelings move
+and when a passing thing fades.
+
 ## Files
 
 | File | What it holds |
@@ -77,6 +91,7 @@ Two slots in the tracker's own message (`refreshDiceInjection`):
 | `src/utils/bonds.js` | Pure: the rules, the feelings and their words, the note and its reading, the adding up, the two prompt texts. |
 | `src/systems/features/bonds.js` | Who is tracked, reading the chat, where pairs started, the slot builders. |
 | `src/systems/ui/shelfPages.js` | `bondsPageHtml`. |
+| `src/systems/ui/bondsPane.js` | The Workshop's Relationships tab. |
 | `tools/bonds-test.mjs`, `tools/bonds-flow-test.mjs` | The checks; `tools/doom-scroll-e2e.mjs` has the step in a real SillyTavern. |
 
 ## Steps
@@ -96,8 +111,8 @@ portrait's emoji still uses it; off until switched on.
 
 ## Known gaps
 
-- With Doom Scroll up on a wide screen there are no side panels, so the page
-  is reached from SillyTavern's own chat (the shelf) until step 2's Workshop tab.
+- With Doom Scroll up on a wide screen there are no side panels: the Workshop's
+  tab is the way to see a character's relationships there.
 - A reply's old notes go out with the chat history, a few dozen tokens each.
 - A group chat's other cards are tracked only when DES's roster knows them.
 - Not yet tried with a real model: whether a given model writes the note

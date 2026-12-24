@@ -525,6 +525,8 @@ function renderBondsSettings() {
     $('#rpg-bonds-tell').prop('checked', cfg.tellTheAI);
     $('#rpg-bonds-changes').prop('checked', cfg.aiChanges);
     $('#rpg-bonds-chips').prop('checked', cfg.chips);
+    $('#rpg-bonds-pace').val(String(cfg.step));
+    $('#rpg-bonds-fade').val(cfg.fadeAfter);
     $('#rpg-bonds-feelings').html(BOND_FEELINGS.map(f => `<label class="rpg-bonds-feeling"><input type="checkbox" data-bond-feeling="${f.id}"${cfg.feelings[f.id] ? ' checked' : ''} /> ${f.label}</label>`).join(''));
 }
 
@@ -2479,6 +2481,20 @@ function bindSettingsUI() {
     });
     $(document).on('change', '#rpg-bonds-tell', function () { getBondsRules().tellTheAI = $(this).prop('checked'); _saveBonds(); });
     $(document).on('change', '#rpg-bonds-changes', function () { getBondsRules().aiChanges = $(this).prop('checked'); _saveBonds(); });
+    $(document).on('change', '#rpg-bonds-pace', function () {
+        const step = Math.min(3, Math.max(1, Math.round(Number($(this).val())) || 1));
+        const b = getBondsRules();
+        b.step = step;
+        b.bigStep = step === 1 ? 2 : step === 2 ? 3 : 5;
+        _saveBonds();
+    });
+    $(document).on('change', '#rpg-bonds-fade', function () {
+        const b = getBondsRules();
+        const n = Math.round(Number($(this).val()));
+        b.fadeAfter = Number.isFinite(n) ? Math.min(500, Math.max(1, n)) : bondsConfig(extensionSettings).fadeAfter;
+        $(this).val(b.fadeAfter);
+        _saveBonds();
+    });
     $(document).on('change', '#rpg-bonds-chips', function () { getBondsRules().chips = $(this).prop('checked'); _saveBonds(); });
     $(document).on('change', '#rpg-bonds-feelings [data-bond-feeling]', function () {
         getBondsRules().feelings[$(this).attr('data-bond-feeling')] = $(this).prop('checked');
