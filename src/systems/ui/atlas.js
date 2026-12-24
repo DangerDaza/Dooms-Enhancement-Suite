@@ -26,6 +26,7 @@ import { sourceProblem } from '../features/imageGen.js';
 import { startTravelCut, getPendingQuestCut, getCompletedQuests, QUESTS_DONE_CHANGED_EVENT } from '../features/questCut.js';
 import { getHooks, isProposing, proposeHooks, takeHook, setHookAside, HOOKS_CHANGED_EVENT } from '../features/questHooks.js';
 import { worldEmptyMessage, statusText, newsHtml, rumoursHtml, hooksHtml, doneHtml, peopleHtml, FEED_LIMITS } from './worldViews.js';
+import { atlasDashHtml, dashClocks } from './atlasDashViews.js';
 import { openFacePopover, closeFacePopover, isFacePopoverOpen } from './worldFace.js';
 import { ATLAS_ID, ATLAS_TABS, openersLabel, openersNote, BUSY_HINT_MS, atlasShellHtml, atlasSideHtml, atlasPlacesHtml, atlasResultsHtml, atlasCardHtml, atlasStartHtml, atlasTrailHtml, atlasSetupHtml, atlasFillHtml, atlasScenesHtml, scenesRefusalText, atlasStartSceneHtml, atlasEndSceneHtml, atlasRoadHtml, roadTimeHours, atlasWorldGenHtml, worldGenFigureHtml, atlasNamesHtml , atlasSceneListHtml, atlasWaysHtml, atlasWorldHooksHtml, atlasCampaignGateHtml, atlasWorldChoiceHtml, sceneSummaryText } from './atlasViews.js';
 import { isCanonOn } from '../features/canon.js';
@@ -66,6 +67,8 @@ let setup = null;         // the set-up in hand (D159): { step, notes, reach, co
 let undoBook = null;      // the book as it was before a set-up was applied, with its world: one Undo, until the Atlas closes
 let startDismissed = '';   // the world whose Start panel was waved away this session
 let brokenPicture = '';   // a world's picture that would not load: the drawn land stands in
+
+let dashPanel = '';        // the dashboard's open panel: 'clocks' or none
 
 function readTab() {
     try { const raw = localStorage.getItem(TAB_KEY); return ATLAS_TABS.some(t => t.id === raw) ? raw : ATLAS_TABS[0].id; } catch (e) { return ATLAS_TABS[0].id; }
@@ -506,6 +509,21 @@ function whyNoStart() {
 }
 
 function tabBody({ state, pack, cfg }) {
+    // The dashboard (D240): the time, what has changed, the chapter being played, and the ways on from there.
+    if (tab === 'home') {
+        const id = hubWorld();
+        const entry = id ? worldEntry(id) : null;
+        let cur = null;
+        try { cur = currentScene(); } catch (e) { cur = null; }
+        const here = !picked && cur && !cur.ended ? { id: cur.mark.scene, number: sceneNumber(cur.mark.scene), title: (cur.scene && cur.scene.title) || '', here: true } : null;
+        const away = !here && between() && source.open ? { id: source.open.id, number: sceneNumber(source.open.id), title: source.open.title || '', here: false } : null;
+        let changes = [];
+        try { changes = state && pack ? recentChanges(state, pack, { limit: 5, spoilerFree: !!cfg.spoilerFree }) : []; } catch (e) { changes = []; }
+        let undo = null;
+        try { const c = picked ? null : canUndoEnd(); if (c && c.ok) undo = { number: sceneNumber(c.scene) }; } catch (e) { undo = null; }
+        const story = view.stories && view.stories.length > 1 ? (view.stories.find(x => x.id === id) || { name: '' }).name : '';
+        return atlasDashHtml({ facts: sceneFacts(), changes, clocks: dashClocks(pack, state), open: here || away, chapters: entry ? entry.scenes.length : null, places: model ? model.markers.length : 0, start: { ok: startPlan.ok, number: startPlan.number, why: startPlan.ok ? '' : whyNoStart() }, undo, read: !id && adoptHere(), story, canAdvance: !between(), advancing: isAdvancing(), world: (pack && pack.name) || '', panel: dashPanel });
+    }
     // Every line of News and Rumours and every face of People is a way into a scene while one can be started (D193).
     if (tab === 'people') return atlasWaysHtml({ kind: 'person', on: startPlan.ok, number: startPlan.number, body: peopleHtml({ state, pack, portraits: portraitOf, present: between() ? [] : presentNamesFromTracker(), sceneText: sceneFacts().location || '' }) });
     if (tab === 'news') return atlasWaysHtml({ kind: 'news', on: startPlan.ok, number: startPlan.number, body: newsHtml({ state, pack, cfg, feed: feedLimit }) });
@@ -2059,6 +2077,7 @@ function build() {
             if (act === 'party') { if (!(model && model.partyId && showAnywhere(model.partyId))) { result = 'The party is nowhere on a map yet.'; render(); } return; }
             if (act === 'layer') { setLayer(this.getAttribute('data-id') || ''); return; }
             if (act === 'enter') { ev.stopPropagation(); enter(this.getAttribute('data-id') || ''); return; }
+            if (act === 'dash-clocks') { dashPanel = dashPanel === 'clocks' ? '' : 'clocks'; render(); return; }
             if (act === 'tab') { closeFacePopover(); deleting = ''; const next = this.getAttribute('data-tab') || ''; if (next !== tab) { tab = ATLAS_TABS.some(t => t.id === next) ? next : ATLAS_TABS[0].id; keep(TAB_KEY, tab); render(); } return; }
             if (act === 'kind') { const k = this.getAttribute('data-kind') || ''; setHidden(hidden.includes(k) ? hidden.filter(x => x !== k) : [...hidden, k]); return; }
             if (act === 'kinds-on') { setHidden([]); return; }
@@ -2545,7 +2564,8 @@ export async function openAtlas({ place = '', name = '', worldId = '', tab: open
     campaignError = '';
     opening = '';
     followWait = null;
-    if (openTab && ATLAS_TABS.some(t => t.id === openTab)) tab = openTab;    // not remembered: the tab asked for this once
+    tab = openTab && ATLAS_TABS.some(t => t.id === openTab) ? openTab : 'home';    // the dashboard (D240), unless a tab was asked for this once
+    dashPanel = '';
     try { recordCurrentScene(); } catch (e) { /* the map stays as it is */ }    // the place the chat stands in, if no reply recorded it
     // A world asked for by name is shown whatever the campaign, with a word when it is not the campaign's (D213); so is the
     // chat in front when it is a scene and the Atlas was opened to end it.

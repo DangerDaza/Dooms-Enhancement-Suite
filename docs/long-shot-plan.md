@@ -2641,3 +2641,13 @@ world, a campaign with stories not moved, a story moved with its book; and
 D239: each way in, what it changes, and refusals);
 `tools/atlas-join-browser-test.mjs` (every step at desk and phone size, Back
 where it belongs). SillyTavern itself was not run.
+
+## 79. The world's dashboard (2026-12-24, D240)
+
+**D240.** The Atlas opens on a dashboard, the first tab ("Home"), as Dazia drew it on 2026-12-23: the current time and weather, what has changed in the world, and the ways to the full map, the list of chapters and the clocks. On top of that it keeps what the sidebar already offered, so nothing is lost: a bar for the chapter being played (End chapter here, Go to it when it is open in another chat), Start chapter (which reads the chat first when it has not been read yet), Undo the End, and one step in under "More": People, World news, Rumours, Hooks, Move the world on now and World setup.
+
+- `src/systems/ui/atlasDashViews.js` is pure: `atlasDashHtml(d)` and `dashClocks(pack, state)`. Every button carries a `data-act` the Atlas already answers; the one new act is `dash-clocks`, which folds the clocks open under their button.
+- `ATLAS_TABS` gains `home` first. `openAtlas` lands on it unless a tab was asked for; the tab is no longer remembered across opens.
+- The Chapters tile shows only once the world has chapters to list.
+- Guesses, not yet confirmed by Dazia: the dashboard being a tab of the Atlas's sidebar and not a screen of its own, and which things sit under "More".
+- Tests: `tools/atlas-dash-test.mjs`, and the phone-size checks in `tools/atlas-browser-test.mjs`.

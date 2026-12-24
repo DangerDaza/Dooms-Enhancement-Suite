@@ -54,6 +54,7 @@ ${FA ? '<link rel="stylesheet" href="/__fa/css/all.min.css">' : ''}<link rel="st
 <body>
 <script type="module">
 import { ATLAS_ID, atlasShellHtml, atlasSideHtml, atlasCampaignGateHtml, atlasWorldChoiceHtml, atlasPlacesHtml, atlasResultsHtml, atlasCardHtml, atlasStartHtml, atlasTrailHtml, atlasSetupHtml, atlasFillHtml, atlasScenesHtml, scenesRefusalText, atlasStartSceneHtml, atlasEndSceneHtml, atlasStripHtml, atlasRoadHtml, roadTimeHours, roadTimeParts, atlasWorldGenHtml, atlasNamesHtml , atlasSceneListHtml, atlasWaysHtml, atlasWorldHooksHtml } from '/src/systems/ui/atlasViews.js';
+import { atlasDashHtml } from '/src/systems/ui/atlasDashViews.js';
 import { newsHtml, rumoursHtml, peopleHtml } from '/src/systems/ui/worldViews.js';
 import * as S from '/src/utils/atlasSetup.js';
 import * as W from '/src/utils/atlasWorld.js';
@@ -192,7 +193,7 @@ window.__endScene = (o) => { const panel = root.querySelector('.dooms-atlas-setu
 window.__strip = (o) => { let el = document.getElementById('dooms-scene-strip'); if (!el) { document.body.insertAdjacentHTML('afterbegin', '<div id="dooms-scene-strip" class="dooms-scene-strip" style="position:fixed;left:0;top:0;width:900px;z-index:99999"></div>'); el = document.getElementById('dooms-scene-strip'); } el.innerHTML = o ? atlasStripHtml(o) : ''; if (!o) el.remove(); return true; };
 // The sidebar with another tab's body, a world picker, the Scenes tab (D193, D194): the controller's own lines, here.
 window.__side = (o) => { root.querySelector('.dooms-atlas-side').innerHTML = atlasSideHtml({ name: pack.name, facts: { date: '14th of Frostfall', time: 'Dusk', location: 'Saltport, the quay', weather: 'Sea fog' }, ...o }); return true; };
-window.__V = { atlasSceneListHtml, atlasWaysHtml, atlasWorldHooksHtml, atlasCampaignGateHtml, atlasWorldChoiceHtml, newsHtml, rumoursHtml, peopleHtml };
+window.__V = { atlasDashHtml, atlasSceneListHtml, atlasWaysHtml, atlasWorldHooksHtml, atlasCampaignGateHtml, atlasWorldChoiceHtml, newsHtml, rumoursHtml, peopleHtml };
 window.__state = () => state;
 window.__lw = { normalizePack, seedWorldState };
 window.__sceneStart = (o) => { const panel = root.querySelector('.dooms-atlas-setup'); panel.hidden = false; panel.innerHTML = atlasStartSceneHtml(o); return true; };
@@ -1732,10 +1733,10 @@ console.log('\n§5k the scenes of a world in the Atlas: the list, the ways in, t
     // The Scenes tab.
     await page.evaluate(() => window.__side({ tab: 'places', body: '' }));
     let sd = await side();
-    check('a world not played as scenes has five tabs and no Scenes', same(sd.tabs, ['places*', 'people', 'news', 'rumours', 'hooks']));
+    check('a world not played as scenes has the dashboard and five tabs, and no Scenes', same(sd.tabs, ['home', 'places*', 'people', 'news', 'rumours', 'hooks']));
     await page.evaluate((sc) => window.__side({ tab: 'scenes', scenesTab: true, body: window.__V.atlasSceneListHtml({ scenes: sc, plan: { ok: false, reason: 'scene-open' }, why: 'Scene 5 (Fog on the quay) is open: end it or set it aside first.', front: 's5' }) }), scenes);
     sd = await side();
-    check('a world played as scenes has a sixth tab, Scenes, and all six fit the sidebar', same(sd.tabs, ['places', 'people', 'news', 'rumours', 'hooks', 'scenes*']) && sd.tabsFit && sd.fits);
+    check('a world played as scenes has one more tab, Scenes, and all seven fit the sidebar', same(sd.tabs, ['home', 'places', 'people', 'news', 'rumours', 'hooks', 'scenes*']) && sd.tabsFit && sd.fits);
     check('the list: the scene being played first, then the one set aside, then the ended ones newest first', same(sd.rows.map(r => r.id), ['s5', 's4', 's3', 's2', 's1']));
     const row = (id) => sd.rows.find(r => r.id === id);
     check('the scene in front is being played: it is ended or set aside from here', same(row('s5').tags, ['being played', 'reopened']) && same(row('s5').acts, ['sc-end', 'sc-aside', 'sc-delete']) && /is-open/.test(row('s5').cls) && /is-front/.test(row('s5').cls) && row('s5').meta === 'Saltport, the quay · Kiyoha · from 14th of Frostfall');
@@ -2225,10 +2226,30 @@ console.log('\n§8 nothing shows through the Atlas, and a phone (D196: the owner
     });
     check('a phone: the window is the screen, and the sidebar is all of it', same([ph.atlas.left, ph.atlas.top, ph.atlas.w, ph.atlas.h], [0, 0, 412, 800]) && same([ph.side.left, ph.side.top, ph.side.w, ph.side.h], [0, 0, 412, 800]) && !ph.sideOverflow, JSON.stringify([ph.atlas, ph.side]));
     check('its head has Map and Close, each a finger wide, clear of the world\'s name', same(ph.tools.map(t => t[0]), ['fold', 'close']) && ph.tools.every(t => t[1].w >= 40 && t[1].h >= 40 && t[1].right <= 412 && t[1].top >= 0) && ph.title.right <= ph.tools[0][1].left, JSON.stringify([ph.tools, ph.title]));
-    check('the head, the tabs, the tab\'s own list and the foot share the height, the list scrolling between them: nothing lies on anything else', ph.head.bottom <= ph.body.top && ph.body.bottom <= ph.foot.top + 1 && ph.foot.bottom <= 800 && ph.body.h >= 250 && ph.tabs === 6 && ph.tabsFit, JSON.stringify([ph.head, ph.body, ph.foot]));
+    check('the head, the tabs, the tab\'s own list and the foot share the height, the list scrolling between them: nothing lies on anything else', ph.head.bottom <= ph.body.top && ph.body.bottom <= ph.foot.top + 1 && ph.foot.bottom <= 800 && ph.body.h >= 250 && ph.tabs === 7 && ph.tabsFit, JSON.stringify([ph.head, ph.body, ph.foot]));
     check('the foot\'s buttons are on the screen and a finger tall', ph.footActs.length >= 3 && ph.footActs.every(b => b.left >= 0 && b.right <= 412 && b.bottom <= 800 && b.h >= 40), JSON.stringify(ph.footActs));
     check('nothing of the map is drawn on top of the sidebar: not its markers, not its tools', ph.overMarker && ph.overTool);
     await shot('9a-phone-sidebar');
+
+    // The dashboard (D240) on a phone: every button a finger tall, nothing past the edge.
+    {
+        const draw = (panel) => page.evaluate((panel) => window.__side({ tab: 'home', scenesTab: true, body: window.__V.atlasDashHtml({ facts: { date: '14th of Frostfall', time: 'Dusk', location: 'Saltport, the quay', weather: 'Sea fog' }, changes: [{ text: 'The harbour chain was raised against the fog-ships.', gameDate: '13th of Frostfall' }, { text: 'Grain doubled in price.' }], clocks: [{ label: 'The siege of Saltport', value: 3, max: 6 }, { label: 'Plague in the low quarter', value: 1, max: 4 }], open: { id: 's5', number: '5', title: 'Fog on the quay', here: true }, chapters: 5, places: 15, start: { ok: false }, undo: { number: 4 }, canAdvance: false, world: 'The Eld', panel }) }), panel);
+        await draw('');
+        const dash = await page.evaluate(() => {
+            const el = document.querySelector('.dooms-atlas-body .dooms-dash');
+            if (!el) return null;
+            const body = document.querySelector('.dooms-atlas-body');
+            return { acts: [...el.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return [b.getAttribute('data-act'), Math.round(r.height), Math.round(r.left), Math.round(r.right), b.scrollWidth <= b.clientWidth + 1]; }), wide: body.scrollWidth > body.clientWidth + 1, active: (document.querySelector('.dooms-atlas-tab.is-active') || { getAttribute: () => '' }).getAttribute('data-tab') };
+        });
+        check('the dashboard is the first tab, and draws', !!dash && dash.active === 'home' && dash.acts.length >= 9, JSON.stringify(dash));
+        check('its buttons are a finger tall, inside the screen, their words whole', !!dash && !dash.wide && dash.acts.every(a => a[1] >= 40 && a[2] >= 0 && a[3] <= 412 && a[4]), JSON.stringify(dash && dash.acts));
+        await shot('9a2-phone-dashboard');
+        await draw('clocks');
+        const cl = await page.evaluate(() => { const p = document.querySelector('.dooms-dash .dooms-dash-panel'); const body = document.querySelector('.dooms-atlas-body'); return p ? { rows: p.querySelectorAll('.dooms-dash-clock').length, wide: body.scrollWidth > body.clientWidth + 1 } : null; });
+        check('the clocks open under their button, each with its bar, inside the screen', !!cl && cl.rows === 2 && !cl.wide, JSON.stringify(cl));
+        await shot('9a3-phone-dashboard-clocks');
+        await page.evaluate(() => window.__side({ tab: 'places', body: '' }));
+    }
 
     // The map on a phone: the sidebar put away, every tool on the screen at any width.
     for (const width of [412, 360, 320]) {

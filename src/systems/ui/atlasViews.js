@@ -19,6 +19,7 @@ export const ATLAS_ID = 'dooms-atlas';
 
 /** The sidebar's tabs, in order. */
 export const ATLAS_TABS = Object.freeze([
+    { id: 'home', label: 'Home', icon: 'fa-gauge' },    // what the Atlas opens on (D240)
     { id: 'places', label: 'Places', icon: 'fa-location-dot' },
     { id: 'people', label: 'People', icon: 'fa-users' },
     { id: 'news', label: 'News', icon: 'fa-newspaper' },
