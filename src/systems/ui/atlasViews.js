@@ -1520,19 +1520,21 @@ export function atlasWorldChoiceHtml({ campaign = null, current = null, worlds =
     const off = busy ? ' disabled' : '';
     const rows = list.map(w => {
         const here = !!current && w.id === current.id;
-        const where = here ? `${e(c.name)}'s world now`
-            : w.campaign && w.campaign !== c.id ? `${e(w.campaignName || 'Another campaign')}'s world now: using it here leaves ${e(w.campaignName || 'that campaign')} without one`
-            : 'in no campaign';
+        // A world holds many campaigns (D238): using it here takes it from nobody.
+        const others = (Array.isArray(w.campaigns) ? w.campaigns : (w.campaign ? [{ id: w.campaign, name: w.campaignName }] : [])).filter(x => x && x.id !== c.id).map(x => x.name || 'another campaign');
+        const where = here ? `${e(c.name)} is in it now`
+            : others.length ? `${e(others.join(', '))} ${others.length > 1 ? 'are' : 'is'} in it too, and ${others.length > 1 ? 'stay' : 'stays'}`
+            : 'no campaign in it yet';
         return `<li class="dooms-atlas-gate-row${here ? ' is-current' : ''}">
                 <div class="dooms-atlas-gate-what"><strong>${e(w.name || w.id)}</strong><span>${w.stories > 1 ? `${w.stories} stories, ` : ''}${scenesWord(w.scenes)} · ${where}</span></div>
                 ${here ? '<span class="dooms-atlas-gate-tag">In use</span>' : `<button type="button" class="dooms-atlas-btn" data-act="world-use" data-id="${attr(w.id)}"${off}>Use this world</button>`}
             </li>`;
     }).join('');
     return `<section class="dooms-atlas-gate" aria-label="${attr(current ? `Change ${c.name}'s world` : `${c.name} has no world yet`)}">
-            <h3>${current ? `Change ${e(c.name)}'s world` : `${e(c.name)} has no world yet`}</h3>
+            <h3>${current ? `Move ${e(c.name)} to another world` : `${e(c.name)} is in no world yet`}</h3>
             <p>${current
-        ? `${e(c.name)} is attached to <strong>${e(current.name)}</strong>. Pick the world it should have: ${e(current.name)} keeps its chapters and its memory, and is in no campaign afterwards.`
-        : `A campaign has one world: its map, its people, its chapters and what they remember. Give ${e(c.name)} one.`}</p>
+        ? `${e(c.name)} is a campaign in <strong>${e(current.name)}</strong>. Pick the world it should be in instead. ${e(current.name)} and the other campaigns in it stay as they are.`
+        : `A campaign sits in one world and shares it with the other campaigns there. The map and the places are the world's; the stories, the chapters and what they remember are the campaign's own. Put ${e(c.name)} in one.`}</p>
             <div class="dooms-atlas-gate-actions">
                 <button type="button" class="dooms-atlas-btn${current ? '' : ' is-primary'}" data-act="world-make" title="An empty world of your own named ${attr(c.name)}. It begins with its first chapter."${off}><i class="fa-solid fa-earth-europe" aria-hidden="true"></i> <span>Make a new world for ${e(c.name)}</span></button>
                 ${adopt && !current ? `<button type="button" class="dooms-atlas-btn" data-act="scenes" title="Play this chat as chapters: its story so far is where ${attr(c.name)}'s world begins"${off}><i class="fa-solid fa-clapperboard" aria-hidden="true"></i> <span>Begin it from this chat</span></button>` : ''}
@@ -1541,7 +1543,7 @@ export function atlasWorldChoiceHtml({ campaign = null, current = null, worlds =
             ${error ? `<p class="dooms-atlas-gate-error" role="alert">${e(error)}</p>` : ''}
             ${busy ? '<p class="dooms-atlas-gate-busy" role="status"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Working…</p>' : ''}
             ${!current && chat ? `<p class="dooms-atlas-gate-foot"><button type="button" class="dooms-atlas-link" data-act="front-show" title="The chat in front as it stands: its own map, people and news"${off}>Show this chat's map for now</button></p>` : ''}
-            ${current ? `<p class="dooms-atlas-gate-foot"><button type="button" class="dooms-atlas-btn" data-act="world-keep"${off}>Keep ${e(current.name)}</button> <button type="button" class="dooms-atlas-link" data-act="world-detach" title="${attr(c.name)} is left with no world; ${attr(current.name)} keeps its chapters and its memory"${off}>Leave ${e(c.name)} without a world</button></p>` : ''}
+            ${current ? `<p class="dooms-atlas-gate-foot"><button type="button" class="dooms-atlas-btn" data-act="world-keep"${off}>Keep ${e(current.name)}</button> <button type="button" class="dooms-atlas-link" data-act="world-detach" title="${attr(c.name)} is in no world afterwards; ${attr(current.name)} stays as it is"${off}>Take ${e(c.name)} out of ${e(current.name)}</button></p>` : ''}
         </section>`;
 }
 
