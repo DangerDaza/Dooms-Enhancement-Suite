@@ -1519,7 +1519,7 @@ function syncWrapRow() {
     const inRecord = !!text && text === String(setup.wrapIn || '').trim();
     const $p = $(`${root()} .dooms-atlas-setup`);
     $p.find('[data-act="end-rewrap"]').prop('disabled', !text || inRecord || endRunning());
-    $p.find('.dooms-atlas-end-wrap-note').text(inRecord ? 'The record below was written with it.' : 'Not in the record yet: End chapter writes it in first.');
+    $p.find('.dooms-atlas-end-wrap-note').text(inRecord ? 'The record below was written with it.' : 'Not in the record yet: ending the chapter writes it in first.');
 }
 
 /**
@@ -2534,7 +2534,7 @@ function build() {
         if (!setup || !setup.start || setup.step !== 'form') return;
         const n = setOpenersWanted(openersCount($(this).val()));
         setup = { ...setup, count: n };
-        $(`${root()} .dooms-atlas-scene-write-label`).text(openersLabel(n));
+        $(`${root()} .is-start-form [data-act="scene-write"]`).attr('title', `${openersLabel(n)}, then you pick the one the chapter opens with`);
         $(`${root()} .dooms-atlas-scene-howmany`).text(openersNote(n));
         syncOpenersWarn();
     });
@@ -2549,7 +2549,7 @@ function build() {
         if (!setup || !setup.start || setup.step !== 'pick') return;
         syncOpenersWarn();
     });
-    $(document).on('change input', `${root()} .dooms-atlas-scene-details input, ${root()} .dooms-atlas-scene-details select`, function () { if (!$(this).hasClass('dooms-atlas-scene-where')) sceneDetailsChanged(); });
+    $(document).on('change input', `${root()} .dooms-atlas-scene-fields input, ${root()} .dooms-atlas-scene-fields select`, function () { if (!$(this).hasClass('dooms-atlas-scene-where')) sceneDetailsChanged(); });
     // How it ended (D219) and what happens next, on the End sheet: kept as they are typed, the sheet not drawn again.
     $(document).on('input', `${root()} .dooms-atlas-end-wrap`, function () { if (!setup || !setup.end) return; setup = { ...setup, wrap: String($(this).val() || '') }; syncWrapRow(); });
     $(document).on('input', `${root()} .dooms-atlas-end-next`, function () { if (setup && setup.end) setup = { ...setup, next: String($(this).val() || '') }; });
