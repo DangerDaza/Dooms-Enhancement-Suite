@@ -14,7 +14,7 @@ const e = (s) => escapeHtml(String(s ?? ''));
 const attr = (s) => e(s).replace(/"/g, '&quot;');
 
 /** The steps, by id. */
-export const JOIN_STEPS = ['ask', 'how', 'worlds', 'camp', 'pick-camp', 'books', 'done', 'fresh', 'alt-world', 'alt-camp', 'alt-name', 'alt-og', 'ready'];
+export const JOIN_STEPS = ['ask', 'how', 'worlds', 'camp', 'pick-camp', 'world-books', 'books', 'done', 'fresh', 'alt-world', 'alt-camp', 'alt-name', 'alt-og', 'ready'];
 
 /** The emblems a campaign can carry (Font Awesome, which DES already loads). */
 export const JOIN_EMBLEMS = ['crown', 'dragon', 'skull', 'wine-glass', 'moon', 'shield-halved', 'khanda', 'dungeon', 'feather', 'fire', 'gem', 'hat-wizard'];
@@ -31,7 +31,7 @@ export function joinState() {
         at: 'ask', hist: [],
         world: null,                                                            // { id, name }: the world picked
         fresh: { name: '', desc: '', icon: 'earth-europe', chars: [], info: false },
-        camp: { name: '', emblem: 'crown', colour: JOIN_COLOURS[0], desc: '', books: '' },
+        camp: { name: '', emblem: 'crown', colour: JOIN_COLOURS[0], desc: '', books: '', picks: [] },    // picks: the world's own lorebooks ticked for it (D242)
         used: null,                                                             // { id, name }: a campaign already in the world, picked in place of a new one
         alt: { camp: null, name: '' },                                          // the campaign an alternate story joins, and the story's name
         busy: false, error: '',
@@ -104,6 +104,15 @@ ${errorLine(s)}${acts(back(off), btn('camp-next', 'Next', { primary: true, icon:
         return `<h2>Campaigns already in ${e(world ? world.name : '')}</h2><p class="dooms-join-muted">This chat joins the campaign you pick.</p>
 <div class="dooms-join-rows">${(world ? world.campaigns : []).map(c => `<button type="button" class="dooms-join-row" data-join="use-camp" data-id="${attr(c.id)}"><i class="fa-solid fa-flag" aria-hidden="true"></i><span>${e(c.name)}</span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>`).join('')}</div>
 ${errorLine(s)}${acts(back(off), btn('go:camp', 'Make a new one instead', { off }))}`;
+    case 'world-books': {
+        // The world's own lorebooks (D242): every campaign in the world may use them, and each ticks the ones it does.
+        const offered = world && Array.isArray(world.books) ? world.books : [];
+        const picks = Array.isArray(s.camp.picks) ? s.camp.picks : [];
+        return `<h2>Which of ${e(world ? world.name : 'the world')}'s lorebooks does this campaign use?</h2><p class="dooms-join-muted">These belong to the world, so every campaign in it can pick from them. The ones you tick switch on whenever ${e(s.camp.name || 'this campaign')} is the active campaign. You can change this later from the Atlas.</p>
+<div class="dooms-join-chips">${offered.map(n => `<button type="button" class="dooms-join-chip${picks.includes(n) ? ' is-on' : ''}" data-join="wbook" data-id="${attr(n)}" aria-pressed="${picks.includes(n)}"${off ? ' disabled' : ''}>${e(n)}</button>`).join('')}</div>
+<p class="dooms-join-muted">${picks.length} of ${offered.length} ticked.</p>
+${errorLine(s)}${acts(btn('wbooks-next', 'Next', { primary: true, icon: 'chevron-right', off }), btn('wbooks-all', picks.length === offered.length ? 'Untick all' : 'Tick all', { off }), back(off))}`;
+    }
     case 'books': {
         const books = Array.isArray(data.books) ? data.books : [];
         return `<h2>Attach the lorebooks that are on now?</h2><p>Do you want to attach all lorebooks currently active to this campaign?</p>
@@ -127,7 +136,7 @@ ${errorLine(s)}${acts(back(off), btn('fresh-next', 'Next: the campaign', { prima
     case 'done': {
         const name = s.used ? s.used.name : s.camp.name;
         return `<div class="dooms-join-mark"><i class="fa-solid fa-${attr(s.used ? 'flag' : s.camp.emblem)}" aria-hidden="true"></i></div><h2>${e(name || 'The campaign')} is a campaign in ${e(world ? world.name : s.fresh.name)}</h2>
-<p>${s.used ? 'This chat is part of it now.' : 'This chat is its first story.'} ${s.camp.books === 'yes' ? 'The lorebooks are attached and switch on whenever it is the active campaign.' : s.camp.books === 'no' ? 'No lorebooks are attached yet.' : ''}</p>${acts(btn('go:ready', 'Next', { primary: true, icon: 'chevron-right' }))}`;
+<p>${s.used ? 'This chat is part of it now.' : 'This chat is its first story.'} ${s.camp.books === 'yes' ? 'The lorebooks are attached and switch on whenever it is the active campaign.' : s.camp.books === 'no' ? (!s.used && Array.isArray(s.camp.picks) && s.camp.picks.length ? `It uses ${s.camp.picks.length} of the world's lorebooks.` : 'No lorebooks are attached yet.') : ''}</p>${acts(btn('go:ready', 'Next', { primary: true, icon: 'chevron-right' }))}`;
     }
     case 'alt-world': {
         const going = worlds.filter(w => w.campaigns.length);

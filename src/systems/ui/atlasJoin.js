@@ -79,7 +79,7 @@ async function finish(plan, then) {
 
 function campaignPlan() {
     const c = J.camp;
-    return { name: c.name, emblem: c.emblem, colour: c.colour, desc: c.desc, books: c.books === 'yes' };
+    return { name: c.name, emblem: c.emblem, colour: c.colour, desc: c.desc, books: c.books === 'yes', picks: J.world ? [...(c.picks || [])] : [] };
 }
 
 async function describe(kind) {
@@ -124,8 +124,14 @@ function onClick(ev) {
         const n = J.camp.name.trim();
         if (!n) return set({ ...J, error: 'Give the campaign a name first.' });
         if (campaignNames().some(x => sameName(x, n))) return set({ ...J, error: WHY.taken });
-        return set(goTo({ ...J, used: null }, 'books'));
+        // A world that has lorebooks of its own offers them first (D242); a new world has none yet.
+        const w = J.world ? worlds.find(x => x.id === J.world.id) : null;
+        const offered = w && Array.isArray(w.books) ? w.books : [];
+        return set(goTo({ ...J, used: null, camp: { ...J.camp, picks: (J.camp.picks || []).filter(n => offered.includes(n)) } }, offered.length ? 'world-books' : 'books'));
     }
+    if (act === 'wbook') { const on = J.camp.picks.includes(id); return set({ ...J, camp: { ...J.camp, picks: on ? J.camp.picks.filter(n => n !== id) : [...J.camp.picks, id] } }); }
+    if (act === 'wbooks-all') { const w = J.world ? worlds.find(x => x.id === J.world.id) : null; const offered = w && Array.isArray(w.books) ? w.books : []; return set({ ...J, camp: { ...J.camp, picks: J.camp.picks.length === offered.length ? [] : [...offered] } }); }
+    if (act === 'wbooks-next') return set(goTo(J, 'books'));
     if (act === 'books:yes' || act === 'books:no') {
         J = { ...J, camp: { ...J.camp, books: act === 'books:yes' ? 'yes' : 'no' } };
         const world = J.world ? { id: J.world.id } : { fresh: { name: J.fresh.name, description: J.fresh.desc, icon: J.fresh.icon, cast: J.fresh.chars } };

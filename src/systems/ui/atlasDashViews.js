@@ -29,7 +29,8 @@ export function dashClocks(pack, state) {
  * @param {{ facts?: object, changes?: { text: string, gameDate?: string }[], clocks?: { label: string, value: number, max: number }[],
  *   open?: { id: string, number: string|number, title?: string, here: boolean }|null, chapters?: number|null (null: the world has no chapters to list yet, so no way to them), places?: number,
  *   start?: { ok: boolean, number?: number, why?: string }, undo?: { number: string|number }|null, read?: boolean, story?: string,
- *   canAdvance?: boolean, advancing?: boolean, world?: string, panel?: string }} d
+ *   canAdvance?: boolean, advancing?: boolean, world?: string, panel?: string,
+ *   books?: { campaign: string, list: { name: string, on: boolean }[], onNow: number, busy?: boolean }|null }} d
  */
 export function atlasDashHtml(d = {}) {
     const f = d.facts || {};
@@ -46,6 +47,14 @@ export function atlasDashHtml(d = {}) {
     const panel = d.panel === 'clocks'
         ? `<div class="dooms-dash-panel"><h3>Clocks</h3>${clocks.length ? clocks.map(c => `<div class="dooms-dash-clock"><span>${e(c.label)}</span><span class="dooms-dash-segs" aria-label="${c.value} of ${c.max}">${Array.from({ length: c.max }, (_, i) => `<i class="${i < c.value ? 'is-on' : ''}"></i>`).join('')}</span><small>${c.value}/${c.max}</small></div>`).join('') : '<p class="dooms-dash-muted">This world has no clocks yet. Add them under World setup.</p>'}</div>`
         : '';
+    // The world's lorebooks (D242): the world's list, and the ones the campaign in front uses, ticked.
+    const bk = d.books || null;
+    const bookPanel = d.panel === 'books' && bk
+        ? `<div class="dooms-dash-panel"><h3>${e(d.world || 'This world')}'s lorebooks</h3>
+        <p class="dooms-dash-muted">These belong to the world: every campaign in it can pick from them. ${bk.campaign ? `Ticked ones switch on whenever ${e(bk.campaign)} is the active campaign.` : 'Pick a campaign to tick the ones it uses.'}</p>
+        ${bk.list.length ? `<ul class="dooms-dash-books">${bk.list.map(b => `<li><button type="button" class="dooms-dash-book${b.on ? ' is-on' : ''}" data-act="dash-book" data-name="${attr(b.name)}" aria-pressed="${!!b.on}"${bk.campaign && !bk.busy ? '' : ' disabled'}><i class="fa-solid ${b.on ? 'fa-square-check' : 'fa-square'}" aria-hidden="true"></i> <span>${e(b.name)}</span></button><button type="button" class="dooms-dash-book-drop" data-act="dash-book-drop" data-name="${attr(b.name)}" title="Take it off the world's list. The lorebook itself is kept, and a campaign that uses it keeps it." aria-label="Take ${attr(b.name)} off the world's list"${bk.busy ? ' disabled' : ''}><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></li>`).join('')}</ul>` : '<p class="dooms-dash-muted">The world has no lorebooks of its own yet.</p>'}
+        <div class="dooms-dash-acts">${btn('dash-books-add', `Add the lorebooks that are on now (${Number(bk.onNow) || 0})`, { icon: 'fa-plus', off: !bk.onNow || !!bk.busy, title: 'Puts every lorebook switched on right now on the world\'s list. Nothing is switched on or off.' })}</div></div>`
+        : '';
     const big = `<div class="dooms-dash-big">
         ${d.chapters == null ? '' : `<button type="button" class="dooms-dash-tilebtn" data-act="tab" data-tab="scenes"><i class="fa-solid fa-book" aria-hidden="true"></i><b>Chapters</b><span>${Number(d.chapters) || 0} so far</span></button>`}
         <button type="button" class="dooms-dash-tilebtn" data-act="tab" data-tab="places"><i class="fa-solid fa-map-location-dot" aria-hidden="true"></i><b>Map</b><span>${Number(d.places) || 0} places</span></button>
@@ -61,7 +70,8 @@ export function atlasDashHtml(d = {}) {
         ${btn('tab', 'Rumours', { icon: 'fa-comments', extra: ' data-tab="rumours"' })}
         ${btn('tab', 'Hooks', { icon: 'fa-signs-post', extra: ' data-tab="hooks"' })}
         ${btn('advance', d.advancing ? 'Advancing…' : 'Move the world on now', { icon: 'fa-forward', off: !d.canAdvance || d.advancing, title: 'The people, the clocks and the news move on, without playing a chapter' })}
+        ${btn('dash-books', 'World lorebooks', { icon: 'fa-book-atlas', extra: ` aria-expanded="${d.panel === 'books'}"`, title: 'The lorebooks every campaign in this world can pick from' })}
         ${btn('edit', 'World setup', { icon: 'fa-pen', title: `Places, clocks, cast and the generated ground of ${d.world || 'this world'}: shared by every campaign in it` })}
     </div>`;
-    return `<div class="dooms-dash">${bar}<div class="dooms-dash-tiles">${now}${changed}</div>${big}${panel}${startRow}${undo}<h3 class="dooms-dash-h">More</h3>${more}</div>`;
+    return `<div class="dooms-dash">${bar}<div class="dooms-dash-tiles">${now}${changed}</div>${big}${panel}${startRow}${undo}<h3 class="dooms-dash-h">More</h3>${more}${bookPanel}</div>`;
 }

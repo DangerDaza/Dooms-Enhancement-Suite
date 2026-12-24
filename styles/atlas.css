@@ -812,3 +812,10 @@ button.dooms-atlas-group-head:hover, button.dooms-atlas-group-head:focus-visible
 .dooms-dash-segs i { width: 9px; height: 12px; border-radius: 2px; border: 1px solid var(--atlas-line); }
 .dooms-dash-segs i.is-on { background: var(--atlas-accent2); border-color: var(--atlas-accent2); }
 .dooms-dash-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.dooms-dash-books { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dooms-dash-books li { display: flex; gap: 4px; align-items: stretch; }
+.dooms-dash-book { flex: 1 1 auto; min-width: 0; min-height: 40px; appearance: none; font: inherit; font-size: 0.86em; text-align: left; cursor: pointer; background: var(--atlas-panel2); color: var(--atlas-text); border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); padding: 6px 10px; display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+.dooms-dash-book.is-on { border-color: var(--atlas-accent); }
+.dooms-dash-book.is-on i { color: var(--atlas-accent); }
+.dooms-dash-book:disabled, .dooms-dash-book-drop:disabled { opacity: 0.6; cursor: default; }
+.dooms-dash-book-drop { flex: 0 0 40px; min-height: 40px; appearance: none; font: inherit; cursor: pointer; background: none; color: var(--atlas-muted); border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); }

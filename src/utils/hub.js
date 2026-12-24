@@ -371,11 +371,21 @@ export function normalizeWorldEntry(raw) {
     return capScenes(e);
 }
 
+/** Lorebook names as kept in a list: strings, trimmed, each once, in the order given (D242). */
+export function cleanBookNames(list) {
+    const out = [];
+    for (const v of Array.isArray(list) ? list : []) { const n = String(v == null ? '' : v).trim().slice(0, 200); if (n && !out.includes(n)) out.push(n); if (out.length >= 500) break; }
+    return out;
+}
+
 /** extensionSettings.hub made safe: the rules and every world's entry. */
 export function normalizeHub(raw) {
     const r = isObj(raw) ? raw : {};
     const out = { v: 1, ...hubConfig({ hub: r }), worlds: {}, maps: {}, news: {}, campaigns: {}, campaignsCarried: r.campaignsCarried === 1 ? 1 : 0 };
     // A world's icon (D239), by the world's id: picked when the world was made.
+    // A world's lorebooks (D242): the books every campaign in the world may pick from. Names only; nothing is switched on by being here.
+    out.books = {};
+    if (isObj(r.books)) for (const [id, v] of Object.entries(r.books)) { const k = clean(id, 60); const list = cleanBookNames(v); if (k && list.length) out.books[k] = list; }
     out.icons = {};
     if (isObj(r.icons)) for (const [id, v] of Object.entries(r.icons)) { const k = clean(id, 60); const i = clean(v, 40); if (k && /^[a-z0-9-]+$/.test(i)) out.icons[k] = i; }
     // The world each campaign sits in (D238), by the campaign's id: a world holds many campaigns, a campaign sits in one world.

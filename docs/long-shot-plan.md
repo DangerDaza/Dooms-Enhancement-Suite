@@ -2666,3 +2666,13 @@ What keeps its name, on purpose:
 ## 81. Tried in a real SillyTavern (2026-12-24)
 
 `tools/atlas-real-st.mjs` runs D238 to D241 in a real SillyTavern 1.19.1 on a hub shaped like a real player's from before the carry-over. It found one thing, now fixed: with a new campaign added to a world that already had one, the Atlas showed the neighbour campaign's story (its open chapter, its chapter list) because the story to show was still chosen from every story in the world. Shown for a campaign, a world's stories are now that campaign's own (`campaignView` in `src/systems/ui/atlas.js`), and where the story in front is still another campaign's (the campaign has none there yet and its chat is not open), the dashboard offers none of that story's chapters and says where the campaign's first chapter starts. The Map tile counts the places waiting to be placed too.
+
+## 82. A world's lorebooks (2026-12-24, D242)
+
+**D242.** Dazia, 2026-12-24, on the lorebooks that belong to a world and not to one campaign in it: "avalible to pick from". A world keeps a list of lorebooks (`hub.books[pack]`, names only). Being on the list switches nothing on. Each campaign in the world takes up the ones it uses, and a book taken up is filed with the campaign in the Lore Library, so it is switched on and off with the campaign's other books.
+
+- `src/systems/features/hub.js`: `worldBooks`, `setWorldBooks`, `addWorldBooks`, `campaignBookPicks`, `setCampaignBook` (which refuses a book the world does not list). `cleanBookNames` in `src/utils/hub.js`.
+- The walk-through (D239) gains a step, `world-books`, between the campaign and "the lorebooks that are on now", shown only for a world that has a list: tick the ones the new campaign uses.
+- The dashboard (D240) gains "World lorebooks" under More: the world's list with a tick for the campaign in front, a way to take a book off the list (the book and any campaign that uses it are left alone), and "Add the lorebooks that are on now".
+- Not done here, and only on Dazia's word: putting the 37 books of the old Lore Library campaign "The Eld" on The Eld's list (`setWorldBooks('hask', …)`), and what becomes of that campaign.
+- Tests: `tools/hub-flow-test.mjs`, `tools/atlas-dash-test.mjs`, and in a real SillyTavern `tools/atlas-real-st.mjs` (a book ticked is on in SillyTavern's own list).

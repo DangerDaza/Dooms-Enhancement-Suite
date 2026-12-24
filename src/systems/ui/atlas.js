@@ -31,7 +31,7 @@ import { openFacePopover, closeFacePopover, isFacePopoverOpen } from './worldFac
 import { ATLAS_ID, ATLAS_TABS, openersLabel, openersNote, BUSY_HINT_MS, atlasShellHtml, atlasSideHtml, atlasPlacesHtml, atlasResultsHtml, atlasCardHtml, atlasStartHtml, atlasTrailHtml, atlasSetupHtml, atlasFillHtml, atlasScenesHtml, scenesRefusalText, atlasStartSceneHtml, atlasEndSceneHtml, atlasRoadHtml, roadTimeHours, atlasWorldGenHtml, worldGenFigureHtml, atlasNamesHtml , atlasSceneListHtml, atlasWaysHtml, atlasWorldHooksHtml, atlasCampaignGateHtml, atlasWorldChoiceHtml, sceneSummaryText } from './atlasViews.js';
 import { isCanonOn } from '../features/canon.js';
 import { isVoicesEnabled, getEngine, getEngineIfLoaded, unlockVoicesAudio } from '../voices/voiceBoot.js';
-import { campaignStories, campaignOfWorld, lastScenePresent, sceneAway, deletePlan, scenesPlan, prepareAdopt, commitAdopt, adoptReach, stopAdopt, adoptPaused, dropAdoptRead, readAdoptLedger, isScene, isHubOn, atlasSource, setWorldBook, openSceneChat, HUB_CHANGED_EVENT, sceneStartPlan, prepareScene, commitScene, pendingStart, askOpenersAgain, cancelStart, stopStartWait, openersWanted, setOpenersWanted, openerLengthWanted, setOpenerLengthWanted, openersWarning, currentScene, prepareEnd, commitEnd, continueScene, canUndoEnd, undoEnd, startPlanFor, worldSource, worldEntry, worldNews, setNewsShared, removeWorldNews, campaignNow, campaignsDecide, campaignList, worldOfCampaign, worldsWithCampaigns, worldStories, lastStory, storyInFront, worldMap, setWorldMap, attachWorld, makeCampaignWorld, switchCampaign, makeCampaign, refreshScenes, setSceneAside, resumeScene, removeGoneScene, deleteScene, hubHooks, isHooksBusy, proposeHubHooks, setHubHookAside, chatNeedsJoin } from '../features/hub.js';
+import { campaignStories, campaignOfWorld, worldBooks, setWorldBooks, addWorldBooks, campaignBookPicks, setCampaignBook, activeBookNames, lastScenePresent, sceneAway, deletePlan, scenesPlan, prepareAdopt, commitAdopt, adoptReach, stopAdopt, adoptPaused, dropAdoptRead, readAdoptLedger, isScene, isHubOn, atlasSource, setWorldBook, openSceneChat, HUB_CHANGED_EVENT, sceneStartPlan, prepareScene, commitScene, pendingStart, askOpenersAgain, cancelStart, stopStartWait, openersWanted, setOpenersWanted, openerLengthWanted, setOpenerLengthWanted, openersWarning, currentScene, prepareEnd, commitEnd, continueScene, canUndoEnd, undoEnd, startPlanFor, worldSource, worldEntry, worldNews, setNewsShared, removeWorldNews, campaignNow, campaignsDecide, campaignList, worldOfCampaign, worldsWithCampaigns, worldStories, lastStory, storyInFront, worldMap, setWorldMap, attachWorld, makeCampaignWorld, switchCampaign, makeCampaign, refreshScenes, setSceneAside, resumeScene, removeGoneScene, deleteScene, hubHooks, isHooksBusy, proposeHubHooks, setHubHookAside, chatNeedsJoin } from '../features/hub.js';
 import { describeStartResult, describeEndResult, describeDeleteResult, gapOf, hubConfig, packOf, readDirection, describeDirection, openersCount, openerLength, startStepWords, elapsedWords, MAX_NOTE } from '../../utils/hub.js';
 
 const MOVE_KEY = 'dooms-atlas-moving';
@@ -68,7 +68,9 @@ let undoBook = null;      // the book as it was before a set-up was applied, wit
 let startDismissed = '';   // the world whose Start panel was waved away this session
 let brokenPicture = '';   // a world's picture that would not load: the drawn land stands in
 
-let dashPanel = '';        // the dashboard's open panel: 'clocks' or none
+let dashPanel = '';        // the dashboard's open panel: 'clocks', 'books' or none
+let dashOnNow = [];        // the lorebooks switched on now, read when the books panel opens (D242)
+let dashBooksBusy = false;
 
 function readTab() {
     try { const raw = localStorage.getItem(TAB_KEY); return ATLAS_TABS.some(t => t.id === raw) ? raw : ATLAS_TABS[0].id; } catch (e) { return ATLAS_TABS[0].id; }
@@ -514,6 +516,22 @@ function whyNoStart() {
     return describeStartResult(startPlan);
 }
 
+/** The campaign whose ticks the dashboard's lorebooks show (D242): the active one when it sits in the world shown, else none. */
+function dashCampaign(pack) {
+    try { return pack && view.on && view.campaign && view.world === pack.id ? view.campaign : null; } catch (e) { return null; }
+}
+
+/** The world's lorebooks for the dashboard (D242). */
+function dashBooks(pack) {
+    if (!pack) return null;
+    try {
+        const c = dashCampaign(pack);
+        const list = c ? campaignBookPicks(c.id).books : worldBooks(pack.id).map(name => ({ name, on: false }));
+        const listed = new Set(list.map(b => b.name));
+        return { campaign: c ? c.name : '', list, onNow: dashOnNow.filter(n => !listed.has(n)).length, busy: dashBooksBusy };
+    } catch (e) { return null; }
+}
+
 function tabBody({ state, pack, cfg }) {
     // The dashboard (D240): the time, what has changed, the chapter being played, and the ways on from there.
     if (tab === 'home') {
@@ -533,7 +551,7 @@ function tabBody({ state, pack, cfg }) {
         let undo = null;
         try { const c = picked || other ? null : canUndoEnd(); if (c && c.ok) undo = { number: sceneNumber(c.scene) }; } catch (e) { undo = null; }
         const story = view.stories && view.stories.length > 1 ? (view.stories.find(x => x.id === id) || { name: '' }).name : '';
-        return atlasDashHtml({ facts: sceneFacts(), changes, clocks: dashClocks(pack, state), open: here || away, chapters: entry ? entry.scenes.length : null, places: model ? model.markers.length + (Array.isArray(model.tray) ? model.tray.length : 0) : 0, start: other ? { ok: false, why: `${view.campaign.name} has no story here yet. Open the chat it is played in and press Atlas: its first chapter starts from there.` } : { ok: startPlan.ok, number: startPlan.number, why: startPlan.ok ? '' : whyNoStart() }, undo, read: !other && !id && adoptHere(), story, canAdvance: !between(), advancing: isAdvancing(), world: (pack && pack.name) || '', panel: dashPanel });
+        return atlasDashHtml({ facts: sceneFacts(), changes, clocks: dashClocks(pack, state), open: here || away, chapters: entry ? entry.scenes.length : null, places: model ? model.markers.length + (Array.isArray(model.tray) ? model.tray.length : 0) : 0, start: other ? { ok: false, why: `${view.campaign.name} has no story here yet. Open the chat it is played in and press Atlas: its first chapter starts from there.` } : { ok: startPlan.ok, number: startPlan.number, why: startPlan.ok ? '' : whyNoStart() }, undo, read: !other && !id && adoptHere(), story, canAdvance: !between(), advancing: isAdvancing(), world: (pack && pack.name) || '', panel: dashPanel, books: dashBooks(pack) });
     }
     // Every line of News and Rumours and every face of People is a way into a scene while one can be started (D193).
     if (tab === 'people') return atlasWaysHtml({ kind: 'person', on: startPlan.ok, number: startPlan.number, body: peopleHtml({ state, pack, portraits: portraitOf, present: between() ? [] : presentNamesFromTracker(), sceneText: sceneFacts().location || '' }) });
@@ -2088,6 +2106,26 @@ function build() {
             if (act === 'party') { if (!(model && model.partyId && showAnywhere(model.partyId))) { result = 'The party is nowhere on a map yet.'; render(); } return; }
             if (act === 'layer') { setLayer(this.getAttribute('data-id') || ''); return; }
             if (act === 'enter') { ev.stopPropagation(); enter(this.getAttribute('data-id') || ''); return; }
+            if (act === 'dash-books') {
+                dashPanel = dashPanel === 'books' ? '' : 'books';
+                render();
+                if (dashPanel === 'books') { try { const el = document.querySelector(`${root()} .dooms-dash-panel`); if (el) el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* it is there to scroll to */ } }
+                if (dashPanel === 'books') activeBookNames().then(n => { dashOnNow = Array.isArray(n) ? n : []; if (dashPanel === 'books') render(); }).catch(() => {});
+                return;
+            }
+            if (act === 'dash-book' || act === 'dash-book-drop' || act === 'dash-books-add') {
+                const p = thePack();
+                const name = this.getAttribute('data-name') || '';
+                if (!p || dashBooksBusy) return;
+                if (act === 'dash-book-drop') { setWorldBooks(p.id, worldBooks(p.id).filter(n => n !== name)); render(); return; }
+                if (act === 'dash-books-add') { addWorldBooks(p.id, dashOnNow); render(); return; }
+                const c = dashCampaign(p);
+                if (!c) return;
+                const on = this.getAttribute('aria-pressed') !== 'true';
+                dashBooksBusy = true; render();
+                setCampaignBook(c.id, name, on).then(r => { if (!r.ok) result = 'That lorebook could not be changed for the campaign.'; }).catch(() => {}).then(() => { dashBooksBusy = false; render(); });
+                return;
+            }
             if (act === 'dash-clocks') { dashPanel = dashPanel === 'clocks' ? '' : 'clocks'; render(); return; }
             if (act === 'tab') { closeFacePopover(); deleting = ''; const next = this.getAttribute('data-tab') || ''; if (next !== tab) { tab = ATLAS_TABS.some(t => t.id === next) ? next : ATLAS_TABS[0].id; keep(TAB_KEY, tab); render(); } return; }
             if (act === 'kind') { const k = this.getAttribute('data-kind') || ''; setHidden(hidden.includes(k) ? hidden.filter(x => x !== k) : [...hidden, k]); return; }

@@ -40,7 +40,7 @@ import {
     readConflicts, mergeConflicts, normalizeConflicts, MAX_WRAP, MAX_NOTE, MAX_CAST, MAX_LINE, readPlot, MAX_PLOT,
     openersCount, untouchedLore, loreSample, freshCount, asksForLore, openerLength, replyWarning, wordCount,
     ownWorlds, campaignWorldId, campaignsOf, activeCampaignOf, worldsByCampaign, loreLibraryOn, carryCampaigns, storyCampaignOf, campaignsInWorld, campaignStoryIds,
-    packOf, entryUntouched, storyIdsOf, heldBackBooks, storyBookBase, nextStoryId, storyOfChat, lastStoryOf, storiesOf, storyPlayedAt,
+    cleanBookNames, packOf, entryUntouched, storyIdsOf, heldBackBooks, storyBookBase, nextStoryId, storyOfChat, lastStoryOf, storiesOf, storyPlayedAt,
 } from '../../utils/hub.js';
 import { normalizeBook, bookIsEmpty } from '../../utils/atlas.js';
 import { narratorTexts, countStyle, applyStyle } from '../../utils/styleLaw.js';
@@ -2803,7 +2803,7 @@ export function chatNeedsJoin() {
 /** Every world of the player's for the walk-through: its campaigns, stories and chapters. */
 export function joinWorlds() {
     store();
-    return worldsByCampaign(extensionSettings).map(w => ({ id: w.id, name: w.name, campaigns: w.campaigns, stories: w.stories, scenes: w.scenes }));
+    return worldsByCampaign(extensionSettings).map(w => ({ id: w.id, name: w.name, campaigns: w.campaigns, stories: w.stories, scenes: w.scenes, books: worldBooks(w.id) }));
 }
 
 /** A campaign's stories by name, the first (the OG) first. */
@@ -2812,6 +2812,61 @@ export function campaignStoryNames(campaignId) {
     if (!ids.length) return [];
     const all = worldStories(packOf(ids[0]));
     return ids.map(id => (all.find(x => x.id === id) || { name: id }).name);
+}
+
+// ─── A world's lorebooks (D242) ──────────────────────────────────────────
+
+/** The lorebooks a world offers to its campaigns (D242): names, in the order they were added. */
+export function worldBooks(packId) {
+    const list = store().books[packOf(String(packId || ''))];
+    return Array.isArray(list) ? [...list] : [];
+}
+
+/** The world's list set to `names` (D242). Nothing is switched on or off, and no campaign's own books change. */
+export function setWorldBooks(packId, names) {
+    const pack = packOf(String(packId || ''));
+    if (!pack) return { ok: false, reason: 'no-world' };
+    const hub = store();
+    const list = cleanBookNames(names);
+    if (list.length) hub.books[pack] = list; else delete hub.books[pack];
+    saveStore({ source: 'books' });
+    return { ok: true, reason: '', books: list };
+}
+
+/** `names` added to the world's list, after the ones there (D242). */
+export function addWorldBooks(packId, names) {
+    return setWorldBooks(packId, [...worldBooks(packId), ...cleanBookNames(names)]);
+}
+
+/** The world's lorebooks as a campaign in it has them (D242): each with whether the campaign uses it. */
+export function campaignBookPicks(campaignId) {
+    const id = String(campaignId || '');
+    const lb = extensionSettings.lorebook;
+    const rec = id && lb && lb.campaigns ? lb.campaigns[id] : null;
+    const world = id ? campaignWorldId(extensionSettings, id) : '';
+    const mine = new Set(rec && Array.isArray(rec.books) ? rec.books : []);
+    return { campaign: rec ? { id, name: String(rec.name || '') } : null, world, books: worldBooks(world).map(name => ({ name, on: mine.has(name) })) };
+}
+
+/**
+ * One of the world's lorebooks taken up or put down by a campaign in that
+ * world (D242): filed with the campaign, so the Lore Library switches it on
+ * and off with the campaign's other books. The book itself is not changed,
+ * and stays on the world's list either way.
+ */
+export async function setCampaignBook(campaignId, name, on) {
+    const id = String(campaignId || '');
+    const book = String(name || '').trim();
+    const lb = extensionSettings.lorebook;
+    if (!id || !lb || !lb.campaigns || !lb.campaigns[id]) return { ok: false, reason: 'no-campaign' };
+    const world = campaignWorldId(extensionSettings, id);
+    if (!book || !worldBooks(world).includes(book)) return { ok: false, reason: 'no-book' };
+    try {
+        const api = books();
+        if (on) await api.file(id, book); else await api.unfile(id, book);
+        notify({ source: 'books' });
+        return { ok: true, reason: '' };
+    } catch (e) { return { ok: false, reason: 'error', error: String(e && e.message || e) }; }
 }
 
 let bookLister = null;
@@ -2885,6 +2940,8 @@ export async function joinChat(plan = {}) {
     } else {
         let books = [];
         if (c.books) { try { books = [...new Set((await activeBookNames()).map(String).filter(Boolean))]; } catch (e) { books = []; } }
+        // The world's own lorebooks the campaign was given (D242): only ones the world lists.
+        if (Array.isArray(c.picks) && c.picks.length) { const offered = new Set(worldBooks(worldId)); books = [...new Set([...c.picks.map(String).filter(n => offered.has(n)), ...books])]; }
         const made = await makeCampaign(c.name, { worldId });
         if (!made.ok) return { ok: false, reason: made.reason, error: made.error || '' };
         campaignId = made.id;

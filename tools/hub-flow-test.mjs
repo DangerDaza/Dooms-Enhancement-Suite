@@ -2664,6 +2664,30 @@ console.log('\n§31 the campaign decides the world: one campaign, one world, att
     check('a campaign of another world is refused for an alternate story', (await hub.joinChat({ world: { id: 'alpha-2' }, campaign: { id: 'cC' } })).reason === 'other-world' && lw.getWorldState().pack === 'blank');
     hub.__setActiveBooks(null);
 
+
+    // A world's lorebooks (D242): the world keeps a list, and each campaign in it takes up the ones it uses.
+    {
+        const before = JSON.stringify(lb.campaigns.cA.books);
+        check('a world starts with no lorebooks of its own', same(hub.worldBooks('alpha'), []) && same(hub.campaignBookPicks('cA').books, []));
+        const set = hub.setWorldBooks('alpha~2', ['ELD - Nero', ' ELD - Mara ', 'ELD - Nero', '', 7]);
+        check('the list is the world\'s, whichever of its stories it is set from: names, trimmed, each once', set.ok && same(hub.worldBooks('alpha'), ['ELD - Nero', 'ELD - Mara', '7']) && same(hub.joinWorlds().find(w => w.id === 'alpha').books, ['ELD - Nero', 'ELD - Mara', '7']));
+        check('listing them switches nothing on and changes no campaign\'s books', JSON.stringify(lb.campaigns.cA.books) === before && hub.campaignBookPicks('cA').books.every(b => b.on === false) && hub.campaignBookPicks('cA').world === 'alpha');
+        const took = await hub.setCampaignBook('cA', 'ELD - Nero', true);
+        check('a campaign in the world takes one up: it is filed with the campaign, and only that campaign', took.ok && lb.campaigns.cA.books.includes('ELD - Nero') && !lb.campaigns.cC.books.includes('ELD - Nero') && same(hub.campaignBookPicks('cA').books.map(b => [b.name, b.on]), [['ELD - Nero', true], ['ELD - Mara', false], ['7', false]]) && hub.campaignBookPicks('cC').books.every(b => !b.on));
+        check('a book the world does not list, or a campaign that is not there, is refused', (await hub.setCampaignBook('cA', 'Somebody else\'s', true)).reason === 'no-book' && (await hub.setCampaignBook('nobody', 'ELD - Nero', true)).reason === 'no-campaign' && (await hub.setCampaignBook('cB', 'ELD - Nero', true)).reason === 'no-book');
+        const put = await hub.setCampaignBook('cA', 'ELD - Nero', false);
+        check('and puts it down again: out of the campaign\'s books, still on the world\'s list', put.ok && !lb.campaigns.cA.books.includes('ELD - Nero') && hub.worldBooks('alpha').includes('ELD - Nero'));
+        hub.addWorldBooks('alpha', ['ELD - Mara', 'ELD - Tobin']);
+        check('more are added after the ones there, none twice', same(hub.worldBooks('alpha'), ['ELD - Nero', 'ELD - Mara', '7', 'ELD - Tobin']));
+        lw.__setNewChatWorld(null);
+        await onTeller('Wanderer - with the world\'s books');
+        hub.__setActiveBooks(() => []);
+        const j = await hub.joinChat({ world: { id: 'alpha' }, campaign: { name: 'Sigma', books: false, picks: ['ELD - Tobin', 'Not the world\'s'] } });
+        check('a campaign made in the world from the walk-through starts with the ones ticked, and only ones the world lists', j.ok && same(lb.campaigns[j.campaignId].books.filter(n => /^ELD|^Not/.test(n)), ['ELD - Tobin']), JSON.stringify(j.ok ? lb.campaigns[j.campaignId].books : j));
+        hub.setWorldBooks('alpha', []);
+        check('emptied, the world has no list, and the campaign keeps what it took', same(hub.worldBooks('alpha'), []) && lb.campaigns[j.campaignId].books.includes('ELD - Tobin'));
+    }
+
     // Tidy.
     lw.__setNewChatWorld(() => (extensionSettings.liveWorld && extensionSettings.liveWorld.pack) || '');
     hub.__setCampaignApi(null);

@@ -41,7 +41,7 @@ const hub = { v: 1, worlds: {
   'night-city-escrow': { campaign: NC, card: 'n.png', memory: mem(1795092977342), scenes: [sc('s0', 'ended', 0, 1794847107249), sc('s1', 'ended', 1795026594667, 1795092977342), sc('s2', 'open', 1795130271799, 0)] },
   'night-city-escrow~2': { campaign: '', card: 'n.png', memory: mem(1796109602664), scenes: [sc('s0', 'ended', 0, 1795638827022), sc('s1', 'ended', 1, 2), sc('s2', 'ended', 3, 4), sc('s3', 'open', 1796113334402, 0)] },
   'hask~2': { campaign: '', card: 'n.png', memory: mem(1796841787045), scenes: [sc('s0', 'ended', 0, 1796841787045), sc('s1', 'open', 1796859274180, 0)] },
-}, maps: {}, news: {} };
+}, maps: {}, news: {}, books: { hask: ['ELD - Nero', 'ELD - Mara'] } };
 const pack = (id, name) => ({ id, name, places: [{ id: `${id}-centre`, label: `${name} centre` }, { id: `${id}-edge`, label: `${name} edge` }], clocks: [{ id: 'pressure', label: 'The pressure', start: 2, max: 6, stages: [] }], cast: [] });
 const camp = (id, name) => ({ id, name, icon: 'fa-book', color: '#e94560', books: [] });
 
@@ -90,6 +90,8 @@ try {
   // a chat that is in no world
   await page.evaluate(async () => { const c = SillyTavern.getContext(); const fd = new FormData(); fd.append('ch_name', 'Miros narrator'); fd.append('first_mes', 'The harbour of Miros is loud.'); fd.append('description', 'A narrator.'); fd.append('avatar', new Blob([], { type: 'image/png' }), ''); await fetch('/api/characters/create', { method: 'POST', headers: { 'X-CSRF-Token': c.getRequestHeaders()['X-CSRF-Token'] }, body: fd }); await c.getCharacters(); await c.selectCharacterById(c.characters.findIndex(x => x.name === 'Miros narrator')); });
   await page.waitForFunction(() => SillyTavern.getContext().chat.length > 0); await sleep(1500);
+  // the world's lorebooks are real books of SillyTavern's
+  await page.evaluate(async () => { const c = SillyTavern.getContext(); for (const name of ['ELD - Nero', 'ELD - Mara']) await fetch('/api/worldinfo/edit', { method: 'POST', headers: c.getRequestHeaders(), body: JSON.stringify({ name, data: { entries: {} } }) }); if (c.updateWorldInfoList) await c.updateWorldInfoList(); });
   await page.evaluate(async (b) => { const a = await import(`${b}/systems/ui/atlas.js`); a.openAtlas(); }, base);
   await page.waitForSelector('#dooms-atlas-join', { timeout: 15000 }).catch(() => {});
   const joinText = async () => page.evaluate(() => (document.querySelector('#dooms-atlas-join') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim());
@@ -109,6 +111,10 @@ try {
   await page.fill('#dooms-atlas-join [data-join-input="camp-name"]', 'Miros');
   await page.fill('#dooms-atlas-join [data-join-input="camp-desc"]', 'A drunk who would be king.');
   await press('[data-join="camp-next"]');
+  t = await joinText(); console.log('  world books:', t.slice(0, 220)); await shot('4b-world-books.png');
+  check('a world with lorebooks of its own offers them to the new campaign first', /Which of The Eld's lorebooks does this campaign use\?/.test(t) && /ELD - Nero/.test(t) && /ELD - Mara/.test(t), t.slice(0, 200));
+  await press('[data-join="wbook"][data-id="ELD - Nero"]');
+  await press('[data-join="wbooks-next"]');
   t = await joinText(); console.log('  books:', t.slice(0, 200)); await shot('5-books.png');
   await press('[data-join="books:no"]'); await sleep(2500);
   t = await joinText(); console.log('  done:', t.slice(0, 200)); await shot('6-ready.png');
@@ -136,6 +142,18 @@ try {
     await page.click('#dooms-atlas .dooms-dash [data-act="tab"][data-tab="places"]'); await sleep(800);
     const pl = await page.evaluate(() => [(document.querySelector('#dooms-atlas .dooms-atlas-tab.is-active') || {}).innerText, document.querySelector('#dooms-atlas .dooms-atlas-body').innerText.replace(/\s+/g, ' ').slice(0, 160)]);
     check('Map leads to the places', /Places/.test(pl[0] || ''), JSON.stringify(pl)); await shot('8-places.png');
+  }
+  if (atlas) {
+    await page.click('#dooms-atlas .dooms-atlas-tab[data-tab="home"]'); await sleep(500);
+    await page.click('#dooms-atlas .dooms-dash [data-act="dash-books"]'); await sleep(1200);
+    const books = () => page.evaluate(() => [...document.querySelectorAll('#dooms-atlas .dooms-dash-book')].map(b => `${b.innerText.trim()}:${b.getAttribute('aria-pressed')}`));
+    let bl = await books(); await shot('9-world-books.png');
+    check('World lorebooks on the dashboard: the one ticked in the walk-through is Miros\'s, the other is not', JSON.stringify(bl) === '["ELD - Nero:true","ELD - Mara:false"]', JSON.stringify(bl));
+    await page.click('#dooms-atlas .dooms-dash-book[data-name="ELD - Mara"]'); await sleep(2500);
+    bl = await books();
+    const onNow = await page.evaluate(async (b) => { const st = await import(`${b}/core/state.js`); const l = st.extensionSettings.lorebook; const c = Object.values(l.campaigns).find(x => x.name === 'Miros'); const bw = Object.values(l.campaigns).find(x => x.name === 'Bloodwine'); const sel = [...document.querySelectorAll('#world_info option:checked')].map(o => o.textContent); return { miros: c.books, bloodwine: bw.books, on: sel }; }, base);
+    console.log('  after ticking ELD - Mara:', JSON.stringify(onNow));
+    check('ticking another files it with Miros only, and SillyTavern has both switched on', JSON.stringify(bl) === '["ELD - Nero:true","ELD - Mara:true"]' && onNow.miros.includes('ELD - Mara') && onNow.miros.includes('ELD - Nero') && !onNow.bloodwine.includes('ELD - Mara') && onNow.on.includes('ELD - Mara') && onNow.on.includes('ELD - Nero'), JSON.stringify([bl, onNow]));
   }
   await page.evaluate(async () => SillyTavern.getContext().saveSettingsDebounced()); await sleep(2000);
   await open(); h = await hubNow();
