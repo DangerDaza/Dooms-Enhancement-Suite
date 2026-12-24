@@ -2662,3 +2662,7 @@ What keeps its name, on purpose:
 - What the model is told. The requests for openings, the record, the brief and the narrator card still say "scene": a model told "chapter" may write towards an ending, and none of this was tried with a real model.
 - The scene tracker, the scene header and scene pictures: those are about the moment in the story, not about a chapter. "In the scene" on People keeps its meaning too.
 - The code's own names (`sceneMenuModel`, `commitScene`, …) and its comments.
+
+## 81. Tried in a real SillyTavern (2026-12-24)
+
+`tools/atlas-real-st.mjs` runs D238 to D241 in a real SillyTavern 1.19.1 on a hub shaped like a real player's from before the carry-over. It found one thing, now fixed: with a new campaign added to a world that already had one, the Atlas showed the neighbour campaign's story (its open chapter, its chapter list) because the story to show was still chosen from every story in the world. Shown for a campaign, a world's stories are now that campaign's own (`campaignView` in `src/systems/ui/atlas.js`), and where the story in front is still another campaign's (the campaign has none there yet and its chat is not open), the dashboard offers none of that story's chapters and says where the campaign's first chapter starts. The Map tile counts the places waiting to be placed too.

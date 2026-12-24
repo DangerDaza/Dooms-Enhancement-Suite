@@ -31,7 +31,7 @@ import { openFacePopover, closeFacePopover, isFacePopoverOpen } from './worldFac
 import { ATLAS_ID, ATLAS_TABS, openersLabel, openersNote, BUSY_HINT_MS, atlasShellHtml, atlasSideHtml, atlasPlacesHtml, atlasResultsHtml, atlasCardHtml, atlasStartHtml, atlasTrailHtml, atlasSetupHtml, atlasFillHtml, atlasScenesHtml, scenesRefusalText, atlasStartSceneHtml, atlasEndSceneHtml, atlasRoadHtml, roadTimeHours, atlasWorldGenHtml, worldGenFigureHtml, atlasNamesHtml , atlasSceneListHtml, atlasWaysHtml, atlasWorldHooksHtml, atlasCampaignGateHtml, atlasWorldChoiceHtml, sceneSummaryText } from './atlasViews.js';
 import { isCanonOn } from '../features/canon.js';
 import { isVoicesEnabled, getEngine, getEngineIfLoaded, unlockVoicesAudio } from '../voices/voiceBoot.js';
-import { lastScenePresent, sceneAway, deletePlan, scenesPlan, prepareAdopt, commitAdopt, adoptReach, stopAdopt, adoptPaused, dropAdoptRead, readAdoptLedger, isScene, isHubOn, atlasSource, setWorldBook, openSceneChat, HUB_CHANGED_EVENT, sceneStartPlan, prepareScene, commitScene, pendingStart, askOpenersAgain, cancelStart, stopStartWait, openersWanted, setOpenersWanted, openerLengthWanted, setOpenerLengthWanted, openersWarning, currentScene, prepareEnd, commitEnd, continueScene, canUndoEnd, undoEnd, startPlanFor, worldSource, worldEntry, worldNews, setNewsShared, removeWorldNews, campaignNow, campaignsDecide, campaignList, worldOfCampaign, worldsWithCampaigns, worldStories, lastStory, storyInFront, worldMap, setWorldMap, attachWorld, makeCampaignWorld, switchCampaign, makeCampaign, refreshScenes, setSceneAside, resumeScene, removeGoneScene, deleteScene, hubHooks, isHooksBusy, proposeHubHooks, setHubHookAside, chatNeedsJoin } from '../features/hub.js';
+import { campaignStories, campaignOfWorld, lastScenePresent, sceneAway, deletePlan, scenesPlan, prepareAdopt, commitAdopt, adoptReach, stopAdopt, adoptPaused, dropAdoptRead, readAdoptLedger, isScene, isHubOn, atlasSource, setWorldBook, openSceneChat, HUB_CHANGED_EVENT, sceneStartPlan, prepareScene, commitScene, pendingStart, askOpenersAgain, cancelStart, stopStartWait, openersWanted, setOpenersWanted, openerLengthWanted, setOpenerLengthWanted, openersWarning, currentScene, prepareEnd, commitEnd, continueScene, canUndoEnd, undoEnd, startPlanFor, worldSource, worldEntry, worldNews, setNewsShared, removeWorldNews, campaignNow, campaignsDecide, campaignList, worldOfCampaign, worldsWithCampaigns, worldStories, lastStory, storyInFront, worldMap, setWorldMap, attachWorld, makeCampaignWorld, switchCampaign, makeCampaign, refreshScenes, setSceneAside, resumeScene, removeGoneScene, deleteScene, hubHooks, isHooksBusy, proposeHubHooks, setHubHookAside, chatNeedsJoin } from '../features/hub.js';
 import { describeStartResult, describeEndResult, describeDeleteResult, gapOf, hubConfig, packOf, readDirection, describeDirection, openersCount, openerLength, startStepWords, elapsedWords, MAX_NOTE } from '../../utils/hub.js';
 
 const MOVE_KEY = 'dooms-atlas-moving';
@@ -227,9 +227,15 @@ function campaignView() {
     const storyOf = (w) => {
         let list = [];
         try { list = worldStories(w); } catch (e) { list = []; }
+        // A world holds many campaigns (D238): shown for a campaign, the stories are that campaign's own, never a
+        // neighbour's. (A world asked for by name, or with the Lore Library off, lists every story it has.)
+        let own = false;
+        if (on && campaign && w === world) {
+            try { const ids = new Set(campaignStories(campaign.id)); list = list.filter(x => ids.has(x.id)); own = true; } catch (e) { own = false; }
+        }
         const picked1 = storyChoice && packOf(storyChoice) === w && list.some(x => x.id === storyChoice) ? storyChoice : '';
         let last = '';
-        try { last = lastStory(w); } catch (e) { last = ''; }
+        try { last = own ? ((list.slice().sort((a, b) => (b.playedAt || 0) - (a.playedAt || 0))[0] || {}).id || '') : lastStory(w); } catch (e) { last = ''; }
         return { list, story: picked1 || (mine && packOf(mine) === w ? mine : '') || last || w };
     };
     const liveIn = (story, list) => (cur ? cur.worldId === story : !!st && st.pack === packOf(story) && list.length === 0);
@@ -511,18 +517,23 @@ function whyNoStart() {
 function tabBody({ state, pack, cfg }) {
     // The dashboard (D240): the time, what has changed, the chapter being played, and the ways on from there.
     if (tab === 'home') {
-        const id = hubWorld();
+        const shown = hubWorld();
+        // The story shown is another campaign's (this campaign has none in the world yet, and no chat of its own is in
+        // front): its chapters are not this campaign's to end, start or list.
+        let other = false;
+        try { const c = shown && view.on && view.campaign ? campaignOfWorld(shown) : null; other = !!c && c.id !== view.campaign.id; } catch (e) { other = false; }
+        const id = other ? '' : shown;
         const entry = id ? worldEntry(id) : null;
         let cur = null;
-        try { cur = currentScene(); } catch (e) { cur = null; }
+        try { cur = other ? null : currentScene(); } catch (e) { cur = null; }
         const here = !picked && cur && !cur.ended ? { id: cur.mark.scene, number: sceneNumber(cur.mark.scene), title: (cur.scene && cur.scene.title) || '', here: true } : null;
-        const away = !here && between() && source.open ? { id: source.open.id, number: sceneNumber(source.open.id), title: source.open.title || '', here: false } : null;
+        const away = !here && !other && between() && source.open ? { id: source.open.id, number: sceneNumber(source.open.id), title: source.open.title || '', here: false } : null;
         let changes = [];
         try { changes = state && pack ? recentChanges(state, pack, { limit: 5, spoilerFree: !!cfg.spoilerFree }) : []; } catch (e) { changes = []; }
         let undo = null;
-        try { const c = picked ? null : canUndoEnd(); if (c && c.ok) undo = { number: sceneNumber(c.scene) }; } catch (e) { undo = null; }
+        try { const c = picked || other ? null : canUndoEnd(); if (c && c.ok) undo = { number: sceneNumber(c.scene) }; } catch (e) { undo = null; }
         const story = view.stories && view.stories.length > 1 ? (view.stories.find(x => x.id === id) || { name: '' }).name : '';
-        return atlasDashHtml({ facts: sceneFacts(), changes, clocks: dashClocks(pack, state), open: here || away, chapters: entry ? entry.scenes.length : null, places: model ? model.markers.length : 0, start: { ok: startPlan.ok, number: startPlan.number, why: startPlan.ok ? '' : whyNoStart() }, undo, read: !id && adoptHere(), story, canAdvance: !between(), advancing: isAdvancing(), world: (pack && pack.name) || '', panel: dashPanel });
+        return atlasDashHtml({ facts: sceneFacts(), changes, clocks: dashClocks(pack, state), open: here || away, chapters: entry ? entry.scenes.length : null, places: model ? model.markers.length + (Array.isArray(model.tray) ? model.tray.length : 0) : 0, start: other ? { ok: false, why: `${view.campaign.name} has no story here yet. Open the chat it is played in and press Atlas: its first chapter starts from there.` } : { ok: startPlan.ok, number: startPlan.number, why: startPlan.ok ? '' : whyNoStart() }, undo, read: !other && !id && adoptHere(), story, canAdvance: !between(), advancing: isAdvancing(), world: (pack && pack.name) || '', panel: dashPanel });
     }
     // Every line of News and Rumours and every face of People is a way into a scene while one can be started (D193).
     if (tab === 'people') return atlasWaysHtml({ kind: 'person', on: startPlan.ok, number: startPlan.number, body: peopleHtml({ state, pack, portraits: portraitOf, present: between() ? [] : presentNamesFromTracker(), sceneText: sceneFacts().location || '' }) });
