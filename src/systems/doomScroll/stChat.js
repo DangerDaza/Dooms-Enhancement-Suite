@@ -134,6 +134,19 @@ export function makeStChat(ctx, { doc = globalThis.document, log = console, fail
         async send(text) {
             const input = box();
             if (!input) throw new Error('SillyTavern\'s message box was not found');
+            // A slash command is run, not sent: `generate` would hand it to the model as the player's words. `/des` and
+            // `/des reset` are the way back to the settings when the Doom button and the top bar are both gone.
+            if (/^\/\S/.test(String(text || '').trim()) && typeof ctx().executeSlashCommandsWithOptions === 'function') {
+                try {
+                    const done = await ctx().executeSlashCommandsWithOptions(String(text).trim());
+                    const said = done && typeof done.pipe === 'string' ? done.pipe.trim() : '';
+                    if (said && globalThis.toastr) globalThis.toastr.info(said);
+                } catch (err) {
+                    log.warn('[Doom Scroll] the command did not run', err);
+                    if (globalThis.toastr) globalThis.toastr.error(String(err && err.message ? err.message : err), 'That command did not run');
+                }
+                return true;
+            }
             input.value = text;
             const left = () => !!text && input.value === text;    // SillyTavern empties its box when it takes what is in it
             try {
