@@ -266,11 +266,12 @@ export function atlasStartSceneHtml({ step = 'form', place = { id: '', label: ''
             ${openersRow({ count: p.count || list.length || count, length: p.length || length, again: true })}
             ${openersWarnLine(warn)}
             <div class="dooms-atlas-setup-actions">
-                ${list.length ? `<button type="button" class="dooms-atlas-btn is-primary" data-act="scene-pick"><i class="fa-solid fa-play" aria-hidden="true"></i> <span>Start ${sceneNo ? `chapter ${sceneNo}` : 'the chapter'}</span></button>` : ''}
+                ${list.length ? `<button type="button" class="dooms-atlas-btn is-primary" data-act="scene-pick"><i class="fa-solid fa-play" aria-hidden="true"></i> <span>Start with this one</span></button>` : ''}
                 <button type="button" class="dooms-atlas-btn" data-act="scene-own"><i class="fa-solid fa-pen" aria-hidden="true"></i> <span>Open with mine</span></button>
                 <button type="button" class="dooms-atlas-btn" data-act="scene-again"><i class="fa-solid fa-rotate" aria-hidden="true"></i> <span>Ask again</span></button>
                 <button type="button" class="dooms-atlas-btn" data-act="scene-back">Back</button>
             </div>
+            <p class="dooms-atlas-start-note">The chapter opens in a chat of its own${list.length > 1 ? ', with the other openings as swipes' : ''}.</p>
         </div>`;
     }
     const ticked = new Set(cast);
@@ -293,38 +294,46 @@ export function atlasStartSceneHtml({ step = 'form', place = { id: '', label: ''
     // folded under it. What brought the party there, where the sheet was opened from a rumour, the news or a way on the
     // map, is said under it and sent as before.
     const typed = String(note || '');
-    return `<div class="dooms-atlas-setup-card is-scene">
-        <h3>${title}</h3>
-        <p>${newCard ? 'A fresh chat on a narrator card of its own' : `A fresh chat${card ? ` with ${e(card)}` : ''}`}, told what happened before and who is in it.</p>
+    // Laid out as the walk-through's Start a chapter (D245): what happens next leads (D218), then where, when and who in
+    // plain sight, since they are what the player came to choose; only the openings' number and length are folded away.
+    const start = `Start ${sceneNo ? `chapter ${sceneNo}` : 'a chapter'}`;
+    return `<div class="dooms-atlas-setup-card is-scene is-start-form">
+        <h3>${start}${known ? ` at ${e(where)}` : ''}</h3>
+        <p>A fresh chat: you choose what happens, where, who and when. The openings are written from this.</p>
         ${sceneFromLine(from)}
         ${seedText ? `<p class="dooms-atlas-start-note dooms-atlas-scene-seedline"><i class="fa-solid fa-quote-left" aria-hidden="true"></i> ${e(seedText)}</p>` : ''}
         <label class="dooms-atlas-field dooms-atlas-scene-next"><span class="dooms-atlas-card-label">What happens next</span>
-            <textarea class="dooms-atlas-input dooms-atlas-scene-note" maxlength="${MAX_NOTE}" rows="6" placeholder="Say it as you would tell a friend: where the party goes, who is there, how much time has passed, what you want out of the chapter. The openings are written from this.">${e(typed)}</textarea>
+            <textarea class="dooms-atlas-input dooms-atlas-scene-note" maxlength="${MAX_NOTE}" rows="6" placeholder="Say it as you would tell a friend: where the party goes, who is there, how much time has passed, what you want out of the chapter.">${e(typed)}</textarea>
             <span class="dooms-atlas-scene-count" aria-live="off">${typed.length.toLocaleString('en-US')} / ${MAX_NOTE.toLocaleString('en-US')}</span></label>
         ${kept && typed ? '<p class="dooms-atlas-start-note dooms-atlas-scene-kept"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Your words from before, kept until a chapter is started with them.</p>' : ''}
         <p class="dooms-atlas-start-note dooms-atlas-scene-read"${readLine ? '' : ' hidden'}><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> From your words: <span>${e(readLine)}</span></p>
-        <details class="dooms-atlas-scene-details"${detailsOpen ? ' open' : ''}>
-            <summary><span class="dooms-atlas-card-label">Details</span> <span class="dooms-atlas-scene-summary">${e(sceneSummaryText({ place, places, whereNew, cast, extra, gap }))}</span></summary>
-            <p class="dooms-atlas-start-note">Where, who and when, for what your words leave unsaid. Where your words say otherwise, your words are followed.</p>
-            ${whereField}
+        <div class="dooms-atlas-scene-fields">
+            <div class="dooms-atlas-scene-grid">
+                ${whereField}
+                <fieldset class="dooms-atlas-scene-field"><legend class="dooms-atlas-card-label">When, counted from the last chapter</legend>
+                    <div class="dooms-atlas-gaps">${gaps}</div>
+                    <input type="text" class="dooms-atlas-input dooms-atlas-scene-when" maxlength="80" value="${attr(gap.id === 'when' ? gap.words : '')}" placeholder="In my words: three days later, at the turn of the season…" aria-label="When, in your words" />
+                    ${journey ? `<p class="dooms-atlas-start-note"><i class="fa-solid fa-route" aria-hidden="true"></i> The map puts the way here at ${e(journey)}.</p>` : ''}
+                </fieldset>
+            </div>
             <fieldset class="dooms-atlas-scene-field"><legend class="dooms-atlas-card-label">Who is there</legend>
                 ${who}
                 <input type="text" class="dooms-atlas-input dooms-atlas-scene-who" maxlength="200" value="${attr(extra)}" placeholder="Someone else, separated by commas" aria-label="Someone else who is there" />
             </fieldset>
-            <fieldset class="dooms-atlas-scene-field"><legend class="dooms-atlas-card-label">When, counted from the last chapter</legend>
-                <div class="dooms-atlas-gaps">${gaps}</div>
-                <input type="text" class="dooms-atlas-input dooms-atlas-scene-when" maxlength="80" value="${attr(gap.id === 'when' ? gap.words : '')}" placeholder="In my words: three days later, at the turn of the season…" aria-label="When, in your words" />
-                ${journey ? `<p class="dooms-atlas-start-note"><i class="fa-solid fa-route" aria-hidden="true"></i> The map puts the way here at ${e(journey)}.</p>` : ''}
-            </fieldset>
+            <p class="dooms-atlas-start-note">These are for what your words leave unsaid. Where your words say otherwise, your words are followed.</p>
+        </div>
+        <details class="dooms-atlas-scene-details"${detailsOpen ? ' open' : ''}>
+            <summary><span class="dooms-atlas-card-label">Details</span> <span class="dooms-atlas-scene-osum">How many openings to choose from, and how long each is</span></summary>
+            ${openersRow({ count, length })}
+            <p class="dooms-atlas-start-note dooms-atlas-scene-howmany">${e(openersNote(count))}</p>
+            <p class="dooms-atlas-start-note">${newCard ? 'This chapter gets a narrator card of its own, with its openings as the card\'s greetings.' : `This chapter opens${card ? ` with ${e(card)}` : ' on the story\'s narrator card'}.`} It is told what happened before and who is in it.</p>
         </details>
         ${err}
-        ${openersRow({ count, length })}
         ${openersWarnLine(warn)}
         <div class="dooms-atlas-setup-actions">
-            <button type="button" class="dooms-atlas-btn is-primary" data-act="scene-write"><i class="fa-solid fa-feather" aria-hidden="true"></i> <span class="dooms-atlas-scene-write-label">${e(openersLabel(count))}</span></button>
+            <button type="button" class="dooms-atlas-btn is-primary" data-act="scene-write" title="${attr(openersLabel(count))}, then you pick the one the chapter opens with"><i class="fa-solid fa-feather" aria-hidden="true"></i> <span>${e(start)}</span></button>
             <button type="button" class="dooms-atlas-btn" data-act="setup-close">Not now</button>
         </div>
-        <p class="dooms-atlas-start-note dooms-atlas-scene-howmany">${e(openersNote(count))}</p>
     </div>`;
 }
 
@@ -625,7 +634,7 @@ export function conflictsHtml(list, { done = false, checked = null } = {}) {
             <ul class="dooms-atlas-cont-list">${found.map(row).join('')}</ul>
             <p class="dooms-atlas-start-note">${done
                 ? 'These are kept with the chapter. If one is a slip, Undo puts the End back, all of it: put it right in the chat or on the sheet and end again. If the story has moved on, change the lorebook entry or the ledger to match.'
-                : 'What was played stands unless you change it. If one is a slip: Keep playing and put it right in the chat, or correct the record or a line above. If the story has moved on: end the chapter, and change the lorebook entry or the ledger to match. Ending keeps this list with the chapter, and one Undo puts the End back.'}${against.length ? ` Checked against ${against.join(', ')}.` : ''}</p>
+                : 'What was played stands unless you change it. If one is a slip: press Not now and put it right in the chat, or correct the record or a line above. If the story has moved on: end the chapter, and change the lorebook entry or the ledger to match. Ending keeps this list with the chapter, and one Undo puts the End back.'}${against.length ? ` Checked against ${against.join(', ')}.` : ''}</p>
         </fieldset>`;
 }
 
@@ -770,7 +779,7 @@ export function endProgressHtml({ phase = null, passes = null, since = 0, now = 
     return `<div class="dooms-atlas-end-progress" role="status" aria-live="polite">
         <p class="dooms-atlas-end-phase"><span class="dooms-atlas-end-phase-text">${e(stopping ? 'Stopping' : endPhaseText(phase))}…</span> <span class="dooms-atlas-end-elapsed" data-since="${Number(since) || 0}">${since ? elapsedWords(now - since) : ''}</span></p>
         ${record ? atlasPassesHtml(passes) : '<span class="dooms-atlas-pass-bar is-run" role="progressbar" aria-label="Working" aria-valuemin="0" aria-valuemax="100"><span></span></span>'}
-        <p class="dooms-atlas-end-progress-row"><span class="dooms-atlas-start-note">This can take a few minutes on a long chapter. Nothing is ended until you press End chapter.</span> <button type="button" class="dooms-atlas-btn" data-act="end-stop"${stopping ? ' disabled' : ''} title="Give up on writing the record; the chapter stays open"><i class="fa-solid fa-stop" aria-hidden="true"></i> <span>Stop</span></button></p>
+        <p class="dooms-atlas-end-progress-row"><span class="dooms-atlas-start-note">This can take a few minutes on a long chapter. Nothing is ended until you press one of the End buttons.</span> <button type="button" class="dooms-atlas-btn" data-act="end-stop"${stopping ? ' disabled' : ''} title="Give up on writing the record; the chapter stays open"><i class="fa-solid fa-stop" aria-hidden="true"></i> <span>Stop</span></button></p>
     </div>`;
 }
 
@@ -815,7 +824,7 @@ export function atlasEndSceneHtml({ prep = null, busy = false, states = {}, resu
     const locked = done || running || busy;
     const wrapField = done && !wrapText.trim() ? '' : `<label class="dooms-atlas-field dooms-atlas-end-wrap-field"><span class="dooms-atlas-card-label">How it ended (optional)</span>
             <textarea class="dooms-atlas-input dooms-atlas-end-wrap" maxlength="${MAX_WRAP}" rows="3" placeholder="If the chat stops short of the end, say how it ended: what was settled, where everyone went, a loose thread tied off. The record, where people stand and the next chapter follow it."${locked ? ' readonly' : ''}>${e(wrapText)}</textarea></label>
-        ${done ? '' : `<p class="dooms-atlas-end-wrap-row"><button type="button" class="dooms-atlas-btn" data-act="end-rewrap"${locked || !wrapText.trim() || wrapped ? ' disabled' : ''} title="One request: the record below, where people stand and the threads are written again with how you say it ended"><i class="fa-solid fa-pen-nib" aria-hidden="true"></i> <span>Write the record again with this</span></button> <span class="dooms-atlas-start-note dooms-atlas-end-wrap-note">${wrapped ? 'The record below was written with it.' : 'Not in the record yet: End chapter writes it in first.'}</span></p>`}`;
+        ${done ? '' : `<p class="dooms-atlas-end-wrap-row"><button type="button" class="dooms-atlas-btn" data-act="end-rewrap"${locked || !wrapText.trim() || wrapped ? ' disabled' : ''} title="One request: the record below, where people stand and the threads are written again with how you say it ended"><i class="fa-solid fa-pen-nib" aria-hidden="true"></i> <span>Write the record again with this</span></button> <span class="dooms-atlas-start-note dooms-atlas-end-wrap-note">${wrapped ? 'The record below was written with it.' : 'Not in the record yet: ending the chapter writes it in first.'}</span></p>`}`;
     // What happens next (D218): ending a scene and starting the next is one step.
     const nextText = String(next || '');
     const nextField = done ? '' : `<label class="dooms-atlas-field dooms-atlas-end-next-field"><span class="dooms-atlas-card-label">What happens next (optional)</span>
@@ -823,10 +832,11 @@ export function atlasEndSceneHtml({ prep = null, busy = false, states = {}, resu
     return `<div class="dooms-atlas-setup-card is-scene is-end">
         <h3>End ${title}</h3>
         ${when ? `<p>${when}</p>` : ''}
-        ${wrapField}
         <label class="dooms-atlas-field"><span class="dooms-atlas-card-label">What happened${busy ? ' (being written…)' : ''}</span>
             <textarea class="dooms-atlas-input dooms-atlas-setup-notes dooms-atlas-end-recap" maxlength="1500" placeholder="${busy ? 'The record of the chapter is being written…' : 'What happened in this chapter, in a few lines. The next chapter is told this.'}"${done || busy ? ' readonly' : ''}>${prep && prep.recap ? e(prep.recap) : ''}</textarea></label>
         ${plotFieldHtml(prep, { busy, done })}
+        ${wrapField}
+        ${nextField}
         ${prep && prep.before && !busy ? '<p class="dooms-atlas-start-note dooms-atlas-end-before"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Written knowing what you said had happened before this chapter opened. The ledger is told it too.</p>' : ''}
         ${busy ? endProgressHtml({ phase, passes, since, stopping }) : ''}
         ${prep && prep.error ? `<p class="dooms-atlas-setup-error" role="alert">The record could not be written (${e(prep.error)}). Write it yourself, or end without one.</p>` : ''}
@@ -842,18 +852,18 @@ export function atlasEndSceneHtml({ prep = null, busy = false, states = {}, resu
             ${part('snapshot', 'The memory', 'everything this chat knows, with the map, kept for the next chapter', true, '')}
             ${bookOn ? part('book', 'The book', `where people stand and the open threads, written to ${prep.book ? `the lorebook ${prep.book}` : 'a lorebook of the world\'s own'}`, true, '') : ''}
         </ul>
-        ${nextField}
         ${done ? `<p class="dooms-atlas-end-done"><i class="fa-solid fa-check" aria-hidden="true"></i> The chapter is ended and remembered. ${going ? e(going) : 'The map shows the world as it stands now: open a place to start the next chapter.'}</p>` : ''}
         ${error ? `<p class="dooms-atlas-setup-error" role="alert">${e(error)}</p>` : ''}
         <div class="dooms-atlas-setup-actions">
             ${done
                 ? `<button type="button" class="dooms-atlas-btn is-primary" data-act="setup-close"${going || undoing ? ' disabled' : ''}><i class="fa-solid fa-map" aria-hidden="true"></i> <span>To the map</span></button>
                    ${canUndo && !going ? `<button type="button" class="dooms-atlas-btn" data-act="end-undo"${undoing ? ' disabled' : ''} title="Put the End back, all of it: the chapter is open again, and the record, the world, where people stand, the threads, the ledger and the continuity book are as they were before it"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span>${undoing ? 'Undoing…' : 'Undo this End'}</span></button>` : ''}`
-                : `<button type="button" class="dooms-atlas-btn is-primary" data-act="end-go"${busy || running || !prep ? ' disabled' : ''}><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>${running ? 'Ending…' : 'End chapter'}</span></button>
-                   <button type="button" class="dooms-atlas-btn" data-act="end-next"${busy || running || !prep ? ' disabled' : ''} title="End it with this record, then start the next chapter: its openings are written from What happens next, or the sheet opens for you to say"><i class="fa-solid fa-forward" aria-hidden="true"></i> <span>End and start the next chapter</span></button>
+                : `<button type="button" class="dooms-atlas-btn is-primary" data-act="end-next"${busy || running || !prep ? ' disabled' : ''} title="End it with this record, then start the next chapter: its openings are written from What happens next, or the sheet opens for you to say"><i class="fa-solid fa-forward" aria-hidden="true"></i> <span>End and start the next chapter</span></button>
                    <button type="button" class="dooms-atlas-btn" data-act="end-continue"${busy || running || !prep || (prep && prep.stale) ? ' disabled' : ''} title="End it with this record and go straight on in a fresh chat: the same place, the same people, no time passed, so the world is not moved"><i class="fa-solid fa-forward-step" aria-hidden="true"></i> <span>End and continue here</span></button>
-                   <button type="button" class="dooms-atlas-btn" data-act="setup-close"${running ? ' disabled' : ''}>Keep playing</button>`}
+                   <button type="button" class="dooms-atlas-btn" data-act="end-go"${busy || running || !prep ? ' disabled' : ''} title="End it with this record and stop there: the next chapter is started later, from the Atlas"><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i> <span>${running ? 'Ending…' : 'Only end it'}</span></button>
+                   <button type="button" class="dooms-atlas-btn" data-act="setup-close"${running ? ' disabled' : ''}>Not now</button>`}
         </div>
+        ${done ? '' : '<p class="dooms-atlas-start-note">After it ends, Undo End puts all of it back, until the next chapter starts.</p>'}
     </div>`;
 }
 
@@ -953,7 +963,7 @@ export function atlasScenesHtml({ step = 'ask', plan = null, recap = '', error =
             : many ? `Reading the chat: request ${g.page} of ${g.pages}.`
             : 'Writing the record of the chat so far…';
         return `<div class="dooms-atlas-setup-card is-busy is-scenes">
-            <h3>Play ${e(world)} as chapters</h3>
+            <h3>Reading ${e(world)}'s story</h3>
             <p class="dooms-atlas-passes-line" role="status">${line}</p>
             ${atlasPassesHtml(g ? g.states : null)}
             ${many ? `<p class="dooms-atlas-start-note">The requests go one at a time, each after the one before it has come back. One that fails is tried once more after a wait; if it fails again the read waits there, with what was read before it kept.</p>
@@ -963,7 +973,7 @@ export function atlasScenesHtml({ step = 'ask', plan = null, recap = '', error =
     if (step === 'paused' && g) {
         const failed = g.reason !== 'stopped';
         return `<div class="dooms-atlas-setup-card is-scenes is-paused">
-            <h3>Play ${e(world)} as chapters</h3>
+            <h3>Reading ${e(world)}'s story</h3>
             <p class="${failed ? 'dooms-atlas-setup-error' : 'dooms-atlas-passes-line'}" role="${failed ? 'alert' : 'status'}">${failed ? `Request ${g.page} of ${g.pages} failed${g.error ? `: ${e(g.error)}` : '.'}` : `Stopped before request ${g.page} of ${g.pages}.`}</p>
             ${atlasPassesHtml(g.states)}
             <p class="dooms-atlas-start-note">What was read before it is kept${ofLedger ? ' in the ledger' : g.ledger ? ', and the ledger has the facts of those parts' : ''}. ${failed ? 'Trying again asks for that request only. Skipping it' : 'Carrying on takes the read up from there. Skipping that request'} goes on without that part of the chat: ${ofLedger ? 'the ledger will not hold what it established.' : g.ledger ? 'neither the record nor the ledger will cover it.' : 'the record will not cover it.'}</p>
@@ -980,7 +990,7 @@ export function atlasScenesHtml({ step = 'ask', plan = null, recap = '', error =
     if (step === 'done') {
         const d = result && typeof result === 'object' ? result : {};
         return `<div class="dooms-atlas-setup-card is-scenes">
-            <h3><i class="fa-solid fa-check" aria-hidden="true"></i> ${e(d.worldName || world)} is played as chapters</h3>
+            <h3><i class="fa-solid fa-check" aria-hidden="true"></i> The story so far is remembered</h3>
             <p>${d.replaced ? 'Its memory is this chat as it stands now.' : 'This chat as it stands is its memory, and is kept as chapter 0.'} ${d.sceneCards ? 'Every chapter gets a narrator card of its own' : `${e(d.card || 'The card')} narrates its chapters`}, and each chapter opens on your map.</p>
             <p>This chat is unchanged otherwise and can go on being played. A chapter starts in a chat of its own and is told what happened here.</p>
             ${d.backup ? `<p class="dooms-atlas-start-note"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> A copy of the chat as it was is saved beside it as <strong>${e(d.backup)}</strong>.</p>` : ''}
@@ -1008,7 +1018,7 @@ export function atlasScenesHtml({ step = 'ask', plan = null, recap = '', error =
             : !canon && choice ? '<p class="dooms-atlas-start-note dooms-atlas-scenes-nocanon">Canon is off, so this chat has no ledger of facts to read the chat into. The record above and where its people stand are what the chapters are told.</p>'
             : '';
         return `<div class="dooms-atlas-setup-card is-scenes">
-            <h3>Play ${e(world)} as chapters</h3>
+            <h3>Check the story so far</h3>
             <label class="dooms-atlas-field"><span class="dooms-atlas-card-label">What has happened so far (the first chapter is told this)</span>
                 <textarea class="dooms-atlas-input dooms-atlas-setup-notes dooms-atlas-scenes-recap" maxlength="1500" placeholder="A few lines on where the story stands. It can be left empty.">${e(recap)}</textarea></label>
             ${from ? `<p class="dooms-atlas-start-note dooms-atlas-scenes-from">${from}</p>` : ''}
@@ -1018,7 +1028,7 @@ export function atlasScenesHtml({ step = 'ask', plan = null, recap = '', error =
             ${warn}
             ${p.replaces ? `<label class="dooms-atlas-check"><input type="checkbox" class="dooms-atlas-scenes-replace"${replace ? ' checked' : ''} /> <span>Replace what ${e(world)} remembers with this chat</span></label>` : ''}
             <div class="dooms-atlas-setup-actions">
-                <button type="button" class="dooms-atlas-btn is-primary" data-act="scenes-go"${p.replaces && !replace ? ' disabled' : ''}><i class="fa-solid fa-clapperboard" aria-hidden="true"></i> <span>Play as chapters</span></button>
+                <button type="button" class="dooms-atlas-btn is-primary" data-act="scenes-go"${p.replaces && !replace ? ' disabled' : ''}><i class="fa-solid fa-clapperboard" aria-hidden="true"></i> <span>Start chapter 1</span></button>
                 <button type="button" class="dooms-atlas-btn" data-act="scenes-again"><i class="fa-solid fa-rotate" aria-hidden="true"></i> <span>${choice ? 'Read it again' : 'Write it again'}</span></button>
                 ${close}
             </div>
@@ -1038,7 +1048,7 @@ export function atlasScenesHtml({ step = 'ask', plan = null, recap = '', error =
         ${canon ? `<label class="dooms-atlas-check dooms-atlas-scenes-with-ledger-row${mode === 'recent' ? ' is-off' : ''}"><input type="checkbox" class="dooms-atlas-scenes-with-ledger"${withLedger ? ' checked' : ''}${mode === 'recent' ? ' disabled' : ''} /> <span><strong>Fill the ledger from the same requests</strong>: no second read of the chat</span></label>
         <p class="dooms-atlas-start-note">The ledger is Canon's list of what the story has established. Ticked, each request of a whole-chat read is asked for the facts of its part as well as the record, and they are written to the ledger as it goes. Unticked, the record is read alone, and the ledger can be read afterwards in as many requests again.</p>` : ''}` : '';
     return `<div class="dooms-atlas-setup-card is-scenes">
-        <h3>Play ${e(world)} as chapters</h3>
+        <h3>Before chapter 1: read the story so far</h3>
         <p>A story played as chapters is many short chats instead of one long one. Every chapter starts fresh, on your map, knowing what happened before it.</p>
         <ul class="dooms-atlas-scenes-list">
             <li>${worldLine}</li>
