@@ -102,7 +102,12 @@ after). The Relationships page has "Read back now" as well.
   so it never runs inside the tracker's or Canon's request; busy, it tries
   again a little later, three times at most.
 
-## Into the next scene (step 4)
+## Into the next chapter (step 4)
+
+Since the Atlas rework (D238) a scene is called a chapter on screen, and each
+story keeps its own campaign and its own memory. Relationships ride that
+memory, so they carry from chapter to chapter within one story and no further.
+Below, "scene" is the code's word for a chapter.
 
 Long Shot's scenes are chats of their own, and a fresh chat holds none of the
 replies the sum was made from. So `dooms_bonds` is one of the stores a scene
@@ -112,7 +117,7 @@ pair's feelings as they stand become where the pair starts, with the sentence
 for how they stand and up to four reasons in words (the moments that changed
 everything and the newest that last; never a passing one). The next scene's
 chat opens on that, the narrator is still told why, and the pages show
-"From earlier scenes".
+"From earlier chapters".
 
 - A carried start is marked `carried`, so the Workshop's word is not laid over
   it a second time.

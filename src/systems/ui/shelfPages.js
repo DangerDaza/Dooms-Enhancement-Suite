@@ -84,7 +84,7 @@ function bondHtml(b, cfg, here) {
         ${b.now ? `<p class="dooms-bond-now">${escapeHtml(b.now)}</p>` : ''}
         ${bars ? `<div class="dooms-bond-bars">${bars}</div>` : ''}
         ${reasons ? `<ul class="dooms-bond-reasons">${reasons}</ul>` : '<p class="dooms-world-muted dooms-bond-none">Where they started. Nothing in this chat has changed it yet.</p>'}
-        ${b.why && b.why.length ? `<p class="dooms-world-muted dooms-bond-earlier">From earlier scenes: ${escapeHtml(b.why.join('; '))}</p>` : ''}
+        ${b.why && b.why.length ? `<p class="dooms-world-muted dooms-bond-earlier">From earlier chapters: ${escapeHtml(b.why.join('; '))}</p>` : ''}
     </article>`;
 }
 
