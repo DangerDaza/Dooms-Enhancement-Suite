@@ -50,6 +50,7 @@ import { makePhoneBack, sillyTavernBack } from './phoneBack.js';
 import { makePanels } from './panels.js';
 import { makeVoiceTool } from './voiceTool.js';
 import { isTouchDevice } from '../../utils/device.js';
+import { knockMode } from '../../utils/fabGuard.js';
 import { normalizePanels, inUse } from './panelPrefs.js';
 
 const LOG = '[Doom Scroll]';
@@ -331,7 +332,9 @@ export function initDoomScroll() {
     const gestures = makeGestures({
         doc: document, win: window, prefs: mobilePrefs,
         on: {
-            knock: (point) => touchScreen() && isDoomScrollOn() && clearView.knock(point),
+            // Long Shot's own triple tap set to "Opens the menu, no button" (D201) is then the one way to the Doom menu by a
+            // tap, and it opens it itself (index.js mountKnock): the same three taps must not shut it again or clear the view.
+            knock: (point) => touchScreen() && isDoomScrollOn() && knockMode(extensionSettings) !== 'menu' && clearView.knock(point),
             // A swipe up from the bottom strip (the row of faces, around the message box) opens the Doom button's menu
             // (Dazia, 23 Dec 2026: "a swipe up from the bottom to open the d menu fly out")
             up(target, from) {
