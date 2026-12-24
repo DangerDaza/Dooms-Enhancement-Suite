@@ -2695,3 +2695,12 @@ Found on the same install an hour later. The player opened the chat they wanted 
 - The panel (`atlasWorldChoiceHtml`) now says a campaign sits in one world and shares it, and each world row says which campaigns are in it too and that they stay. The result lines say "Miros is a campaign in The Eld now."
 
 Checked in a real SillyTavern (`tools/atlas-real-st.mjs`, four new checks) and in `tools/hub-flow-test.mjs`.
+
+## 85. The chapter screens laid out as the walk-through shows them (D245)
+
+D240 and D241 built the dashboard and renamed scenes to chapters, but left the Start, openings, End and read-the-chat sheets as they were, with new words. The player saw the old Start sheet and said so. These four are now laid out as screens 10 to 12 of the walk-through. Nothing any of them does was taken away or added; every input keeps its class, so what the sheets send is unchanged.
+
+- **Start a chapter (11).** Titled "Start chapter N". What happens next still leads (D218). Where and When sit side by side under it and Who is a row of chips, all in plain sight (`.dooms-atlas-scene-fields`); they were folded under Details. Details now holds only how many openings and how long, the line about the narrator card, and how many requests it takes. The button says "Start chapter N"; its title says how many openings are written first.
+- **Pick an opening (11b).** The button says "Start with this one", and a line under the buttons says the chapter opens in a chat of its own with the other openings as swipes.
+- **Read the chat in (10 to 10d).** Titled "Before chapter 1: read the story so far", "Reading <world>'s story", "Check the story so far" (its button: "Start chapter 1") and "The story so far is remembered".
+- **End chapter (12).** What happened comes first, then How it ended and What happens next, then where people stand, threads, contradictions, phrases and news. "End and start the next chapter" is the main button, then "End and continue here". The plain End is kept as "Only end it" (the walk-through did not draw it; nothing is dropped without asking). "Keep playing" is "Not now". A line says Undo End puts it all back until the next chapter starts.

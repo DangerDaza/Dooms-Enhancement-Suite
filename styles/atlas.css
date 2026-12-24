@@ -819,3 +819,14 @@ button.dooms-atlas-group-head:hover, button.dooms-atlas-group-head:focus-visible
 .dooms-dash-book.is-on i { color: var(--atlas-accent); }
 .dooms-dash-book:disabled, .dooms-dash-book-drop:disabled { opacity: 0.6; cursor: default; }
 .dooms-dash-book-drop { flex: 0 0 40px; min-height: 40px; appearance: none; font: inherit; cursor: pointer; background: none; color: var(--atlas-muted); border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); }
+
+/* Start a chapter, laid out as the walk-through shows it (D245): where and when side by side, who as chips. */
+.dooms-atlas-scene-fields { display: flex; flex-direction: column; gap: 12px; }
+.dooms-atlas-scene-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: start; }
+.dooms-atlas-scene-fields > .dooms-atlas-scene-field, .dooms-atlas-scene-grid > .dooms-atlas-scene-field { border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); padding: 8px 10px 10px; }
+.dooms-atlas-scene-fields .dooms-atlas-cast-one { position: relative; cursor: pointer; }
+.dooms-atlas-scene-fields .dooms-atlas-cast-one input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.dooms-atlas-scene-fields .dooms-atlas-cast-one:has(input:checked)::before { content: '\2713'; color: var(--atlas-accent); font-weight: 700; }
+.dooms-atlas-scene-fields .dooms-atlas-cast-one:has(input:focus-visible) { outline: 2px solid var(--atlas-accent); outline-offset: 1px; }
+.dooms-atlas-scene-osum { color: var(--atlas-muted); font-size: 0.86em; }
+.dooms-atlas-scene-details .dooms-atlas-openers-row { margin-top: 4px; }
