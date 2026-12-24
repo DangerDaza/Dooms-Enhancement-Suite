@@ -29,6 +29,7 @@ import { SlashCommandParser } from '../../../slash-commands/SlashCommandParser.j
 import { SlashCommand } from '../../../slash-commands/SlashCommand.js';
 import { topBarHidden, canHideFlyoutItem, repairFabSettings, rescuedFabSettings, knockMode, fabBoxHidden, SETTINGS_ITEM } from './src/utils/fabGuard.js';
 import { mountFabMenu, mountKnock } from './src/systems/ui/fabMenu.js';
+import { isTouchDevice, TOUCH_DEVICE } from './src/utils/device.js';
 import { registerAllEvents } from './src/core/events.js';
 import { setChatLoaders, chatLoaded, guardChatState } from './src/core/chatGuard.js';
 import { registerSettingsUIInitializer, ensureSettingsUI } from './src/core/lazyUI.js';
@@ -1238,6 +1239,18 @@ function applyHideStTopBar() {
     $('#extensionTopBar').toggle(!shouldHide);
 }
 
+let deviceKindWatched = false;
+/** The button is looked at again when the device's main pointer changes (a tablet's keyboard and trackpad put on or taken off). */
+function watchDeviceKind() {
+    if (deviceKindWatched || !window.matchMedia) return;
+    deviceKindWatched = true;
+    try {
+        const kind = window.matchMedia(TOUCH_DEVICE);
+        const again = () => { try { applyFabVisibility(); if (window.__doomsFabKnock) window.__doomsFabKnock.sync(); } catch (e) { /* not mounted yet */ } };
+        if (kind.addEventListener) kind.addEventListener('change', again); else if (kind.addListener) kind.addListener(again);
+    } catch (e) { /* no media queries: the button simply shows */ }
+}
+
 /**
  * The Doom button itself follows Settings → Doom Button → Show the Doom button (D58).
  * Hidden means hidden whatever else styles the button: the class carries the
@@ -1247,8 +1260,11 @@ function applyHideStTopBar() {
  * Every Doom button element on the page is covered, not only the first.
  */
 function applyFabVisibility() {
-    // Its box stays on the page where the knock opens its fly-out with no button (D201): the list hangs in the box.
-    const hidden = fabBoxHidden(extensionSettings);
+    // Only a phone or tablet hides it. The settings are shared between devices, and on a computer there is no swipe
+    // to reach the menu by, so there the button always shows (src/utils/device.js). On a phone its box stays on the
+    // page where the knock opens its fly-out with no button (D201): the list hangs in the box.
+    const hidden = fabBoxHidden(extensionSettings) && isTouchDevice();
+    watchDeviceKind();
     document.querySelectorAll('#dooms-settings-fab, .dooms-settings-fab').forEach((fab) => {
         fab.classList.toggle('is-hidden', hidden);
         if (hidden) {
@@ -3753,7 +3769,7 @@ function bindSettingsUI() {
         applyFabVisibility();
         if (window.__doomsFabKnock) window.__doomsFabKnock.sync();
         onHubChatChanged();
-        if (extensionSettings.fab.knock === 'menu') toastr.info('The Doom button is off the screen. Triple-tap anywhere to open its menu at the left edge. Typing /des in the message box always opens these settings.', "Doom's Enhancement Suite", { timeOut: 9000 });
+        if (extensionSettings.fab.knock === 'menu') toastr.info(isTouchDevice() ? 'The Doom button is off the screen. Triple-tap anywhere to open its menu at the left edge. Typing /des in the message box always opens these settings.' : 'On your phone or tablet the Doom button is now off the screen and three taps open its menu. On this computer the button stays.', "Doom's Enhancement Suite", { timeOut: 9000 });
     });
     $('#rpg-toggle-fab-shown').off('change.fab').on('change.fab', function () {
         extensionSettings.fab.hidden = !$(this).prop('checked');
@@ -4286,7 +4302,9 @@ async function initUI() {
         // back, or, with no button on the screen at all, open its fly-out at the screen's left edge. Put away, its
         // fly-out closes; the first time ever, a line says how it comes back.
         window.__doomsFabKnock = mountKnock(fabEl, {
-            mode: () => knockMode(extensionSettings),
+            // The knock is a phone's or tablet's alone: on a computer it does nothing, so "no button" and "put away" never
+            // leave a computer without the Doom button (the settings are shared between devices; src/utils/device.js).
+            mode: () => (isTouchDevice() ? knockMode(extensionSettings) : 'off'),
             menu: fabMenu,
             onChange: (hidden) => {
                 if (!hidden) return;

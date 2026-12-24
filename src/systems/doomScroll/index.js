@@ -49,6 +49,8 @@ import { makeClearView } from './clearView.js';
 import { makePhoneBack, sillyTavernBack } from './phoneBack.js';
 import { makePanels } from './panels.js';
 import { makeVoiceTool } from './voiceTool.js';
+import { isTouchDevice } from '../../utils/device.js';
+import { knockMode } from '../../utils/fabGuard.js';
 import { normalizePanels, inUse } from './panelPrefs.js';
 
 const LOG = '[Doom Scroll]';
@@ -176,7 +178,10 @@ export function initDoomScroll() {
     let signature = '';
 
     // Cast View: a column beside the chat (a row of faces on a phone), fed from DES's own tracker. On a phone a swipe from the left brings it in as a whole page.
-    const sidePages = makeSidePages({ win: window });
+    // The swipes, the triple tap and the side panels are a phone's or tablet's alone: never a computer's, even one with a
+    // touch screen or a narrow window (Dazia, 24 Dec 2026)
+    const touchScreen = () => isTouchDevice(window);
+    const sidePages = makeSidePages({ win: window, allowed: touchScreen });
     const keeper = makeDesKeeper({ ctx, library: () => libraryFromDes() });
     const castView = makeCastView({
         keeper,
@@ -199,7 +204,7 @@ export function initDoomScroll() {
     deckUp();
 
     const phoneWide = window.matchMedia ? window.matchMedia(NARROW) : null;
-    const extras = makeDesExtras({ ctx, headerElsewhere: () => !!(phoneWide && phoneWide.matches) && mobilePrefs.get().swipes && inUse(panelPrefs.get(), 'tracker') });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
+    const extras = makeDesExtras({ ctx, headerElsewhere: () => touchScreen() && !!(phoneWide && phoneWide.matches) && mobilePrefs.get().swipes && inUse(panelPrefs.get(), 'tracker') });    // DES's roll boxes and scene header, drawn in Doom Scroll's own chat
     extras.start();
 
     const view = makeChapterView({
@@ -327,10 +332,13 @@ export function initDoomScroll() {
     const gestures = makeGestures({
         doc: document, win: window, prefs: mobilePrefs,
         on: {
-            knock: (point) => isDoomScrollOn() && clearView.knock(point),
+            // Long Shot's own triple tap set to "Opens the menu, no button" (D201) is then the one way to the Doom menu by a
+            // tap, and it opens it itself (index.js mountKnock): the same three taps must not shut it again or clear the view.
+            knock: (point) => touchScreen() && isDoomScrollOn() && knockMode(extensionSettings) !== 'menu' && clearView.knock(point),
             // A swipe up from the bottom strip (the row of faces, around the message box) opens the Doom button's menu
             // (Dazia, 23 Dec 2026: "a swipe up from the bottom to open the d menu fly out")
             up(target, from) {
+                if (!touchScreen()) return;
                 if (!view.mounted() || sidePages.which() || !target || typeof target.closest !== 'function') return;
                 if (!target.closest('#ds-root') || target.closest(NOT_ON)) return;
                 // from the bottom of the screen, whatever is there (Dazia: "change the swipe up to be just on the screen"),
@@ -340,6 +348,7 @@ export function initDoomScroll() {
                 fabMenu.openSoon();
             },
             swipe(dir, target) {
+                if (!touchScreen()) return null;
                 deckUp();
                 const page = sidePages.swipe(dir, target);    // the side panels, each side's in turn
                 if (page) return page;
@@ -352,7 +361,6 @@ export function initDoomScroll() {
             },
         },
     });
-    const touchScreen = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     const phoneBack = makePhoneBack({
         win: window,
         enabled: () => isDoomScrollOn() && mobilePrefs.get().back && touchScreen(),
