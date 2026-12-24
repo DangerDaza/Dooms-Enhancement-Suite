@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+/**
+ * Relationships flow test (docs/relationships-plan.md): the chat read as it
+ * stands (a swipe, an edit and a deletion each change the sum by themselves),
+ * who is tracked, the Workshop's word as a start, and the two prompt texts.
+ *
+ * Usage:  node tools/bonds-flow-test.mjs     (from the repo root)
+ * Exit:   0 = pass, 1 = failure
+ *
+ * Same sandbox as tools/inventory-flow-test.mjs.
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { buildSandbox } from './sandbox.mjs';
+
+const { SANDBOX, DES } = buildSandbox();
+if (!existsSync(`${DES}/src/systems/features/bonds.js`)) {
+    console.error('FAIL: sandbox missing after load-check — cannot run.');
+    process.exit(1);
+}
+
+globalThis.__DES_CHAT__ = [];
+globalThis.__DES_CHAT_METADATA__ = {};
+const scriptStub = `${SANDBOX}/script.js`;
+writeFileSync(scriptStub, readFileSync(scriptStub, 'utf8')
+    .replace('export const chat_metadata = anything;', 'export const chat_metadata = globalThis.__DES_CHAT_METADATA__;')
+    .replace('export const chat = anything;', 'export const chat = globalThis.__DES_CHAT__;'));
+const extStub = `${SANDBOX}/scripts/extensions.js`;
+writeFileSync(extStub, readFileSync(extStub, 'utf8')
+    .replace('export const getContext = anything;', 'export const getContext = () => globalThis.__DES_CTX__;'));
+
+const anything = new Proxy(function () {}, {
+    get(t, p) {
+        if (p === Symbol.toPrimitive) return () => 'stub';
+        if (p === 'then') return undefined;
+        if (p === Symbol.iterator) return function* () {};
+        return anything;
+    },
+    apply() { return anything; },
+    construct() { return {}; },
+});
+globalThis.__DES_ANYTHING__ = anything;
+globalThis.__DES_CTX__ = new Proxy(
+    { chat: globalThis.__DES_CHAT__, chat_metadata: globalThis.__DES_CHAT_METADATA__, name1: 'Jordan', chatId: 'test-chat', user_avatar: '' },
+    { get: (t, p) => (p in t ? t[p] : anything) },
+);
+globalThis.window = globalThis;
+globalThis.self = globalThis;
+globalThis.document = anything;
+globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+Object.defineProperty(globalThis, 'navigator', {
+    value: { hardwareConcurrency: 8, maxTouchPoints: 0 }, configurable: true,
+});
+globalThis.jQuery = anything;
+globalThis.$ = anything;
+globalThis.toastr = anything;
+globalThis.requestAnimationFrame = () => 0;
+globalThis.cancelAnimationFrame = () => {};
+globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+
+const chat = globalThis.__DES_CHAT__;
+
+const state = await import(`${DES}/src/core/state.js`);
+const { extensionSettings, lastGeneratedData } = state;
+const bonds = await import(`${DES}/src/systems/features/bonds.js`);
+const { bondKey } = await import(`${DES}/src/utils/bonds.js`);
+
+let failures = 0;
+const check = (label, cond, extra = '') => {
+    if (cond) { console.log(`pass  ${label}`); }
+    else { console.error(`FAIL  ${label}${extra ? '\n      ' + extra : ''}`); failures++; }
+};
+const user = (mes) => ({ is_user: true, mes, extra: {} });
+const ai = (mes) => ({ is_user: false, mes, swipe_id: 0, swipes: [mes], extra: {} });
+const note = (...lines) => `\n<!--bonds\n${lines.join('\n')}\n-->`;
+const trust = () => (bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')) || { values: {} }).values.trust || 0;
+
+extensionSettings.enabled = true;
+extensionSettings.knownCharacters = { Mara: { emoji: '🗡️' }, Tobias: { emoji: '🛡️' }, Old: {} };
+extensionSettings.removedCharacters = ['Old'];
+extensionSettings.characterAliases = { Mara: ['Red'] };
+lastGeneratedData.characterThoughts = JSON.stringify({ characters: [{ name: 'Mara', thoughts: 'He is hiding something.' }, { name: 'Tobias', thoughts: 'Not in the scene. Off-scene at the docks.' }] });
+
+// off
+check('off: nothing is told or asked', bonds.buildBondsLineForGeneration() === '' && bonds.buildBondsRulesForGeneration() === '' && !bonds.isBondsOn());
+extensionSettings.bonds = { enabled: true };
+check('on', bonds.isBondsOn());
+
+const people = bonds.bondsPeople();
+check('who is tracked: the player, the tracker\'s and the roster\'s, less the removed', people.map(p => p.name).join() === 'Jordan,Mara,Tobias' && people[0].player && people[1].here && !people[2].here, JSON.stringify(people));
+
+const rules = bonds.buildBondsRulesForGeneration();
+check('the rules name who is here, not who is away', rules.includes('Mara -> Jordan:') && !rules.includes('Tobias'), rules);
+check('nothing to tell yet', bonds.buildBondsLineForGeneration() === '');
+
+chat.push(user('I slide the ledger away.'));
+chat.push(ai(`Mara watches.${note('Red -> Jordan: trust -1 | he hid the ledger from her')}`));
+check('a reply\'s note counts, by alias', trust() === -1);
+check('the line under the reply', bonds.bondChangesOfReply(1).length === 1 && bonds.bondChangesOfReply(0).length === 0);
+const line = bonds.buildBondsLineForGeneration();
+check('the narrator is told, in words with the reason', /Mara \u2192 Jordan: wary\. Why: he hid the ledger from her\./.test(line), line);
+
+chat.push(user('I tell her the truth.'));
+chat.push(ai(`She nods.${note('Mara -> Jordan: trust +1, respect +1 | he owned up without being asked', 'Tobias -> Mara: resentment +1 | she left him at the docks')}`));
+check('reasons add up', trust() === 0 && bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).values.respect === 1);
+check('someone away is kept but not told', bonds.getBonds().bonds.has(bondKey('Tobias', 'Mara')) && !bonds.buildBondsLineForGeneration().includes('Tobias'));
+
+// a swipe to another version: the text shown is what counts
+const last = chat[3];
+last.swipes.push(`She scoffs.${note('Mara -> Jordan: trust -1 | too late for the truth')}`);
+last.swipe_id = 1; last.mes = last.swipes[1];
+check('a swipe shows another version: its note counts instead', trust() === -2 && !bonds.getBonds().bonds.has(bondKey('Tobias', 'Mara')));
+// a swipe asked for and not yet written
+last.swipe_id = 2;
+check('a swipe not yet written counts for nothing', trust() === -1);
+last.swipe_id = 0; last.mes = last.swipes[0];
+check('back to the first version', trust() === 0);
+// an edit
+last.mes = 'She nods.';
+check('an edit that takes the note out takes the change out', trust() === -1);
+// a deletion
+chat.length = 1;
+check('a deleted reply takes its change with it', trust() === 0 && bonds.buildBondsLineForGeneration() === '');
+
+// the Workshop's word as a start
+extensionSettings.characterRelationships = { Mara: 'Friend' };
+check('the Workshop\'s word is where they start', trust() === 5, String(trust()));
+chat.push(ai(`x${note('Mara -> Jordan: trust -1 | he lied')}`));
+check('and the story moves it from there', trust() === 4);
+check('the player\'s own feelings are never kept', (() => { chat.push(ai(`y${note('Jordan -> Mara: trust +1 | she helped')}`)); return !bonds.getBonds().bonds.has(bondKey('Jordan', 'Mara')); })());
+
+// a tool's record and the player's own message are not replies
+chat.push({ is_user: true, mes: `z${note('Mara -> Jordan: trust -1 | typed by the player')}`, extra: {} });
+check('a note in the player\'s own message counts for nothing', trust() === 4);
+
+extensionSettings.bonds.tellTheAI = false;
+check('"Tell the AI" off: nothing told, changes still asked for', bonds.buildBondsLineForGeneration() === '' && bonds.buildBondsRulesForGeneration() !== '');
+extensionSettings.bonds.tellTheAI = true; extensionSettings.bonds.aiChanges = false;
+check('"records changes" off: told, not asked', bonds.buildBondsLineForGeneration() !== '' && bonds.buildBondsRulesForGeneration() === '');
+extensionSettings.enabled = false;
+check('DES off: nothing', bonds.buildBondsLineForGeneration() === '' && !bonds.isBondsOn());
+
+console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
+process.exit(failures ? 1 : 0);

@@ -1834,6 +1834,58 @@
                             <span class="rpg-toggle-slider"></span>
                         </label>
                     </div>
+                    <!-- docs/relationships-plan.md. Bound in index.js (#rpg-bonds-*),
+                         the rules in src/utils/bonds.js. -->
+                    <div class="rpg-subsection-label" style="margin-top:12px;">Relationships <span class="rpg-accordion-badge rpg-beta-badge">Beta</span></div>
+                    <div class="rpg-setting-row">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Relationships</span>
+                            <span class="rpg-setting-hint">How each character feels about each other one, and about your character, built from what happens in the story. When a reply changes how someone feels, the AI ends it with a hidden note saying who, toward whom, and why; the feelings are those reasons added up. Swipe, edit or delete a reply and what it changed goes with it. The Present Characters shelf and Doom Scroll's side panels get a Relationships page.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-bonds-enabled" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-divider rpg-bonds-sub">The AI</div>
+                    <div class="rpg-setting-row rpg-bonds-sub">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Tell the AI how they stand</span>
+                            <span class="rpg-setting-hint">Each reply, the narrator reads one line for each pair in the scene: the feelings in words and the reasons behind them. Only people who are in the scene, so it stays small.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-bonds-tell" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-row rpg-bonds-sub">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">The AI records changes</span>
+                            <span class="rpg-setting-hint">The narrator is asked to end a reply with the hidden note when something truly changes between two people. Off, nothing new is recorded and what is already there stays.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-bonds-changes" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-divider rpg-bonds-sub">Feelings</div>
+                    <div class="rpg-setting-row rpg-bonds-sub">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Which feelings are tracked</span>
+                            <span class="rpg-setting-hint">A feeling switched off is neither recorded nor told. Attraction starts off.</span>
+                        </div>
+                        <div class="rpg-bonds-feelings" id="rpg-bonds-feelings"></div>
+                    </div>
+                    <div class="rpg-setting-row rpg-bonds-sub">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Show changes under a reply</span>
+                            <span class="rpg-setting-hint">In Doom Scroll, a small line under a reply that changed how someone feels, with the reason.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-bonds-chips" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
                 </div>
             </div>
 
