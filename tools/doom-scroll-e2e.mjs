@@ -305,6 +305,36 @@ async function main() {
         await page.waitForSelector('#ds-root .ds-chapter');
         console.log('ok  the Doom button leads to SillyTavern\'s chat and back');
 
+        // On a computer the Doom button shows even when "Show the Doom button" is off (a choice a phone made, shared through the settings).
+        await page.evaluate(() => document.getElementById('dooms-fab-settings').click());
+        await page.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open [data-action="des-settings"]', { timeout: 3000 });
+        await page.evaluate(() => document.querySelector('#dooms-settings-fab [data-action="des-settings"]').click());
+        await page.waitForSelector('#rpg-toggle-fab-shown', { state: 'attached', timeout: 15000 });
+        const setShown = (pg, on) => pg.evaluate((v) => { const box = document.getElementById('rpg-toggle-fab-shown'); box.checked = v; box.dispatchEvent(new Event('change', { bubbles: true })); }, on);
+        const fabShows = (pg) => pg.evaluate(() => { const f = document.getElementById('dooms-settings-fab'); return !!f && getComputedStyle(f).display !== 'none'; });
+        await setShown(page, false);
+        assert.equal(await fabShows(page), true, 'a computer keeps the Doom button whatever the setting says');
+        await page.setViewportSize({ width: 390, height: 844 });
+        assert.equal(await fabShows(page), true, 'and in a narrow window too');
+        await page.setViewportSize({ width: 1280, height: 860 });
+        await setShown(page, true);
+        // Long Shot's triple tap (D201) is a phone's too: "Opens the menu, no button" and "Hides or shows the button" leave a computer its button.
+        const setKnock = (pg, v) => pg.evaluate((want) => { const box = document.getElementById('rpg-fab-knock'); box.value = want; box.dispatchEvent(new Event('change', { bubbles: true })); if (window.__doomsFabKnock) window.__doomsFabKnock.sync(); }, v);
+        const buttonSeen = (pg) => pg.evaluate(() => { const f = document.getElementById('dooms-settings-fab'); const b = f && f.querySelector('.dooms-fab-btn'); return !!b && getComputedStyle(f).display !== 'none' && getComputedStyle(b).visibility !== 'hidden' && !f.classList.contains('dooms-fab-knocked'); });
+        await setKnock(page, 'menu');
+        assert.equal(await buttonSeen(page), true, 'a computer keeps the Doom button with the triple tap set to "no button"');
+        await setShown(page, false);
+        assert.equal(await buttonSeen(page), true, 'and with "Show the Doom button" off as well');
+        await setShown(page, true);
+        await setKnock(page, 'button');
+        await page.mouse.click(640, 500); await page.mouse.click(640, 500); await page.mouse.click(640, 500);
+        await sleep(300);
+        assert.equal(await buttonSeen(page), true, 'three clicks of a mouse do not put the button away');
+        await setKnock(page, 'off');
+        await page.evaluate(() => document.getElementById('rpg-close-settings')?.click());
+        await sleep(300);
+        console.log('ok  a computer always has the Doom button');
+
         // Phone size.
         await page.setViewportSize({ width: 390, height: 844 });
         await sleep(300);
@@ -422,6 +452,11 @@ async function main() {
         const moved = await phone.evaluate(async (b) => (await import(`${b}/systems/doomScroll/index.js`)).panelPrefs.get(), base);
         if (SHOTS) { await phone.evaluate(() => document.getElementById('rpg-mobile-panels').scrollIntoView({ block: 'center' })); await sleep(300); await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-settings.png') }); }
         assert.deepEqual(moved.left.list, ['pcp', 'quests'], 'a panel moved to the left in Settings goes there');
+        // On a phone, "Show the Doom button" off does hide it.
+        await setShown(phone, false);
+        assert.equal(await fabShows(phone), false, 'a phone hides the Doom button when asked');
+        await setShown(phone, true);
+        assert.equal(await fabShows(phone), true);
         await phone.evaluate(() => { const sel = document.querySelector('#rpg-mobile-panels .ds-panel-setup-side[data-panel="quests"]'); sel.value = 'right'; sel.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('rpg-close-settings')?.click(); });
         await sleep(500);
         console.log('ok  Settings › Mobile: which side holds which panel');
