@@ -946,6 +946,26 @@ export function loreSample(pool, { from = 0, count = 8, total = LORE_FRESH_TOTAL
 
 const noStop = (s) => String(s || '').replace(/[.;,\s]+$/, '');
 
+/**
+ * A name as the story already spells it. A name typed in on the Start
+ * sheet ("siffa") that differs from a known one ("Siffa") only in its
+ * capitals or spaces takes the known spelling, so the brief, the tracker
+ * and the Workshop all speak of one person (a second spelling became a
+ * second character with a colour of its own: Dazia, 24 Dec 2026). A name
+ * already spelt as a known one, or like none of them, stays as it is.
+ * Among several known spellings the first with a capital in it wins.
+ * @param {string} name
+ * @param {string[]} spellings  the names the world and the Workshop know, the surest first
+ */
+export function properName(name, spellings = []) {
+    const typed = clean(name, 60);
+    if (!typed) return '';
+    const key = typed.toLowerCase();
+    const same = (Array.isArray(spellings) ? spellings : []).map(n => clean(n, 60)).filter(n => n && n.toLowerCase() === key);
+    if (!same.length || same.includes(typed)) return typed;
+    return same.find(n => n !== key) || same[0];
+}
+
 /** One line for a person in the brief: the Workshop's description cut short, else the pack's line, else the tier word. */
 export function personLine(name, { description = '', line = '', tier = '' } = {}) {
     const text = clean(description, MAX_LINE) || clean(line, MAX_LINE) || (tier === 'known' ? 'someone the player knows' : tier === 'heard' ? 'someone the player has heard of' : '');

@@ -20,7 +20,7 @@ import { SlashCommand } from '../../../../../../../scripts/slash-commands/SlashC
 import { extensionSettings, lastGeneratedData, committedTrackerData, setLastGeneratedData, setCommittedTrackerData } from '../../core/state.js';
 import { generateTrackerExample } from '../generation/promptBuilder.js';
 import { notifyQuestsChanged } from '../rendering/quests.js';
-import { saveSettings, saveChatData } from '../../core/persistence.js';
+import { saveSettings, saveChatData, getActiveKnownCharacters } from '../../core/persistence.js';
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, waitForBackground, backgroundHolder } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
 import { sceneFactsFrom } from '../../utils/questCut.js';
@@ -31,7 +31,7 @@ import {
 import { buildCanonBlock, normalizeCanon } from '../../utils/canon.js';
 import { buildHooksPrompt, parseHooksReply, validateHooks, proposeRound, failRound, setAside as setAsidePureHook, normalizeHooks, emptyHooks, takeHook as takeHookPure, recordTaken } from '../../utils/questHooks.js';
 import {
-    HUB_META_KEY, hubConfig, normalizeHub, normalizeWorldEntry, gapOf, gapMoves, takeSnapshot, seedStores, personLine, buildBrief,
+    HUB_META_KEY, hubConfig, normalizeHub, normalizeWorldEntry, gapOf, gapMoves, takeSnapshot, seedStores, personLine, properName, buildBrief,
     buildOpenersPrompt, parseOpenersReply, validateOpeners, openerMessage, sceneTitle, hubMark, readMark, markEnded, sceneHeader,
     sceneFileName, sceneTranscript, buildRecapPrompt, parseRecapReply, ledgerOfReply, sceneCardFields, sceneCardTag, markCardsGone, SCENE_NARRATOR_NAME, lastTrackerFacts, timeReached, presentFromTracker, openSceneOf, openScene, setSceneAside as setAsidePure,
     resumeScene as resumePure, endSceneRecord, reopenScene as reopenPure, sceneByChat, markChatGone, reconcileScenesWithChats,
@@ -1222,6 +1222,14 @@ function regionOf(pack, placeId) {
     return top && top.id !== id ? top.label : '';
 }
 
+/** Every spelling of a name the story has: the world's known people first, then the Workshop's characters. */
+function knownSpellings(worldState) {
+    const keys = (o) => (o && typeof o === 'object' ? Object.keys(o) : []);
+    let chat = {};
+    try { chat = getActiveKnownCharacters() || {}; } catch (e) { chat = {}; }
+    return [...keys(worldState && worldState.known), ...keys(extensionSettings.knownCharacters), ...keys(chat), ...keys(extensionSettings.characterInjection), ...keys(extensionSettings.campaignBaseShadow)];
+}
+
 /** The people's lines for the brief and the openers: the Workshop's description (one for everyone: D246), else the tier the world knows them by. */
 function castLines(names, worldState) {
     const inj = extensionSettings.characterInjection && typeof extensionSettings.characterInjection === 'object' ? extensionSettings.characterInjection : {};
@@ -1451,7 +1459,9 @@ async function prepareSceneRun({ worldId, seed = null, place = null, cast = [], 
     const region = placeId ? regionOf(pack, placeId) : '';
     const players = playerNames();
     const names = [];
-    for (const n of Array.isArray(cast) ? cast : []) { const c = String(n || '').trim(); if (c && !players.some(p => sameName(p, c)) && !names.some(x => sameName(x, c))) names.push(c); }
+    // A name typed on the sheet takes the spelling the world or the Workshop already has for it ("siffa" is Siffa)
+    const spelt = knownSpellings(worldState);
+    for (const n of Array.isArray(cast) ? cast : []) { const c = properName(n, spelt); if (c && !players.some(p => sameName(p, c)) && !names.some(x => sameName(x, c))) names.push(c); }
     const lines = castLines(names, worldState);
     const seedText = seed && typeof seed === 'object' ? String(seed.text || seed.label || '') : String(seed || '');
     let weather = label && memory.facts.location && sameName(label, memory.facts.location) ? memory.facts.weather : '';
