@@ -24,6 +24,9 @@ import { parseTrackerJson } from '../../utils/trackerParse.js';
 import { isOffScene } from '../../utils/offScene.js';
 import { relationshipFor } from '../../utils/characterWith.js';
 import { resolvePersonaName } from './diceRolls.js';
+import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI } from '../generation/apiClient.js';
+import { safeGenerateRaw } from '../../utils/responseExtractor.js';
+import { buildRecentText } from '../../utils/liveWorld.js';
 import {
     MAX,
     FEELINGS,
@@ -39,6 +42,11 @@ import {
     computeBonds,
     buildBondsBlock,
     buildBondsRules,
+    stripBondNotes,
+    readBackDue,
+    readBackPairs,
+    buildReadBackPrompt,
+    parseReadBack,
 } from '../../utils/bonds.js';
 
 export const BONDS_CHANGED_EVENT = 'dooms:bonds-changed';
@@ -213,7 +221,7 @@ function repliesNow(people, cfg) {
 export function getBonds() {
     const cfg = cfgNow();
     const people = bondsPeople();
-    const bonds = computeBonds(repliesNow(people, cfg), { start: startNow(people), cfg });
+    const bonds = computeBonds(repliesNow(people, cfg), { start: startNow(people), cfg, length: chatArray().length });
     return { bonds, people, player: (people.find(p => p.player) || {}).name || '', cfg };
 }
 
@@ -299,6 +307,124 @@ export function clearBondHand(from, to, id = '') {
     });
     if (ok) notifyBondsChanged({ source: 'edit' });
     return ok;
+}
+
+// ─── The read-back ──────────────────────────────────────────────────────────
+
+const READ_DELAY_MS = 4000;
+const READ_BUSY_RETRY_MS = 45000;
+const READ_MAX_RETRIES = 3;
+let reading = false;
+let readTimer = null;
+let readRetries = 0;
+let transport = null;
+
+/** For tests: the request a read-back makes, answered by `fn(prompt)` in place of the model. */
+export function __setBondsTransport(fn) {
+    transport = typeof fn === 'function' ? fn : null;
+}
+
+export const isBondsReading = () => reading;
+
+function chatIdNow() {
+    try { return String(getContext().chatId || ''); } catch (e) { return ''; }
+}
+
+function readAtNow() {
+    const md = metaNow();
+    const n = md && md[META_KEY] ? Math.floor(Number(md[META_KEY].readAt)) : NaN;
+    const last = chatArray().length - 1;
+    return Number.isFinite(n) ? Math.min(n, last) : -1;    // a chat cut back since: counted from its end
+}
+
+function replyIndexes() {
+    const out = [];
+    const list = chatArray();
+    for (let i = 0; i < list.length; i++) if (isReply(list[i])) out.push(i);
+    return out;
+}
+
+/**
+ * A read-back now: one quiet request that writes, for each pair with
+ * something new, a sentence saying how they stand. Feelings are not
+ * touched: they stay the sum of the story's own reasons. Nothing is
+ * written when the chat moved meanwhile or the answer can't be read.
+ * @returns {Promise<{ ok: boolean, reason?: string, wrote?: number }>}
+ */
+export async function runBondsReadBack({ reason = 'manual' } = {}) {
+    if (!isBondsOn()) return { ok: false, reason: 'off' };
+    if (reading) return { ok: false, reason: 'running' };
+    const { bonds, player, cfg } = getBonds();
+    const pairs = readBackPairs(bonds, cfg);
+    const list = chatArray();
+    const at = list.length - 1;
+    const id = chatIdNow();
+    const markRead = () => {
+        const md = metaNow();
+        if (!md) return;
+        const rec = md[META_KEY] && typeof md[META_KEY] === 'object' ? md[META_KEY] : (md[META_KEY] = {});
+        rec.v = 1;
+        rec.readAt = at;
+    };
+    if (!pairs.length) { markRead(); return { ok: true, wrote: 0 }; }
+    reading = true;
+    notifyBondsChanged({ source: 'reading' });
+    try {
+        const recent = buildRecentText(list.map(m => (m && typeof m.mes === 'string' ? { ...m, mes: stripBondNotes(m.mes) } : m)), { count: cfg.readMessages, persona: player || 'Player' });
+        const prompt = buildReadBackPrompt({ pairs, recent, cfg });
+        const external = extensionSettings.generationMode === 'external';
+        const messages = [{ role: 'system', content: prompt.system }, { role: 'user', content: prompt.user }];
+        const run = async () => {
+            if (transport) return transport(prompt);
+            if (external) return generateWithExternalAPI(messages);
+            return safeGenerateRaw({ prompt: messages, quietToLoud: false });
+        };
+        const result = transport ? await run() : await withBackgroundProfile(run, { external, label: 'relationships' });
+        if (result === BACKGROUND_BUSY) {
+            if (reason !== 'manual' && readRetries < READ_MAX_RETRIES) { readRetries++; scheduleReadBack(reason, READ_BUSY_RETRY_MS); }
+            return { ok: false, reason: 'busy' };
+        }
+        if (chatIdNow() !== id || chatArray().length - 1 !== at) return { ok: false, reason: 'changed' };
+        const text = typeof result === 'string' ? result : (result && typeof result === 'object' && typeof result.text === 'string' ? result.text : String(result ?? ''));
+        const got = parseReadBack(text, pairs);
+        if (!got.length) return { ok: false, reason: 'unreadable' };
+        writeStart((start) => {
+            for (const g of got) {
+                const key = bondKey(g.from, g.to);
+                const entry = start[key] || { from: g.from, to: g.to, values: {} };
+                entry.now = g.now;
+                entry.nowAt = at;
+                start[key] = entry;
+            }
+        });
+        markRead();
+        readRetries = 0;
+        return { ok: true, wrote: got.length };
+    } catch (e) {
+        console.warn('[Dooms Tracker] Relationships: the read-back failed', e);
+        return { ok: false, reason: 'failed', error: String(e && e.message || e) };
+    } finally {
+        reading = false;
+        notifyBondsChanged({ source: 'read' });
+    }
+}
+
+function scheduleReadBack(reason, delay = READ_DELAY_MS) {
+    if (readTimer) clearTimeout(readTimer);
+    const id = chatIdNow();
+    readTimer = setTimeout(() => {
+        readTimer = null;
+        if (chatIdNow() !== id) return;
+        runBondsReadBack({ reason }).catch(() => {});
+    }, delay);
+}
+
+/** MESSAGE_RECEIVED: every few replies, a read-back a moment after the reply lands (while it is switched on). */
+export function onBondsMessageReceived() {
+    if (!isBondsOn()) return;
+    const cfg = cfgNow();
+    if (!cfg.readBack || reading || readTimer) return;
+    if (readBackDue(replyIndexes(), readAtNow(), cfg.readEvery)) { readRetries = 0; scheduleReadBack('count'); }
 }
 
 // ─── Events ─────────────────────────────────────────────────────────────────

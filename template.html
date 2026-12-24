@@ -1868,6 +1868,23 @@
                             <span class="rpg-toggle-slider"></span>
                         </label>
                     </div>
+                    <div class="rpg-setting-row rpg-bonds-sub">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Read back every few replies</span>
+                            <span class="rpg-setting-hint">A quiet request, apart from the chat, that reads the recent story and writes one sentence for how each pair stands now. The narrator is told the sentence with the feelings, which keeps a long story from drifting. It costs one extra request each time. The Relationships page has a button to run one now.</span>
+                        </div>
+                        <label class="rpg-toggle-switch">
+                            <input type="checkbox" id="rpg-bonds-read" />
+                            <span class="rpg-toggle-slider"></span>
+                        </label>
+                    </div>
+                    <div class="rpg-setting-row rpg-bonds-sub rpg-bonds-read-sub">
+                        <div class="rpg-setting-label-group">
+                            <span class="rpg-setting-label">Replies between read-backs</span>
+                            <span class="rpg-setting-hint">How many replies go by before the next one.</span>
+                        </div>
+                        <input type="number" id="rpg-bonds-read-every" class="rpg-accordion-input" min="3" max="200" />
+                    </div>
                     <div class="rpg-setting-divider rpg-bonds-sub">Feelings</div>
                     <div class="rpg-setting-row rpg-bonds-sub">
                         <div class="rpg-setting-label-group">

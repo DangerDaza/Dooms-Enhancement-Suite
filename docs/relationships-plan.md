@@ -84,6 +84,24 @@ longer move it, later ones do. Letting go (the round arrow) brings the story's
 own sum back. Settings › Stats › Relationships also sets how fast feelings move
 and when a passing thing fades.
 
+## The read-back (step 3)
+
+Off until switched on (Settings › Stats › Relationships, "Read back every few
+replies"), because it costs a request. Every 12 replies, a moment after the
+reply lands, one quiet request outside the chat reads the last 24 messages and
+the pairs with something new, and writes one sentence for how each of those
+pairs stands now (`start[pair].now`, with `nowAt`, the message it was written
+after). The Relationships page has "Read back now" as well.
+
+- The narrator is told the sentence with the feelings, and after it only the
+  reasons that came since. That is the guard against drift in a long story.
+- Feelings are not touched: they stay the sum of the story's own reasons.
+- Nothing is written when the chat moved while it was read, or when the answer
+  can't be read. A sentence written after messages that are gone again is left out.
+- It shares DES's one line for background requests (`withBackgroundProfile`),
+  so it never runs inside the tracker's or Canon's request; busy, it tries
+  again a little later, three times at most.
+
 ## Files
 
 | File | What it holds |

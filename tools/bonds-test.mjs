@@ -75,5 +75,19 @@ check('the rules name the form, the people and the feelings on', rules.includes(
 check('no rules with nobody to record', B.buildBondsRules({ people: [], player: 'Jack', cfg }) === '');
 check('a change described', B.describeChange(settled.kept[0]) === 'Tobias \u2192 Jack: trust \u2191 (too big a step)', B.describeChange(settled.kept[0]));
 
+// the read-back
+const rb = run([up, '<!--bonds\nMara Voss -> Tobias: resentment +1 | he took the credit\n-->']);
+const pairs = B.readBackPairs(rb, cfg);
+check('the read-back asks about pairs with something new', pairs.length === 2 && pairs[0].from === 'Mara Voss');
+const rp = B.buildReadBackPrompt({ pairs, recent: 'Jack: hello', cfg });
+check('what it asks', rp.system.includes('First -> Second: sentence') && rp.user.includes('Tobias -> Jack: some trust. Reasons, oldest first: he kept his word.') && rp.user.includes('Jack: hello'), rp.user);
+const read = B.parseReadBack('Here you go:\n1. **Tobias** -> Jack: "Tobias has started to rely on Jack and wants to prove worth it."\nGhost -> Jack: someone not asked about at all here\nMara Voss → Tobias: ok\n', pairs);
+check('its answer read: asked pairs only, a real sentence only', read.length === 1 && read[0].from === 'Tobias' && read[0].now.startsWith('Tobias has started') && !read[0].now.includes('"'), JSON.stringify(read));
+check('due after enough replies', B.readBackDue([1, 3, 5, 7], 2, 3) && !B.readBackDue([1, 3, 5, 7], 4, 3));
+const withNow = B.normalizeStart({ a: { from: 'Tobias', to: 'Jack', values: {}, now: 'Tobias has started to rely on Jack.', nowAt: 0 } });
+const told = B.buildBondsBlock(run([up, up], { start: withNow }), { present: ['Jack', 'Tobias'], player: 'Jack', cfg }).text;
+check('the sentence is told, with only what happened since', told.includes('Tobias \u2192 Jack: some trust. Tobias has started to rely on Jack. Since: he kept his word.'), told);
+check('a sentence written past the chat\'s end is left out', !B.computeBonds([], { start: B.normalizeStart({ a: { from: 'Tobias', to: 'Jack', values: {}, now: 'Tobias relies on Jack now.', nowAt: 9 } }), cfg, length: 5 }).get(B.bondKey('Tobias', 'Jack')).now);
+
 console.log(failed ? `\n${failed} failed` : '\nAll passed');
 process.exit(failed ? 1 : 0);

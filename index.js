@@ -150,7 +150,7 @@ import { initTrackerJsonInline, syncTrackerJsonForMessage, updateTrackerJsonDrop
 import { initDiceRolls, onDiceMessageSent, onDiceChatChanged, onDiceReplyRendered, onDiceToolCallsPerformed, registerDiceTool, syncRollCardForMessage, updateRollCards, refreshDiceEntryPoints, notifyDiceChanged } from './src/systems/features/diceRolls.js';
 import { syncVitalCardForMessage, updateVitalCards } from './src/systems/features/vitalLimits.js';
 // Inventory (Project Short Fuse, Phase 5): the per-chat store, the end-of-reply tag and the tool
-import { onBondsChatMoved, notifyBondsChanged } from './src/systems/features/bonds.js';
+import { onBondsChatMoved, onBondsMessageReceived, notifyBondsChanged } from './src/systems/features/bonds.js';
 import { bondsConfig, defaultBondsConfig, FEELINGS as BOND_FEELINGS } from './src/utils/bonds.js';
 import { initInventory, onInventoryChatChanged, onInventoryReplyRendered, onInventoryMessageDeleted, onInventoryToolCallsPerformed, registerInventoryTool, notifyInventoryChanged } from './src/systems/features/inventory.js';
 import { defaultInventoryConfig, inventoryConfig, MIN_SLOTS as INV_MIN_SLOTS, MAX_SLOTS as INV_MAX_SLOTS } from './src/utils/inventory.js';
@@ -526,6 +526,9 @@ function renderBondsSettings() {
     $('#rpg-bonds-changes').prop('checked', cfg.aiChanges);
     $('#rpg-bonds-chips').prop('checked', cfg.chips);
     $('#rpg-bonds-pace').val(String(cfg.step));
+    $('#rpg-bonds-read').prop('checked', cfg.readBack);
+    $('#rpg-bonds-read-every').val(cfg.readEvery);
+    $('.rpg-bonds-read-sub').toggleClass('is-off', !cfg.readBack);
     $('#rpg-bonds-fade').val(cfg.fadeAfter);
     $('#rpg-bonds-feelings').html(BOND_FEELINGS.map(f => `<label class="rpg-bonds-feeling"><input type="checkbox" data-bond-feeling="${f.id}"${cfg.feelings[f.id] ? ' checked' : ''} /> ${f.label}</label>`).join(''));
 }
@@ -2493,6 +2496,18 @@ function bindSettingsUI() {
         const n = Math.round(Number($(this).val()));
         b.fadeAfter = Number.isFinite(n) ? Math.min(500, Math.max(1, n)) : bondsConfig(extensionSettings).fadeAfter;
         $(this).val(b.fadeAfter);
+        _saveBonds();
+    });
+    $(document).on('change', '#rpg-bonds-read', function () {
+        getBondsRules().readBack = $(this).prop('checked');
+        $('.rpg-bonds-read-sub').toggleClass('is-off', !$(this).prop('checked'));
+        _saveBonds();
+    });
+    $(document).on('change', '#rpg-bonds-read-every', function () {
+        const b = getBondsRules();
+        const n = Math.round(Number($(this).val()));
+        b.readEvery = Number.isFinite(n) ? Math.min(200, Math.max(3, n)) : bondsConfig(extensionSettings).readEvery;
+        $(this).val(b.readEvery);
         _saveBonds();
     });
     $(document).on('change', '#rpg-bonds-chips', function () { getBondsRules().chips = $(this).prop('checked'); _saveBonds(); });
@@ -5144,7 +5159,7 @@ jQuery(async () => {
                 // pictures off the end of the chat before anything here looks at
                 // the last message, and before SillyTavern picks what it replaces.
                 [event_types.GENERATION_STARTED]: [guardChatState, onSceneGenerationStarted, onGenerationStarted, onWorldGenerationStarted, onCanonGenerationStarted, onDialogueGenerationStarted, onHubGenerationStarted, onGenerationStartedContinueRevert, onGenerationStartedVoices, onGlintGenerationStarted],
-                [event_types.MESSAGE_RECEIVED]: [onMessageReceived, onWorldMessageReceived, onCanonMessageReceived, onHubMessageReceived, onMessageReceivedVoices],
+                [event_types.MESSAGE_RECEIVED]: [onMessageReceived, onWorldMessageReceived, onCanonMessageReceived, onHubMessageReceived, onMessageReceivedVoices, onBondsMessageReceived],
                 [event_types.GENERATION_STOPPED]: [onGenerationEnded, onGenerationStoppedBubbleSafetyNet, onGenerationStoppedVoices, onGlintGenerationEnded, onWorldGenerationEnded, onSceneGenerationEnded],
                 [event_types.GENERATION_ENDED]: [onGenerationEnded, onGlintGenerationEnded, onWorldGenerationEnded, onSceneGenerationEnded],
                 // chatLoaded last: the handlers before it have run for the chat in front (src/core/chatGuard.js, D215).
