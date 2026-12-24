@@ -155,6 +155,26 @@ try {
     console.log('  after ticking ELD - Mara:', JSON.stringify(onNow));
     check('ticking another files it with Miros only, and SillyTavern has both switched on', JSON.stringify(bl) === '["ELD - Nero:true","ELD - Mara:true"]' && onNow.miros.includes('ELD - Mara') && onNow.miros.includes('ELD - Nero') && !onNow.bloodwine.includes('ELD - Mara') && onNow.on.includes('ELD - Mara') && onNow.on.includes('ELD - Nero'), JSON.stringify([bl, onNow]));
   }
+  // The chat in front is a chapter of Bloodwine's while Miros is the campaign picked (it has no story in The Eld yet):
+  // nothing of that chapter is listed, ended or started under Miros's name.
+  {
+    const look = async (mark) => page.evaluate(async ({ b, mark }) => {
+      const a = await import(`${b}/systems/ui/atlas.js`); const c = SillyTavern.getContext();
+      a.closeAtlas();
+      if (mark) c.chatMetadata.dooms_hub = mark; else delete c.chatMetadata.dooms_hub;
+      a.openAtlas(); await new Promise(r => setTimeout(r, 1500));
+      const el = document.getElementById('dooms-atlas'); if (!el) return null;
+      const text = el.innerText.replace(/\s+/g, ' ');
+      return { tabs: [...el.querySelectorAll('.dooms-atlas-tab')].map(x => x.innerText.trim()), text, dash: (el.querySelector('.dooms-dash') || { innerText: '' }).innerText.replace(/\s+/g, ' '), acts: [...el.querySelectorAll('[data-act]')].map(x => x.getAttribute('data-act')) };
+    }, { b: base, mark });
+    const theirs = await look({ v: 1, world: 'hask~2', scene: 's1', title: 'Part s1' });
+    console.log('  a Bloodwine chapter in front, Miros picked:', JSON.stringify(theirs && { tabs: theirs.tabs, dash: theirs.dash.slice(0, 400) }));
+    await shot('10-another-campaigns-chapter.png');
+    check('a Bloodwine chapter in front while Miros is picked: the Atlas says whose chapter it is', !!theirs && /is a chapter of Bloodwine, not of Miros/.test(theirs.text), theirs ? theirs.text.slice(0, 300) : '');
+    check('and offers none of it under Miros: no Chapters tab, no End chapter, no Undo, no Start, no chapter count', !!theirs && !theirs.tabs.includes('Chapters') && !/End chapter/.test(theirs.text) && !/Chapters \d+ so far/.test(theirs.text) && !/is being played/.test(theirs.text) && !theirs.acts.some(x => /^(end-scene|start-scene|undo-end|scene-end|dash-start)$/.test(x)), theirs ? JSON.stringify([theirs.tabs, theirs.acts]) : '');
+    const back = await look(null);
+    check('with that mark gone the dashboard is the new chat\'s again', !!back && /Start chapter 1: read this chat first/.test(back.dash), back ? back.dash.slice(0, 200) : '');
+  }
   await page.evaluate(async () => SillyTavern.getContext().saveSettingsDebounced()); await sleep(2000);
   await open(); h = await hubNow();
   check('after another reload everything is as it was left', !!h.campaigns[BW] && Object.keys(h.campaigns).length === 3 && h.stories.hask[0] === BW, JSON.stringify(h.campaigns));
