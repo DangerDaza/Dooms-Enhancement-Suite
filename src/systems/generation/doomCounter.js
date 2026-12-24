@@ -300,7 +300,7 @@ export async function generateKnifeSuggestions(characterName, { isUser = false, 
     if (isUser) {
         description = extensionSettings.userCharacters?.[characterName]?.injection?.description || '';
     } else {
-        // As whoever is played knows them (D234): their own where written, else the shared ones.
+        // One description and one relationship, whoever is played (D246).
         const playedAs = resolvePersonaName() || '';
         description = descriptionFor(extensionSettings, characterName, playedAs);
         relationship = relationshipFor(extensionSettings, characterName, playedAs);
