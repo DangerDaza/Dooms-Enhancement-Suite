@@ -102,6 +102,26 @@ after). The Relationships page has "Read back now" as well.
   so it never runs inside the tracker's or Canon's request; busy, it tries
   again a little later, three times at most.
 
+## Into the next scene (step 4)
+
+Long Shot's scenes are chats of their own, and a fresh chat holds none of the
+replies the sum was made from. So `dooms_bonds` is one of the stores a scene
+carries (`HUB_KEYS`), and End scene (and "Before the scenes", the chat a world
+began from) puts the chat's sum into the snapshot folded (`foldBonds`): each
+pair's feelings as they stand become where the pair starts, with the sentence
+for how they stand and up to four reasons in words (the moments that changed
+everything and the newest that last; never a passing one). The next scene's
+chat opens on that, the narrator is still told why, and the pages show
+"From earlier scenes".
+
+- A carried start is marked `carried`, so the Workshop's word is not laid over
+  it a second time.
+- Undo of End needs nothing: the chat that was ended is not changed.
+- A relationship is kept by name, so one toward a player character stays
+  theirs when another character is played; whoever is played now starts from
+  the Workshop's word for them (D234).
+- With relationships off at End, the snapshot keeps what it already had.
+
 ## Files
 
 | File | What it holds |
@@ -114,11 +134,11 @@ after). The Relationships page has "Read back now" as well.
 
 ## Steps
 
-1. **The core** (this step): the note, the adding up, the two slots, the page, the line under a reply, the switch.
-2. A Workshop tab and hand corrections (set a feeling, where a pair starts), more of Settings.
-3. A read-back every few replies: a sentence for how each pair stands now, and a check against drift.
-4. Carrying forward: End scene, and a start per player story.
-5. Later: ties to the dice and to thresholds.
+1. The core: the note, the adding up, the two slots, the page, the line under a reply, the switch. Done.
+2. The Workshop tab and feelings set by hand, pace settings. Done.
+3. The read-back. Done.
+4. Into the next scene. Done.
+5. Later, not built: ties to the dice (a roll at a moment that could change everything) and to thresholds (something that unlocks when trust is deep).
 
 ## Chosen without Dazia's answer
 
@@ -133,5 +153,7 @@ portrait's emoji still uses it; off until switched on.
   tab is the way to see a character's relationships there.
 - A reply's old notes go out with the chat history, a few dozen tokens each.
 - A group chat's other cards are tracked only when DES's roster knows them.
+- End scene into a new scene was not played through in a real SillyTavern: the
+  folding, the snapshot and the new chat's header are each tested apart.
 - Not yet tried with a real model: whether a given model writes the note
   when it should, and only then.

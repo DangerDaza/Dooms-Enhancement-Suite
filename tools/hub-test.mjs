@@ -104,6 +104,7 @@ const meta = {
         knivesEnabled: true, characterSheets: { 'npc:Old Marit': { scores: { str: 10 } } }, knownCharacters: { 'Old Marit': { emoji: '🍺' } }, removedCharacters: [], characterColors: { 'Old Marit': '#ffcc00' }, bubbleFills: {}, bannedCharacters: [], timestamp: 1,
     },
     dooms_inventory: { v: 2, pack: [{ name: 'rope', count: 1 }], pouch: [], stored: {}, chat: 'Mara - old chat' },
+    dooms_bonds: { v: 1, readAt: 12, start: { x: { from: 'Old Marit', to: 'Jordan', values: { trust: 3 }, at: { trust: 12 }, now: 'She has begun to trust him.', nowAt: 12 } } },
     dooms_quests_done: [{ text: 'Reach the Anchor', at: 1, gameDate: 'Day 11' }],
     dooms_world: world,
     dooms_canon: canon,
@@ -119,6 +120,7 @@ let memory;
 {
     memory = takeSnapshot(meta, { scene: 's4', takenAt: 99 });
     check('the snapshot carries the chat\'s stores (the map among them) and nothing else', same(Object.keys(memory.stores).sort(), [...HUB_KEYS].sort()) && HUB_KEYS.includes('dooms_atlas') && memory.scene === 's4' && memory.takenAt === 99, Object.keys(memory.stores).join(','));
+    check('the relationships are carried with nothing tied to a message (docs/relationships-plan.md)', (() => { const b = memory.stores.dooms_bonds; const e = b && Object.values(b.start)[0]; return !!e && e.values.trust === 3 && !e.at && e.now === 'She has begun to trust him.' && e.nowAt === 0 && !('readAt' in b); })(), JSON.stringify(memory.stores.dooms_bonds));
     check('the map is carried as the player made it, made safe: the spots, the markers made by hand, what was deleted, the roads; what is no part of a book left out (D172)', same(memory.stores.dooms_atlas.spots, { 'pin:hask': { x: 1, y: 2 }, 'loc:the-anchor': { x: -3, y: 0.5 } }) && memory.stores.dooms_atlas.made.length === 1 && memory.stores.dooms_atlas.made[0].label === 'Hask' && same(memory.stores.dooms_atlas.gone, ['loc:bedroom']) && memory.stores.dooms_atlas.roads.length === 1 && memory.stores.dooms_atlas.scale === 'region' && !('junk' in memory.stores.dooms_atlas) && same(sealStores(memory.stores).dooms_atlas, memory.stores.dooms_atlas) && !('dooms_atlas' in takeSnapshot({ dooms_tracker: {} }, {}).stores));
     check('the facts come from the committed tracker data', same(memory.facts, { date: 'Day 12', time: 'dusk → evening', location: 'The Anchor', weather: '🌧 rain over the harbour' }), JSON.stringify(memory.facts));
     const w = memory.stores.dooms_world;

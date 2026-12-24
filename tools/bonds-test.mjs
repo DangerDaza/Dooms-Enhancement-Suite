@@ -89,5 +89,20 @@ const told = B.buildBondsBlock(run([up, up], { start: withNow }), { present: ['J
 check('the sentence is told, with only what happened since', told.includes('Tobias \u2192 Jack: some trust. Tobias has started to rely on Jack. Since: he kept his word.'), told);
 check('a sentence written past the chat\'s end is left out', !B.computeBonds([], { start: B.normalizeStart({ a: { from: 'Tobias', to: 'Jack', values: {}, now: 'Tobias relies on Jack now.', nowAt: 9 } }), cfg, length: 5 }).get(B.bondKey('Tobias', 'Jack')).now);
 
+// into the next scene
+const scene = run([up, up, '<!--bonds\nTobias -> Jack: respect +2 | Jack took the blade meant for him | big\n-->', passing], { start: withNow });
+const folded = B.foldBonds(scene, cfg);
+const fe = folded.start[B.bondKey('Tobias', 'Jack')];
+check('End scene folds the sum into a start', fe.values.trust === 2 && fe.values.respect === 2 && fe.carried === true && fe.now.startsWith('Tobias has started') && fe.nowAt === 0 && !fe.at, JSON.stringify(fe));
+check('with the reasons that last, not the passing one', fe.why.length === 3 && fe.why.includes('Jack took the blade meant for him') && !fe.why.includes('snapped at him'), JSON.stringify(fe.why));
+const next = B.computeBonds([{ index: 1, changes: B.settleChanges(B.parseBondNotes(down), { resolve, cfg }).kept }], { start: B.normalizeStart(folded.start), cfg, length: 2 });
+const nb = get(next, 'Tobias', 'Jack');
+check('the next scene starts from it and moves on', nb.values.trust === 1 && nb.values.respect === 2 && nb.carried === true && nb.why.length === 3);
+const foldedNoNow = B.foldBonds(run([up, '<!--bonds\nTobias -> Jack: respect +2 | Jack took the blade meant for him | big\n-->']), cfg);
+const toldNext = B.buildBondsBlock(B.computeBonds([], { start: B.normalizeStart(foldedNoNow.start), cfg, length: 1 }), { present: ['Jack', 'Tobias'], player: 'Jack', cfg }).text;
+check('the narrator is still told why, from the scenes before', toldNext.includes('Why: he kept his word; Jack took the blade meant for him.'), toldNext);
+check('folding twice keeps what was carried', B.foldBonds(next, cfg).start[B.bondKey('Tobias', 'Jack')].why.includes('he lied'));
+check('a store sealed for another chat keeps nothing tied to a message', (() => { const sealed = B.sealBonds({ v: 1, readAt: 9, start: { a: { from: 'Tobias', to: 'Jack', values: { trust: 4 }, at: { trust: 7 }, now: 'Tobias relies on Jack now.', nowAt: 7 } } }); const e = Object.values(sealed.start)[0]; return e.values.trust === 4 && !e.at && e.nowAt === 0 && !('readAt' in sealed); })());
+
 console.log(failed ? `\n${failed} failed` : '\nAll passed');
 process.exit(failed ? 1 : 0);
