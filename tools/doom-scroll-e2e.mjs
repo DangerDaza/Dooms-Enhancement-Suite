@@ -513,6 +513,35 @@ async function main() {
         await phone.evaluate(() => document.getElementById('dooms-fab-settings').click());
         await phone.waitForFunction(() => !document.querySelector('#dooms-settings-fab .dooms-fab-menu.open'), null, { timeout: 3000 });
         console.log('ok  phone: a swipe up from the bottom opens the Doom button\'s menu');
+
+        // Long Shot's triple tap set to "Opens the menu, no button" (D201): on a phone the button is gone, and in Doom Scroll
+        // there is still a way in: three taps open the menu.
+        await phone.evaluate(async (b) => {
+            const { extensionSettings } = await import(`${b}/core/state.js`);
+            extensionSettings.fab = { ...(extensionSettings.fab || {}), knock: 'menu' };
+            window.__doomsFabKnock.sync();
+        }, base);
+        const probe = await phone.evaluate(() => { const f = document.getElementById('dooms-settings-fab'); return { nobutton: f.classList.contains('dooms-fab-nobutton') }; });
+        assert.equal(probe.nobutton, true, 'a phone has no button with the triple tap set to the menu');
+        await sleep(1200);
+        await finger.knock(box.x, box.y);
+        await sleep(600);
+        const after = await phone.evaluate(() => ({ menu: !!document.querySelector('#dooms-settings-fab .dooms-fab-menu.open'), clear: document.body.classList.contains('ds-clear') }));
+        assert.equal(after.menu, true, 'three taps open the Doom menu in Doom Scroll when there is no button');
+        assert.ok(await phone.locator('#dooms-settings-fab .dooms-fab-menu.open [data-action="des-settings"]').count() === 1, "and Doom's Settings is in it");
+        await phone.evaluate(() => document.getElementById('dooms-fab-settings').click());
+        await phone.waitForFunction(() => !document.querySelector('#dooms-settings-fab .dooms-fab-menu.open'), null, { timeout: 3000 });
+        await sleep(900);
+        await finger.drag(row.x, row.y, row.x, row.y - 160, { steps: 8, ms: 18, rest: 40 });
+        await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });    // the swipe up opens it with no button too
+        await phone.evaluate(async (b) => {
+            document.getElementById('dooms-fab-settings').click();
+            const { extensionSettings } = await import(`${b}/core/state.js`);
+            extensionSettings.fab.knock = 'off';
+            window.__doomsFabKnock.sync();
+            document.body.classList.remove('ds-clear');
+        }, base);
+        console.log('ok  phone: with no button, three taps still open the Doom menu');
         await phone.close();
 
         // Off again: SillyTavern's chat comes back.
