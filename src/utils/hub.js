@@ -1224,7 +1224,7 @@ export function markEnded(mark, { endedAt = 0, endDate = '', end = undefined } =
  * names beside it. The stores, the mark, the brief as the scenario, the
  * world's book as the chat lorebook when there is one, an integrity id.
  */
-export function sceneHeader({ stores = {}, mark = null, scenario = '', worldInfo = '', integrity = '', persona = '' } = {}) {
+export function sceneHeader({ stores = {}, mark = null, scenario = '', worldInfo = '', integrity = '', persona = '', note = '' } = {}) {
     const meta = {};
     for (const k of HUB_KEYS) if (stores[k] !== undefined && stores[k] !== null) meta[k] = copy(stores[k]);
     if (mark) meta[HUB_META_KEY] = copy(mark);
@@ -1232,6 +1232,7 @@ export function sceneHeader({ stores = {}, mark = null, scenario = '', worldInfo
     if (worldInfo) meta.world_info = clean(worldInfo, 200);
     if (integrity) meta.integrity = clean(integrity, 80);
     if (persona) meta.persona = clean(persona, 200);    // SillyTavern's own per-chat persona lock: the scene opens under the persona it was started with
+    if (note && String(note).trim()) meta.note_prompt = String(note).trim();    // SillyTavern's own Author's Note for the chat: the saved notes marked Always (src/utils/authorNotes.js)
     meta.tainted = true;    // SillyTavern's own "this chat has been played" flag: without it message 0 is a pristine greeting (overswipe loops, a card save replaces it)
     return { chat_metadata: meta, user_name: 'unused', character_name: 'unused' };
 }

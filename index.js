@@ -4346,6 +4346,18 @@ async function initUI() {
                     ];
                 },
             });
+            // Saved Author's Notes (src/systems/ui/authorNote.js; Dazia, 24 Dec 2026): this chat's own Author's Note and
+            // the saved ones to put in it, in a window over whichever chat screen is up. Loaded on the first press.
+            items.push({
+                id: 'author-note',
+                label: "Author's Note",
+                iconClass: 'fa-solid fa-note-sticky',
+                action: () => {
+                    import('./src/systems/ui/authorNote.js')
+                        .then(m => m.openAuthorNote())
+                        .catch(err => console.error("[Dooms Tracker] The Author's Note window failed to load:", err));
+                },
+            });
             // Doom Scroll (src/systems/doomScroll/): the way out to SillyTavern's own chat screen, and back. Never hidden:
             // it is the way out when Doom Scroll itself is what broke.
             if (doomScrollOn()) {

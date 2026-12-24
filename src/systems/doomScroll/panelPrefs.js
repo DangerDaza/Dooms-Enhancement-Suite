@@ -38,12 +38,13 @@ export const PANELS = [
     { key: 'quests', name: 'Quests', about: 'The main quest and the optional ones, edited in place' },
     { key: 'inventory', name: 'Inventory', about: 'The pack and the party pouch (while the inventory is on)' },
     { key: 'bonds', name: 'Relationships', about: 'How each character stands with each other one, with the reasons (while relationships are on)' },
+    { key: 'note', name: "Author's Note", about: "This chat's Author's Note and your saved notes, to put in or take out with a tap" },
 ];
 
 const KEYS = new Set(PANELS.map(p => p.key));
 const LEFT_ONLY = new Set(PANELS.filter(p => p.left).map(p => p.key));
 
-/** What a phone starts with: the PCP Side panel on the left; the tracker, thoughts, quests, inventory and relationships on the right. */
+/** What a phone starts with: the PCP Side panel on the left; the tracker, thoughts, quests, inventory and relationships on the right. The Author's Note panel is there to be added. */
 export const PANELS_START = { left: { on: true, list: ['pcp'] }, right: { on: true, list: ['tracker', 'thoughts', 'quests', 'inventory', 'bonds'] } };
 
 /** Panels that were renamed: a saved choice of the old name is the new one ('scene' was the Tracker panel's first form). */
