@@ -37,6 +37,7 @@ import { esc } from './html.js';
 import { blocksOf, speakerKey, withoutNotes, NOTE_TAGS } from './speech.js';
 import { withoutComments } from './richHtml.js';
 import { AGAIN_BUTTON } from './replyFailScreens.js';
+import { withoutTrackerBlock } from './trackerBlock.js';
 
 /** 'own' (the player wrote it), 'note' (never sent to the AI) or 'reply'. */
 export const kindOf = (m) => (m.is_user ? 'own' : m.is_system ? 'note' : 'reply');
@@ -93,7 +94,7 @@ export function partsOf(m, cast, { streaming = false, teller = '', noteTags = NO
     const kind = kindOf(m);
     const own = kind === 'own';
     const unwritten = streaming && Array.isArray(m.swipes) && Number.isInteger(m.swipe_id) && m.swipe_id >= m.swipes.length;    // a new version was asked for and hasn't begun
-    const text = shownText(m);
+    const text = kind === 'reply' ? withoutTrackerBlock(shownText(m), { streaming }) : shownText(m);    // the tracker's block in a reply is DES's data, not the story (src/trackerBlock.js)
     const read = unwritten ? [] : blocksOf(text, { streaming, speech: kind === 'reply', own: own || toolCalls(m), noteTags });    // a tool's message is read for the rolls it keeps, as the player's own text is
     const blocks = [];
     for (const b of read) {
