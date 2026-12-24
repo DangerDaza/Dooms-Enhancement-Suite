@@ -2704,3 +2704,12 @@ D240 and D241 built the dashboard and renamed scenes to chapters, but left the S
 - **Pick an opening (11b).** The button says "Start with this one", and a line under the buttons says the chapter opens in a chat of its own with the other openings as swipes.
 - **Read the chat in (10 to 10d).** Titled "Before chapter 1: read the story so far", "Reading <world>'s story", "Check the story so far" (its button: "Start chapter 1") and "The story so far is remembered".
 - **End chapter (12).** What happened comes first, then How it ended and What happens next, then where people stand, threads, contradictions, phrases and news. "End and start the next chapter" is the main button, then "End and continue here". The plain End is kept as "Only end it" (the walk-through did not draw it; nothing is dropped without asking). "Keep playing" is "Not now". A line says Undo End puts it all back until the next chapter starts.
+
+## 86. One relationship and one description a character again (2026-12-24, D246)
+
+The player opened a character in the Workshop, saw the "For" row above the relationship chips listing every user character and persona they had ever made (27 of them), asked what it was, and said: "remove it". D234 is taken back.
+
+- **The Workshop.** The "For" row is gone from above the relationship chips (Identity) and from above the description (Injection), with its hints, its "Start from the one for everyone" link and its styles. The chips and the box set the one relationship and the one description, as before D234.
+- **What is read.** `relationshipFor` and `descriptionFor` (`src/utils/characterWith.js`) answer with the shared ones whoever is played. Their callers are unchanged: the chapter brief and the openings, Inject into Scene, the roster's mark, the knife and sheet suggestions.
+- **What is kept.** Nothing saved is deleted. The `characterWith` store, the versions' `with` field and the helpers that keep them clean stay, and a card saved, renamed, exported or imported carries its sides along untouched. They are only no longer shown or read. The player's own settings held none when this was done.
+- `tools/character-with-test.mjs`, `tools/sheet-suggest-test.mjs` and `tools/hub-flow-test.mjs` now assert the one-for-everyone rule and that a saved side is left where it was.
