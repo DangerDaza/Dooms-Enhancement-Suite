@@ -308,6 +308,25 @@ async function main() {
         await sleep(300);
         console.log('ok  a computer always has the Doom button');
 
+        // /des reset typed in Doom Scroll's own box is run, not sent to the story; so is the line pasted into the browser's console.
+        const fabNow = () => page.evaluate(() => { const f = SillyTavern.getContext().extensionSettings; const d = Object.values(f).find(x => x && x.fab && 'hidden' in x.fab); return { hidden: d.fab.hidden, n: SillyTavern.getContext().chat.length }; });
+        const hideIt = () => page.evaluate(() => { const f = SillyTavern.getContext().extensionSettings; const d = Object.values(f).find(x => x && x.fab && 'hidden' in x.fab); d.fab.hidden = true; });
+        const before = await fabNow();
+        const placed = await page.evaluate(() => { const d = Object.values(SillyTavern.getContext().extensionSettings).find(x => x && x.fab && 'hidden' in x.fab); return d.fabPosition || null; });
+        await hideIt();
+        await page.fill('#ds-root .ds-ch-box', '/des reset');
+        await page.click('#ds-root .ds-ch-send');
+        await page.waitForFunction(() => { const f = SillyTavern.getContext().extensionSettings; const d = Object.values(f).find(x => x && x.fab && 'hidden' in x.fab); return d.fab.hidden === false; }, null, { timeout: 8000 });
+        assert.equal((await fabNow()).n, before.n, '/des reset added nothing to the chat');
+        await hideIt();
+        await page.evaluate(() => SillyTavern.getContext().executeSlashCommandsWithOptions('/des reset'));
+        assert.equal((await fabNow()).hidden, false, 'the console line brings the button back');
+        assert.equal(await fabShows(page), true);
+        // The reset also puts the button back in its starting spot; the rest of this run expects it where it was.
+        await page.evaluate((pos) => { const c = SillyTavern.getContext(); const d = Object.values(c.extensionSettings).find(x => x && x.fab && 'hidden' in x.fab); if (pos) d.fabPosition = pos; c.saveSettingsDebounced(); }, placed);
+        console.log('  the button was placed at', JSON.stringify(placed));
+        console.log('ok  /des reset works from Doom Scroll\'s box and from the console');
+
         // Phone size.
         await page.setViewportSize({ width: 390, height: 844 });
         await sleep(300);
@@ -446,6 +465,7 @@ async function main() {
         await finger.tap(box.x, box.y);    // a touch first: a browser lets a page add steps to its history only then
         await sleep(400);
         if (!await phone.locator('#dooms-settings-fab .dooms-fab-menu.open').count()) {
+            await sleep(900);    // the menu stays quiet for a moment after it is put away
             await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
             await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open', { timeout: 3000 });
         }
