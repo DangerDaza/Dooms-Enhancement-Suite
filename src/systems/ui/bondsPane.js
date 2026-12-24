@@ -69,7 +69,7 @@ function cardHtml(from, to, b, cfg) {
             ${b && b.now ? `<p class="cw-bond-now">${escapeHtml(b.now)}</p>` : ''}
             ${feelingsOn(cfg).map(f => sliderHtml(f, values[f.id] || 0, at[f.id] !== undefined)).join('')}
             ${reasonsHtml(b)}
-            ${b && b.why && b.why.length ? `<p class="cw-bond-hint cw-bond-earlier">From earlier scenes: ${escapeHtml(b.why.join('; '))}</p>` : ''}
+            ${b && b.why && b.why.length ? `<p class="cw-bond-hint cw-bond-earlier">From earlier chapters: ${escapeHtml(b.why.join('; '))}</p>` : ''}
         </article>`;
 }
 

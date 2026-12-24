@@ -31,7 +31,7 @@ export const HUB_META_KEY = 'dooms_hub';
 // player made is the world's, so every scene opens on it and what a scene adds to it is kept.
 export const HUB_KEYS = Object.freeze(['dooms_tracker', 'dooms_inventory', 'dooms_quests_done', 'dooms_world', 'dooms_canon', 'dooms_hooks', 'dooms_atlas', 'dooms_bonds']);
 export const ADOPTED_ID = 's0';        // the chat a world's scenes began from (D131, D172): "scene 0"
-export const ADOPTED_TITLE = 'Before the scenes';
+export const ADOPTED_TITLE = 'Before the chapters';
 export const OPENERS = 3;             // the openings a Start asks for unless the player chose another number (D221)
 export const MAX_OPENERS = 6;         // the most that can be asked for in one request
 export const MAX_OPENER_TITLE = 60;
@@ -201,9 +201,9 @@ export function sceneMenuModel({ mark = null, scene = null, ended = false, count
     // chat opened meanwhile): the one thing to do with it from here is go to it.
     if (away) {
         return {
-            number, label: `Scene ${number}`, line: `Scene ${number}${title ? `: ${title}` : ''}`, where: 'Being played. Its chat is not the one in front.',
+            number, label: `Chapter ${number}`, line: `Chapter ${number}${title ? `: ${title}` : ''}`, where: 'Being played. Its chat is not the one in front.',
             nudge: '', note: '', busy: false, ended: false, long: false, away: true,
-            items: [{ id: 'goto', label: `Go to scene ${number}`, icon: 'fa-solid fa-arrow-right-to-bracket', title: 'Opens its chat', off: false, lit: true }],
+            items: [{ id: 'goto', label: `Go to chapter ${number}`, icon: 'fa-solid fa-arrow-right-to-bracket', title: 'Opens its chat', off: false, lit: true }],
         };
     }
     const place = mark && mark.place && mark.place.label ? mark.place.label : (scene && scene.place ? scene.place.label : '');
@@ -213,8 +213,8 @@ export function sceneMenuModel({ mark = null, scene = null, ended = false, count
     const off = !!busy;
     return {
         number,
-        label: `Scene ${number}`,
-        line: busy || `Scene ${number}${title ? `: ${title}` : ''}${ended ? ' (ended)' : ''}`,
+        label: `Chapter ${number}`,
+        line: busy || `Chapter ${number}${title ? `: ${title}` : ''}${ended ? ' (ended)' : ''}`,
         where: busy ? '' : [ended ? '' : place, date, length].filter(Boolean).join(' · '),
         nudge: lit ? 'A good place to go on in a fresh chat.' : '',
         note: clean(note, 400),
@@ -223,10 +223,10 @@ export function sceneMenuModel({ mark = null, scene = null, ended = false, count
         long: lit,
         away: false,
         items: [
-            { id: 'continue', label: 'Continue fresh', icon: 'fa-solid fa-forward-step', title: ended ? 'Start the next scene straight on from this one: the same place, the same people, no time passed' : 'End this scene and go straight on in a fresh chat: the same place, the same people, no time passed', off, lit },
+            { id: 'continue', label: 'Continue fresh', icon: 'fa-solid fa-forward-step', title: ended ? 'Start the next chapter straight on from this one: the same place, the same people, no time passed' : 'End this chapter and go straight on in a fresh chat: the same place, the same people, no time passed', off, lit },
             ended
-                ? { id: 'reopen', label: `Reopen scene ${number}`, icon: 'fa-solid fa-rotate-left', title: 'Play on; ending it again replaces its record and the memory', off, lit: false }
-                : { id: 'end', label: `End scene ${number}`, icon: 'fa-solid fa-flag-checkered', title: 'Write the record of this scene and remember it', off, lit: false },
+                ? { id: 'reopen', label: `Reopen chapter ${number}`, icon: 'fa-solid fa-rotate-left', title: 'Play on; ending it again replaces its record and the memory', off, lit: false }
+                : { id: 'end', label: `End chapter ${number}`, icon: 'fa-solid fa-flag-checkered', title: 'Write the record of this chapter and remember it', off, lit: false },
         ],
     };
 }
@@ -354,7 +354,7 @@ export function normalizeWorldEntry(raw) {
     const e = emptyWorldEntry();
     e.card = clean(r.card, 200);
     e.name = clean(r.name, 80);            // the story's own name (D216); '' for one named after where it began
-    e.campaign = clean(r.campaign, 80);    // the Lore Library campaign this world is the scenes of (D172); '' for a world of its own
+    e.campaign = clean(r.campaign, 80);    // the Lore Library campaign this story is part of (D172, D238: kept on each story); '' for none
     e.style = normalizeStyle(r.style);     // the phrases held against the next scenes (D179)
     e.continuity = normalizeContinuity(r.continuity);    // where each person stands now, and the threads left open (D188)
     e.plot = clean(r.plot, MAX_PLOT);      // the overarching plot: the story so far and where it is heading, as the last End left it (D236)
@@ -372,10 +372,25 @@ export function normalizeWorldEntry(raw) {
     return capScenes(e);
 }
 
+/** Lorebook names as kept in a list: strings, trimmed, each once, in the order given (D242). */
+export function cleanBookNames(list) {
+    const out = [];
+    for (const v of Array.isArray(list) ? list : []) { const n = String(v == null ? '' : v).trim().slice(0, 200); if (n && !out.includes(n)) out.push(n); if (out.length >= 500) break; }
+    return out;
+}
+
 /** extensionSettings.hub made safe: the rules and every world's entry. */
 export function normalizeHub(raw) {
     const r = isObj(raw) ? raw : {};
-    const out = { v: 1, ...hubConfig({ hub: r }), worlds: {}, maps: {}, news: {} };
+    const out = { v: 1, ...hubConfig({ hub: r }), worlds: {}, maps: {}, news: {}, campaigns: {}, campaignsCarried: r.campaignsCarried === 1 ? 1 : 0 };
+    // A world's icon (D239), by the world's id: picked when the world was made.
+    // A world's lorebooks (D242): the books every campaign in the world may pick from. Names only; nothing is switched on by being here.
+    out.books = {};
+    if (isObj(r.books)) for (const [id, v] of Object.entries(r.books)) { const k = clean(id, 60); const list = cleanBookNames(v); if (k && list.length) out.books[k] = list; }
+    out.icons = {};
+    if (isObj(r.icons)) for (const [id, v] of Object.entries(r.icons)) { const k = clean(id, 60); const i = clean(v, 40); if (k && /^[a-z0-9-]+$/.test(i)) out.icons[k] = i; }
+    // The world each campaign sits in (D238), by the campaign's id: a world holds many campaigns, a campaign sits in one world.
+    if (isObj(r.campaigns)) for (const [id, c] of Object.entries(r.campaigns)) { const k = clean(id, 80); const w = isObj(c) ? clean(c.world, 60) : ''; if (k && w) out.campaigns[k] = { world: w }; }
     if (isObj(r.worlds)) for (const [id, w] of Object.entries(r.worlds)) { const k = clean(id, 70); if (k) out.worlds[k] = normalizeWorldEntry(w); }    // a story's id is its world's and a number (D216)
     // A world's one map (D217), by the world's id: shared by its stories and by every chat of it.
     if (isObj(r.maps)) for (const [id, b] of Object.entries(r.maps)) { const k = clean(id, 60); if (k && isObj(b)) out.maps[k] = normalizeBook(b); }
@@ -1152,7 +1167,7 @@ export function openerMessage({ name = 'Narrator', openers = [], chosen = 0, sen
 
 /** A scene's title: the opener's, else the seed's label, else the place's. */
 export function sceneTitle({ opener = null, seed = null, place = '' } = {}) {
-    return clean(opener && opener.title, MAX_TITLE) || clean(seed && (seed.label || seed.text), MAX_TITLE) || clean(place, MAX_TITLE) || 'A scene';
+    return clean(opener && opener.title, MAX_TITLE) || clean(seed && (seed.label || seed.text), MAX_TITLE) || clean(place, MAX_TITLE) || 'A chapter';
 }
 
 // ─── The file (D118) ────────────────────────────────────────────────────
@@ -1645,17 +1660,17 @@ export function describeDeleteResult(r) {
             : !t.undone && !t.kept ? ' Its End had changed nothing in the world, so there was nothing to take back.'
             : !t.undone ? ` Nothing it changed in the world could be taken back: ${t.kept} ${t.kept === 1 ? 'thing stays as it is' : 'things stay as they are'}, changed again since.`
             : ` ${t.undone} ${t.undone === 1 ? 'thing' : 'things'} it changed in the world ${t.undone === 1 ? 'is' : 'are'} taken back${t.kept ? `; ${t.kept} ${t.kept === 1 ? 'stays' : 'stay'} as ${t.kept === 1 ? 'it is' : 'they are'}, changed again since` : ''}.`;
-        return `Scene ${n} is deleted, and ${went}.${back}${moved}`;
+        return `Chapter ${n} is deleted, and ${went}.${back}${moved}`;
     }
     const why = {
-        'no-scene': 'That scene is no longer in the list.',
-        first: 'Scene 0 is the chat the scenes began from: it is not deleted. Play as scenes on that chat again starts the world over from it.',
+        'no-scene': 'That chapter is no longer in the list.',
+        first: 'Chapter 0 is the chat the chapters began from: it is not deleted. Play as chapters on that chat again starts the world over from it.',
         'no-world': 'No world to delete it from.',
         'card-gone': 'The narrator card is gone, so its chat cannot be reached.',
         busy: 'A reply or a request is running; try again when it is done.',
-        switch: `The scene's chat is in front and another could not be opened in its place${r.error ? ` (${r.error})` : ''}. Nothing was deleted.`,
-        file: `SillyTavern did not delete the chat${r.error ? ` (${r.error})` : ''}. The scene is still in the list.`,
-        card: `SillyTavern did not delete the scene's narrator card${r.error ? ` (${r.error})` : ''}. The scene is still in the list.`,
+        switch: `The chapter's chat is in front and another could not be opened in its place${r.error ? ` (${r.error})` : ''}. Nothing was deleted.`,
+        file: `SillyTavern did not delete the chat${r.error ? ` (${r.error})` : ''}. The chapter is still in the list.`,
+        card: `SillyTavern did not delete the chapter's narrator card${r.error ? ` (${r.error})` : ''}. The chapter is still in the list.`,
     };
     return why[r.reason] || `Nothing was deleted: ${r.error || r.reason || 'unknown'}.`;
 }
@@ -1721,46 +1736,46 @@ export function lastRecaps(entry, count = 2) {
 /** One line for the hub's foot and the Settings status (D128). */
 export function hubStatusLine({ worldName = '', entry = null, cardName = '', sceneCards = false, campaign } = {}) {
     // With the campaign it is attached to (D213), where the caller says which: '' is a world in no campaign.
-    const whose = campaign === undefined ? '' : clean(campaign, 80) ? ` (${clean(campaign, 80)}'s world)` : ' (in no campaign)';
+    const whose = campaign === undefined ? '' : clean(campaign, 80) ? ` (${clean(campaign, 80)})` : ' (in no campaign)';
     const name = `${clean(worldName, 80) || 'This world'}${whose}`;
     // With a card made for every scene (D209) a world needs none of its own to be played.
     if (!sceneCards && (!entry || !entry.card)) return `${name}: no narrator card yet; pick one to play it from the hub.`;
-    if (!entry) return `${name}: every scene gets a narrator card of its own; no scene played yet.`;
+    if (!entry) return `${name}: every chapter gets a narrator card of its own; no chapter played yet.`;
     const open = openSceneOf(entry);
     const ended = entry.scenes.filter(s => s.status === 'ended').length;
     const aside = entry.scenes.filter(s => s.status === 'aside' && !s.gone).length;
     const facts = entry.memory && entry.memory.facts;
-    const when = facts && facts.date ? `the world's date is ${facts.date}${facts.time ? `, ${facts.time}` : ''}` : 'no scene ended yet';
-    const narrated = sceneCards ? 'every scene gets a narrator card of its own' : cardName ? `narrated by ${clean(cardName, 80)}` : 'narrator card set';
-    const count = `${ended} scene${ended === 1 ? '' : 's'} played${aside ? `, ${aside} set aside` : ''}`;
-    const now = open ? `scene ${open.id.replace(/^s/, '')} open${open.place.label ? ` at ${open.place.label}` : ''}${open.startDate ? ` since ${open.startDate}` : ''}` : when;
+    const when = facts && facts.date ? `the world's date is ${facts.date}${facts.time ? `, ${facts.time}` : ''}` : 'no chapter ended yet';
+    const narrated = sceneCards ? 'every chapter gets a narrator card of its own' : cardName ? `narrated by ${clean(cardName, 80)}` : 'narrator card set';
+    const count = `${ended} chapter${ended === 1 ? '' : 's'} played${aside ? `, ${aside} set aside` : ''}`;
+    const now = open ? `chapter ${open.id.replace(/^s/, '')} open${open.place.label ? ` at ${open.place.label}` : ''}${open.startDate ? ` since ${open.startDate}` : ''}` : when;
     return `${name}: ${narrated}; ${count}; ${now}.`;
 }
 
 /** One line for the Start sheet after Start was pressed. */
 export function describeStartResult(r) {
     if (!r) return '';
-    if (r.ok) return `Scene ${String(r.scene && r.scene.id || '').replace(/^s/, '') || ''} is open${r.scene && r.scene.place && r.scene.place.label ? ` at ${r.scene.place.label}` : ''}.`;
+    if (r.ok) return `Chapter ${String(r.scene && r.scene.id || '').replace(/^s/, '') || ''} is open${r.scene && r.scene.place && r.scene.place.label ? ` at ${r.scene.place.label}` : ''}.`;
     const why = {
         off: 'Live World is off (Settings → Live World).',
         'no-card': 'This world has no narrator card yet.',
-        card: 'SillyTavern could not make the scene\'s narrator card, so nothing was started.',
+        card: 'SillyTavern could not make the chapter\'s narrator card, so nothing was started.',
         'card-gone': 'The narrator card is gone; pick another.',
         'no-world': 'No world to play.',
-        'scene-open': 'A scene is still open: end it or set it aside first.',
+        'scene-open': 'A chapter is still open: end it or set it aside first.',
         temporary: 'A temporary chat is in front; open any card first.',
         group: 'A group cannot be the narrator.',
         'too-old': 'This SillyTavern is too old for the hub.',
         openers: 'The narrator wrote no usable opener; write your own, ask again, or start without one.',
         file: 'SillyTavern refused the new chat file.',
-        open: 'The chat is written; open it from Scenes.',
-        'chat-gone': 'That scene\'s chat file is not there any more, so it was not opened. Its record stays in the list.',
+        open: 'The chat is written; open it from Chapters.',
+        'chat-gone': 'That chapter\'s chat file is not there any more, so it was not opened. Its record stays in the list.',
         busy: 'Another request is running; try again in a moment.',
         cancelled: 'Nothing was started.',
         stopped: 'Stopped. Nothing was started, and your words are kept.',
     };
     if (r.reason === 'timeout') return `${r.error || 'A step did not answer in time'}. Nothing was started, and your words are kept: try again.`;
-    if (r.reason === 'error') return `Something went wrong while the scene was prepared (${r.error || 'unknown'}). Nothing was started, and your words are kept.`;
+    if (r.reason === 'error') return `Something went wrong while the chapter was prepared (${r.error || 'unknown'}). Nothing was started, and your words are kept.`;
     return why[r.reason] || `Nothing was started: ${r.error || r.reason || 'unknown'}.`;
 }
 
@@ -1777,9 +1792,9 @@ export function startStepWords({ step = '', words = '', count = OPENERS } = {}) 
     if (step === 'gap') return `Moving the world on${words ? ` (${clean(words, 80)})` : ''}…`;
     if (step === 'lore') return 'Reading the lorebooks…';
     if (step === 'book') return 'Reading where the people stand…';
-    if (step === 'lines') return 'Reading the last lines of the scene before…';
+    if (step === 'lines') return 'Reading the last lines of the chapter before…';
     if (step === 'line') return 'Waiting for another request to finish…';
-    if (step === 'opening') return 'Opening the scene…';
+    if (step === 'opening') return 'Opening the chapter…';
     return n === 1 ? 'Writing how it could open…' : `Writing ${countWord(n)} ways it could open…`;
 }
 
@@ -1872,9 +1887,8 @@ export function describeDirection(read) {
 // A story is an entry of the hub's store, as a world's one memory was.
 // The first story of a world is kept under the world's own id, so that
 // everything made before stories is a first story as it stands; the
-// ones after it under the world's id, a `~` and a number. The world's
-// campaign is kept on the entry under the world's own id, whichever
-// story that is.
+// ones after it under the world's id, a `~` and a number. Each story
+// keeps the campaign it is part of on its own entry (D238).
 
 export const STORY_SEP = '~';    // never in a world's id (letters, digits and hyphens)
 
@@ -2019,12 +2033,13 @@ export function storiesOf(worlds, packId, cardName = null) {
     });
 }
 
-// ─── A campaign's world (D213) ──────────────────────────────────────────
+// ─── A campaign's world (D213, D238) ────────────────────────────────────
 //
 // The Lore Library's active campaign decides the world, as it decides which
-// version of a character is in play: one campaign, one world. The link is
-// kept on the world's entry in the hub (`campaign`), so a world carries its
-// campaign with its scenes and its memory.
+// version of a character is in play. A world holds many campaigns; a
+// campaign sits in one world (`hub.campaigns`), and each story keeps the
+// campaign it is part of on its own entry (`campaign`). Nothing a campaign
+// does takes another campaign out of its world.
 
 /** The player's own worlds, id → name, as the World Builder keeps them (the blank world and the template are no one's). */
 export function ownWorlds(settings) {
@@ -2039,22 +2054,88 @@ export function ownWorlds(settings) {
     return out;
 }
 
-const hubWorldsOf = (settings) => (settings && isObj(settings.hub) && isObj(settings.hub.worlds) ? settings.hub.worlds : {});
+/** Of several worlds, the one most played (scenes, then the last played, then by id). */
+function mostPlayed(worlds, ids) {
+    const weight = (w) => { const s = storyIdsOf(worlds, w); return [s.reduce((n, sid) => n + worlds[sid].scenes.length, 0), s.reduce((m, sid) => Math.max(m, storyPlayedAt(worlds[sid])), 0)]; };
+    return ids.slice().sort((a, b) => { const x = weight(a); const y = weight(b); return (y[0] - x[0]) || (y[1] - x[1]) || a.localeCompare(b); })[0] || '';
+}
 
 /**
- * The world a campaign is attached to; '' when it has none. One campaign,
- * one world: where several worlds name the same campaign (from before
- * that held), the one most played is its world.
+ * The carry-over to one world, many campaigns (D238). Before it, a world
+ * held one campaign, kept on the entry under the world's own id, and every
+ * story of the world was that campaign's. After it, each story keeps its
+ * own campaign, and `campaigns` says which world each campaign sits in.
+ *
+ * Only fills what is blank: a story that already names a campaign keeps
+ * it, and a campaign already given a world keeps that one. Done once
+ * (`campaignsCarried`), so running it again changes nothing. Nothing is
+ * taken away. `before` is what the links were, to put back by hand.
+ * @returns {{ hub: object, changed: boolean, before: { worlds: Object<string,string>, campaigns: object }|null }}
+ */
+export function carryCampaigns(raw) {
+    const hub = isObj(raw) ? raw : {};
+    if (hub.campaignsCarried === 1) return { hub, changed: false, before: null };
+    const worlds = isObj(hub.worlds) ? hub.worlds : {};
+    const campaigns = isObj(hub.campaigns) ? { ...hub.campaigns } : {};
+    const before = { worlds: {}, campaigns: JSON.parse(JSON.stringify(campaigns)) };
+    for (const [id, e] of Object.entries(worlds)) if (isObj(e) && e.campaign) before.worlds[id] = String(e.campaign);
+    const out = { ...worlds };
+    // A campaign's world: the world whose own entry names it; of several (from before one campaign, one world), the most played.
+    const byCampaign = {};
+    for (const [id, e] of Object.entries(worlds)) if (packOf(id) === id && isObj(e) && typeof e.campaign === 'string' && e.campaign) (byCampaign[e.campaign] = byCampaign[e.campaign] || []).push(id);
+    for (const [cid, ids] of Object.entries(byCampaign)) if (!isObj(campaigns[cid]) || !campaigns[cid].world) campaigns[cid] = { world: mostPlayed(worlds, ids) };
+    // Each story of a world with a campaign takes that campaign, unless it names one already.
+    for (const [id, e] of Object.entries(worlds)) {
+        const pack = packOf(id);
+        if (id === pack || !isObj(e) || e.campaign) continue;
+        const head = worlds[pack];
+        if (isObj(head) && typeof head.campaign === 'string' && head.campaign) out[id] = { ...e, campaign: head.campaign };
+    }
+    return { hub: { ...hub, worlds: out, campaigns, campaignsCarried: 1 }, changed: true, before };
+}
+
+/** The settings' hub as it is after the carry-over (D238): what every reader below goes by, so a hub not carried over yet reads the same. */
+function carriedHub(settings) {
+    return carryCampaigns(settings && isObj(settings.hub) ? settings.hub : {}).hub;
+}
+
+/** The campaign a story is part of (D238); '' for none. */
+export function storyCampaignOf(worlds, storyId) {
+    const e = isObj(worlds) ? worlds[String(storyId || '')] : null;
+    return isObj(e) && typeof e.campaign === 'string' ? e.campaign : '';
+}
+
+/**
+ * The world a campaign sits in; '' when it has none (D238): the one the
+ * hub names for it, else the world of its stories (the most played of
+ * them). Only a world that is still the player's counts.
  */
 export function campaignWorldId(settings, campaignId) {
     const id = String(campaignId || '').trim();
     if (!id) return '';
     const own = ownWorlds(settings);
-    const worlds = hubWorldsOf(settings);
-    const hits = Object.keys(worlds).filter(w => own[w] !== undefined && isObj(worlds[w]) && worlds[w].campaign === id);
-    if (hits.length < 2) return hits[0] || '';
-    const weight = (w) => { const ids = storyIdsOf(worlds, w); return [ids.reduce((n, sid) => n + worlds[sid].scenes.length, 0), ids.reduce((m, sid) => Math.max(m, storyPlayedAt(worlds[sid])), 0)]; };
-    return hits.sort((a, b) => { const x = weight(a); const y = weight(b); return (y[0] - x[0]) || (y[1] - x[1]) || a.localeCompare(b); })[0];
+    const hub = carriedHub(settings);
+    const named = isObj(hub.campaigns) && isObj(hub.campaigns[id]) ? String(hub.campaigns[id].world || '') : '';
+    if (named && own[named] !== undefined) return named;
+    const worlds = isObj(hub.worlds) ? hub.worlds : {};
+    const packs = [...new Set(Object.keys(worlds).filter(k => isObj(worlds[k]) && worlds[k].campaign === id).map(packOf))].filter(w => own[w] !== undefined);
+    return packs.length < 2 ? packs[0] || '' : mostPlayed(worlds, packs);
+}
+
+/** The campaigns that sit in a world (D238), in the Lore Library's order: [{ id, name }]. A campaign the Lore Library no longer has is left out. */
+export function campaignsInWorld(settings, packId) {
+    const pack = String(packId || '');
+    if (!pack) return [];
+    return campaignsOf(settings).filter(c => campaignWorldId(settings, c.id) === pack);
+}
+
+/** The stories of a world that are part of a campaign (D238), in the order they were begun. */
+export function campaignStoryIds(settings, campaignId) {
+    const id = String(campaignId || '');
+    const pack = campaignWorldId(settings, id);
+    if (!id || !pack) return [];
+    const worlds = carriedHub(settings).worlds || {};
+    return storyIdsOf(worlds, pack).filter(sid => storyCampaignOf(worlds, sid) === id);
 }
 
 /** Whether the Lore Library is switched on (it is unless switched off): with it off there are no campaigns to follow, and a world is the chat's own, as before. */
@@ -2085,22 +2166,20 @@ export function activeCampaignWorldId(settings) {
 }
 
 /**
- * Every world of the player's with the campaign it is attached to, for the
- * list a campaign's world is chosen from: by name. A world several entries
- * make the same campaign's counts as that campaign's only where it is the
- * one the campaign uses.
- * @returns {{ id: string, name: string, campaign: string, campaignName: string, scenes: number }[]}
+ * Every world of the player's with the campaigns that sit in it (D238),
+ * by name. `campaign` is the first of them (the one its first story is
+ * part of, when that one sits here), kept for the screens that show one.
+ * @returns {{ id: string, name: string, campaign: string, campaignName: string, campaigns: { id: string, name: string }[], scenes: number, stories: number }[]}
  */
 export function worldsByCampaign(settings) {
     const own = ownWorlds(settings);
-    const worlds = hubWorldsOf(settings);
-    const names = Object.fromEntries(campaignsOf(settings).map(c => [c.id, c.name]));
+    const worlds = carriedHub(settings).worlds || {};
     return Object.keys(own).map(id => {
-        const e = isObj(worlds[id]) ? worlds[id] : null;
-        const named = e && typeof e.campaign === 'string' && names[e.campaign] !== undefined ? e.campaign : '';
-        const campaign = named && campaignWorldId(settings, named) === id ? named : '';
+        const campaigns = campaignsInWorld(settings, id);
+        const head = storyCampaignOf(worlds, id);
+        const first = campaigns.find(c => c.id === head) || campaigns[0] || null;
         const stories = storyIdsOf(worlds, id);
-        return { id, name: own[id], campaign, campaignName: campaign ? names[campaign] : '', scenes: stories.reduce((n, sid) => n + worlds[sid].scenes.filter(x => isObj(x) && x.id !== ADOPTED_ID).length, 0), stories: stories.length };
+        return { id, name: own[id], campaign: first ? first.id : '', campaignName: first ? first.name : '', campaigns, scenes: stories.reduce((n, sid) => n + worlds[sid].scenes.filter(x => isObj(x) && x.id !== ADOPTED_ID).length, 0), stories: stories.length };
     }).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
@@ -2173,17 +2252,17 @@ export function describeEndResult(r) {
         const nw = r.news && typeof r.news === 'object' ? r.news : null;
         if (nw && (nw.events || nw.clocks)) parts.push(`${[nw.events ? `${nw.events} world ${nw.events === 1 ? 'event' : 'events'}` : '', nw.clocks ? `${nw.clocks} clock ${nw.clocks === 1 ? 'move' : 'moves'}` : ''].filter(Boolean).join(' and ')} sent out as news to the world's other ${Array.isArray(nw.to) && nw.to.length === 1 ? 'story' : 'stories'}`);
         const found = Number.isFinite(r.conflicts) ? r.conflicts : 0;
-        return `The scene is ended and remembered${parts.length ? ` (${parts.join(', ')})` : ''}.${found ? ` ${found === 1 ? 'One thing in it contradicts' : `${found} things in it contradict`} what was established: the Atlas lists ${found === 1 ? 'it' : 'them'}, and one Undo puts the End back.` : ''}`;
+        return `The chapter is ended and remembered${parts.length ? ` (${parts.join(', ')})` : ''}.${found ? ` ${found === 1 ? 'One thing in it contradicts' : `${found} things in it contradict`} what was established: the Atlas lists ${found === 1 ? 'it' : 'them'}, and one Undo puts the End back.` : ''}`;
     }
     const why = {
-        'not-scene': 'This chat is not a scene.',
-        'not-open': 'The scene is not open.',
-        'wrong-chat': 'The scene\'s chat is not in front; open it from Scenes.',
+        'not-scene': 'This chat is not a chapter.',
+        'not-open': 'The chapter is not open.',
+        'wrong-chat': 'The chapter\'s chat is not in front; open it from Chapters.',
         flush: 'The chat could not be saved; nothing in the world was touched.',
-        changed: 'The chat changed; end it again from the Scenes panel.',
+        changed: 'The chat changed; end it again from the Chapters panel.',
         busy: 'A generation is running; End waits for it.',
-        cancelled: 'The scene stays open.',
-        stopped: 'Stopped. The scene stays open; End scene writes the record again from the start.',
+        cancelled: 'The chapter stays open.',
+        stopped: 'Stopped. The chapter stays open; End chapter writes the record again from the start.',
     };
-    return why[r.reason] || `The scene stays open: ${r.error || r.reason || 'unknown'}.`;
+    return why[r.reason] || `The chapter stays open: ${r.error || r.reason || 'unknown'}.`;
 }

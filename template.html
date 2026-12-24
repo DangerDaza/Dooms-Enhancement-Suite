@@ -1940,9 +1940,9 @@
                     <div class="rpg-setting-row">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Live World</span>
-                            <span class="rpg-setting-hint">A world that moves between scenes. A world pack gives it places,
+                            <span class="rpg-setting-hint">A world that moves between chapters. A world pack gives it places,
                                 plot clocks and a cast; each chat keeps its own copy. Every few replies a quiet background
-                                request reads the recent scenes and moves the clocks and the last-seen places, and one short
+                                request reads the recent chapters and moves the clocks and the last-seen places, and one short
                                 line tells the narrator where things stand. Nothing is ever written into the chat.</span>
                         </div>
                         <label class="rpg-toggle-switch">
@@ -2058,20 +2058,20 @@
                     <div class="rpg-subsection-label rpg-world-sub" style="margin-top:12px;">The Hub <span class="rpg-accordion-badge rpg-beta-badge" title="The Hub is in beta: nothing happens until a world has a narrator card.">Beta</span></div>
                     <div class="rpg-setting-row rpg-world-sub">
                         <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Play a world as scenes</span>
-                            <span class="rpg-setting-hint">A world played as many small chats. Each scene is a fresh chat on the
+                            <span class="rpg-setting-label">Play a world as chapters</span>
+                            <span class="rpg-setting-hint">A world played as many small chats. Each chapter is a fresh chat on the
                                 world's narrator card, opened with a brief and three openers; End remembers it (a recap, the
-                                ledger, the world moved, a snapshot the next scene starts from). The long chat stays as it
-                                is: a chat that is not a scene plays exactly as today.</span>
+                                ledger, the world moved, a snapshot the next chapter starts from). The long chat stays as it
+                                is: a chat that is not a chapter plays exactly as today.</span>
                         </div>
                         <select id="rpg-hub-world" class="rpg-accordion-select"></select>
                     </div>
                     <div class="rpg-setting-row rpg-world-sub">
                         <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">A narrator card for every scene</span>
-                            <span class="rpg-setting-hint">Starting a scene makes a new, blank narrator card for it, with the scene's
-                                three openings as the card's greetings. The card is tagged with its world and goes when the scene is
-                                deleted. Off: every scene is a chat on the world's one narrator card, picked below.</span>
+                            <span class="rpg-setting-label">A narrator card for every chapter</span>
+                            <span class="rpg-setting-hint">Starting a chapter makes a new, blank narrator card for it, with the chapter's
+                                three openings as the card's greetings. The card is tagged with its world and goes when the chapter is
+                                deleted. Off: every chapter is a chat on the world's one narrator card, picked below.</span>
                         </div>
                         <label class="rpg-toggle-switch">
                             <input type="checkbox" id="rpg-hub-scene-cards" />
@@ -2081,7 +2081,7 @@
                     <div class="rpg-setting-row rpg-world-sub">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Narrator card</span>
-                            <span class="rpg-setting-hint">The character card the world's scenes are chats of when scenes do not
+                            <span class="rpg-setting-hint">The character card the world's chapters are chats of when chapters do not
                                 get a card each: any card, one card
                                 per world. Make a narrator card builds one from the world, with no greeting of its own.</span>
                             <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
@@ -2093,20 +2093,20 @@
                     <p class="rpg-note-text rpg-world-sub" id="rpg-hub-status" style="margin-top:4px;"></p>
                     <div class="rpg-setting-row rpg-world-sub">
                         <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Its scenes</span>
-                            <span class="rpg-setting-hint">Open its scenes shows the world in the Atlas, on its Scenes tab,
-                                whatever chat is open (the same as /hub); Start a scene opens the sheet there. End
+                            <span class="rpg-setting-label">Its chapters</span>
+                            <span class="rpg-setting-hint">Open its chapters shows the world in the Atlas, on its Chapters tab,
+                                whatever chat is open (the same as /hub); Start a chapter opens the sheet there. End
                                 remembers: the recap always; the ledger when Canon is on; the world when Live World is on.</span>
                             <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
-                                <button id="rpg-hub-open" class="rpg-accordion-action-btn" type="button" title="The world in the Atlas, on its Scenes tab"><i class="fa-solid fa-clapperboard"></i> Open its scenes</button>
-                                <button id="rpg-hub-start" class="rpg-accordion-action-btn" type="button" title="A fresh chat on the narrator card, from a place of the world"><i class="fa-solid fa-play"></i> Start a scene</button>
+                                <button id="rpg-hub-open" class="rpg-accordion-action-btn" type="button" title="The world in the Atlas, on its Chapters tab"><i class="fa-solid fa-clapperboard"></i> Open its chapters</button>
+                                <button id="rpg-hub-start" class="rpg-accordion-action-btn" type="button" title="A fresh chat on the narrator card, from a place of the world"><i class="fa-solid fa-play"></i> Start a chapter</button>
                             </div>
                         </div>
                     </div>
                     <div class="rpg-setting-row rpg-world-sub">
                         <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Count repeated phrases when a scene ends</span>
-                            <span class="rpg-setting-hint">Off by default. On: the End sheet lists the phrases the narrator used most in the scene, and the ticked ones are kept out of the next scenes.</span>
+                            <span class="rpg-setting-label">Count repeated phrases when a chapter ends</span>
+                            <span class="rpg-setting-hint">Off by default. On: the End sheet lists the phrases the narrator used most in the chapter, and the ticked ones are kept out of the next chapters.</span>
                         </div>
                         <label class="rpg-toggle-switch">
                             <input type="checkbox" id="rpg-hub-style-law" />
@@ -2115,9 +2115,9 @@
                     </div>
                     <div class="rpg-setting-row rpg-world-sub">
                         <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Show a bar above a scene's chat</span>
-                            <span class="rpg-setting-hint">Off by default: nothing is put above the chat, and a scene's options (Continue fresh, End scene)
-                                are under Scene in the Doom button's menu. On: a bar above the chat with the scene's name, place and date and the same options.</span>
+                            <span class="rpg-setting-label">Show a bar above a chapter's chat</span>
+                            <span class="rpg-setting-hint">Off by default: nothing is put above the chat, and a chapter's options (Continue fresh, End chapter)
+                                are under Chapter in the Doom button's menu. On: a bar above the chat with the chapter's name, place and date and the same options.</span>
                         </div>
                         <label class="rpg-toggle-switch">
                             <input type="checkbox" id="rpg-hub-strip" />
@@ -2127,7 +2127,7 @@
                     <div class="rpg-setting-row rpg-world-sub">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Suggest a fresh chat after this many messages</span>
-                            <span class="rpg-setting-hint">From this many messages on, the Doom button shows a dot and its Scene entry suggests
+                            <span class="rpg-setting-hint">From this many messages on, the Doom button shows a dot and its Chapter entry suggests
                                 going on in a fresh chat; Continue fresh does that in one tap. 0: never suggest.</span>
                         </div>
                         <input type="number" id="rpg-hub-nudge" class="rpg-accordion-input" min="0" max="500" step="5" value="60" style="width: 64px;" />
@@ -2156,7 +2156,7 @@
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Canon</span>
                             <span class="rpg-setting-hint">A memory that keeps its shape. Every few replies a quiet background
-                                request reads the recent scenes and keeps a ledger of what the story has established:
+                                request reads the recent chapters and keeps a ledger of what the story has established:
                                 people in one line each, places, things, facts, promises, secrets. One compact block
                                 tells the narrator what stands, every turn, however long the chat. Nothing is written
                                 into the chat. The ledger is the shelf's Canon page; a line you write or pin there is
@@ -2411,7 +2411,7 @@
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Draw new places automatically</span>
                             <span class="rpg-setting-hint">A place's card in the Atlas (Live World) shows its picture when it has one.
-                                Draw on the card asks the AI for a short description of the place from the scenes there and renders it
+                                Draw on the card asks the AI for a short description of the place from the chapters there and renders it
                                 with the source above; with this on, a place is drawn the first time the story reaches it, after
                                 the reply, with a toast. Off: only when you press Draw.</span>
                         </div>
@@ -4226,7 +4226,7 @@
                         </div>
                         <div class="rpg-field cw-user-only">
                             <label for="cw-played-add">Played on these character cards</label>
-                            <p class="helper" style="margin-top: -2px; margin-bottom: 6px;">A chat on one of these cards is played as this user character, whatever persona is active or picked. Scenes follow the card their story began on. A card is played as one user character at a time.</p>
+                            <p class="helper" style="margin-top: -2px; margin-bottom: 6px;">A chat on one of these cards is played as this user character, whatever persona is active or picked. Chapters follow the card their story began on. A card is played as one user character at a time.</p>
                             <div class="cw-alias-tags" id="cw-played-tags" style="margin-bottom: 6px;"></div>
                             <select id="cw-played-add" class="rpg-input" style="max-width: 320px;" aria-label="Add a character card">
                                 <option value="">Add a card&hellip;</option>
@@ -4517,7 +4517,7 @@
                         <p class="helper">Lines that show how this character speaks: their words, their rhythm, their
                             manner. While the tracker has them in the scene, these lines are sent to the narrator with
                             every reply as examples of their voice, with a note that they are not to be repeated. They
-                            are also given to a scene's openings when the character is in the scene. When the character is
+                            are also given to a chapter's openings when the character is in the scene. When the character is
                             not in the scene, nothing is sent.</p>
                         <div class="rpg-field">
                             <label for="cw-dialogue" class="sr-only">Example dialogue</label>

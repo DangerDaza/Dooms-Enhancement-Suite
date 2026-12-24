@@ -785,3 +785,37 @@ button.dooms-atlas-group-head:hover, button.dooms-atlas-group-head:focus-visible
     .dooms-atlas-tools .dooms-atlas-tool { width: 35px; height: 35px; }
     .dooms-atlas-tab span { font-size: 0.92em; }
 }
+
+/* The dashboard (D240): what the Atlas opens on. */
+.dooms-dash { display: flex; flex-direction: column; gap: 10px; }
+.dooms-dash-tiles { display: flex; flex-direction: column; gap: 8px; }
+.dooms-dash-tile { background: var(--atlas-panel2); border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; font-size: 0.86em; overflow-wrap: anywhere; }
+.dooms-dash-tile.is-now b { font-size: 1.25em; font-family: var(--atlas-display); }
+.dooms-dash-tile ul { margin: 2px 0 0; padding-left: 18px; }
+.dooms-dash-tile li { margin: 2px 0; }
+.dooms-dash-label { font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--atlas-muted); }
+.dooms-dash-muted { color: var(--atlas-muted); font-size: 0.86em; margin: 0; }
+.dooms-dash-open { border: 1px solid var(--atlas-accent); border-radius: var(--atlas-radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 0.88em; }
+.dooms-dash-open i { color: var(--atlas-accent); }
+.dooms-dash-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.dooms-dash .dooms-atlas-btn { min-height: 40px; }
+.dooms-dash-big { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.dooms-dash-tilebtn { appearance: none; font: inherit; cursor: pointer; min-height: 76px; min-width: 0; background: var(--atlas-panel2); color: var(--atlas-text); border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); padding: 10px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.dooms-dash-tilebtn i { font-size: 1.3em; color: var(--atlas-accent2); }
+.dooms-dash-tilebtn span { font-size: 0.74em; color: var(--atlas-muted); }
+.dooms-dash-tilebtn:focus-visible, .dooms-dash-tilebtn.is-on { border-color: var(--atlas-accent); }
+@media (hover: hover) { .dooms-dash-tilebtn:hover { border-color: var(--atlas-accent); } }
+.dooms-dash-panel { border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.dooms-dash-panel h3, .dooms-dash-h { margin: 0; font-size: 0.78em; text-transform: uppercase; letter-spacing: 0.06em; color: var(--atlas-muted); }
+.dooms-dash-clock { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; font-size: 0.86em; }
+.dooms-dash-segs { display: flex; gap: 2px; }
+.dooms-dash-segs i { width: 9px; height: 12px; border-radius: 2px; border: 1px solid var(--atlas-line); }
+.dooms-dash-segs i.is-on { background: var(--atlas-accent2); border-color: var(--atlas-accent2); }
+.dooms-dash-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.dooms-dash-books { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dooms-dash-books li { display: flex; gap: 4px; align-items: stretch; }
+.dooms-dash-book { flex: 1 1 auto; min-width: 0; min-height: 40px; appearance: none; font: inherit; font-size: 0.86em; text-align: left; cursor: pointer; background: var(--atlas-panel2); color: var(--atlas-text); border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); padding: 6px 10px; display: flex; gap: 8px; align-items: center; overflow-wrap: anywhere; }
+.dooms-dash-book.is-on { border-color: var(--atlas-accent); }
+.dooms-dash-book.is-on i { color: var(--atlas-accent); }
+.dooms-dash-book:disabled, .dooms-dash-book-drop:disabled { opacity: 0.6; cursor: default; }
+.dooms-dash-book-drop { flex: 0 0 40px; min-height: 40px; appearance: none; font: inherit; cursor: pointer; background: none; color: var(--atlas-muted); border: 1px solid var(--atlas-line); border-radius: var(--atlas-radius); }

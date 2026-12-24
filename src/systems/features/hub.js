@@ -39,8 +39,8 @@ import {
     adoptScene, ADOPTED_ID, backupFileName, loreEntries, castLore, standingLore, LORE_BOOKS, sceneLength, sceneIsLong, continuationSeed,
     readConflicts, mergeConflicts, normalizeConflicts, MAX_WRAP, MAX_NOTE, MAX_CAST, MAX_LINE, readPlot, MAX_PLOT,
     openersCount, untouchedLore, loreSample, freshCount, asksForLore, openerLength, replyWarning, wordCount,
-    ownWorlds, campaignWorldId, campaignsOf, activeCampaignOf, worldsByCampaign, loreLibraryOn,
-    packOf, entryUntouched, storyIdsOf, heldBackBooks, storyBookBase, nextStoryId, storyOfChat, lastStoryOf, storiesOf, storyPlayedAt,
+    ownWorlds, campaignWorldId, campaignsOf, activeCampaignOf, worldsByCampaign, loreLibraryOn, carryCampaigns, storyCampaignOf, campaignsInWorld, campaignStoryIds,
+    cleanBookNames, packOf, entryUntouched, storyIdsOf, heldBackBooks, storyBookBase, nextStoryId, storyOfChat, lastStoryOf, storiesOf, storyPlayedAt,
 } from '../../utils/hub.js';
 import { normalizeBook, bookIsEmpty } from '../../utils/atlas.js';
 import { narratorTexts, countStyle, applyStyle } from '../../utils/styleLaw.js';
@@ -54,7 +54,7 @@ import {
 
 export const BRIEF_SLOT = 'dooms-scene-brief';
 import { ensureCss } from '../../core/cssLoader.js';
-import { isLiveWorldOn, loadPack, getWorldState, getActivePack, saveWorld, adoptWorld, presentNamesFromTracker } from './liveWorld.js';
+import { isLiveWorldOn, loadPack, getWorldState, getActivePack, saveWorld, adoptWorld, presentNamesFromTracker, moveChatToWorld } from './liveWorld.js';
 import { isCanonOn, updateCanon, onCanonChatChanged, canonContextNow, applyCanonReply } from './canon.js';
 import { bondsForCarry } from './bonds.js';
 import { dialogueConfig, dialogueOf, dialogueText, DIALOGUE } from '../../utils/exampleDialogue.js';
@@ -197,10 +197,26 @@ async function request(prompt, { transport, label, maxMs = 0, stop = null, onWai
 let normalised = false;
 function store() {
     if (!normalised || !extensionSettings.hub || typeof extensionSettings.hub !== 'object') {
-        extensionSettings.hub = normalizeHub(extensionSettings.hub);
+        // One world, many campaigns (D238): the links are carried over once, the old ones kept first.
+        const carried = carryCampaigns(extensionSettings.hub);
+        if (carried.changed) keepCampaignLinks(carried.before);
+        extensionSettings.hub = normalizeHub(carried.hub);
         normalised = true;
+        if (carried.changed && carried.before && (Object.keys(carried.before.worlds).length || Object.keys(carried.before.campaigns).length)) {
+            log('the campaigns were carried over to one world, many campaigns', { kept: HUB_LINKS_KEPT });
+            try { saveSettings(); } catch (e) { log('settings save failed', String(e && e.message || e)); }
+        }
     }
     return extensionSettings.hub;
+}
+
+/** Where the campaign links from before the carry-over are kept (D238): each entry's campaign and the campaigns' worlds as they were, to put back by hand if ever needed. */
+export const HUB_LINKS_KEPT = 'hubLinksBeforeCampaigns';
+
+/** The links as they were, kept once: a second carry-over never writes over the first one's copy. */
+function keepCampaignLinks(before) {
+    if (!before || extensionSettings[HUB_LINKS_KEPT]) return;
+    extensionSettings[HUB_LINKS_KEPT] = { at: Date.now(), ...JSON.parse(JSON.stringify(before)) };
 }
 
 function saveStore(detail) {
@@ -233,10 +249,9 @@ export function worldEntry(worldId) {
     return e ? JSON.parse(JSON.stringify(e)) : null;
 }
 
-/** The campaign a story's world is attached to (D213, D216): kept on the entry under the world's own id. '' when it is in none. */
+/** The campaign a story is part of (D238): kept on the story's own entry. '' when it is in none. */
 function campaignIdOf(storyId) {
-    const e = store().worlds[packOf(storyId)];
-    return e && e.campaign ? String(e.campaign) : '';
+    return storyCampaignOf(store().worlds, storyId);
 }
 
 /**
@@ -753,7 +768,7 @@ function recordSceneCount() {
         if (found.scene.messages === n || (!found.scene.messages && n === 0)) return;
         if (n > 0) found.scene.messages = n; else delete found.scene.messages;
         saveSettings();
-    } catch (e) { log('the scene\'s message count could not be kept', String(e && e.message || e)); }
+    } catch (e) { log('the chapter\'s message count could not be kept', String(e && e.message || e)); }
 }
 
 const reloadTried = new Set();    // the scene chats a failed load was retried for, this session
@@ -773,22 +788,22 @@ function checkFailedSceneLoad() {
     const id = String(chatId());
     const title = found.scene.title || id;
     const had = found.scene.messages ? `${found.scene.messages} messages` : 'its messages';
-    console.warn(`[Dooms Tracker] The scene chat "${id}" came up empty: SillyTavern's load of it failed (the browser console line before this may say why). Its file on disk still holds ${had}.`);
-    log(`scene ${found.scene.id}: its chat "${id}" came up empty, a failed load`, { world: found.worldId, known: found.scene.messages || 0, retried: reloadTried.has(id) });
+    console.warn(`[Dooms Tracker] The chapter chat "${id}" came up empty: SillyTavern's load of it failed (the browser console line before this may say why). Its file on disk still holds ${had}.`);
+    log(`chapter ${found.scene.id}: its chat "${id}" came up empty, a failed load`, { world: found.worldId, known: found.scene.messages || 0, retried: reloadTried.has(id) });
     if (!reloadTried.has(id)) {
         reloadTried.add(id);
-        try { toastr.warning(`The scene "${title}" came up empty because its chat did not load. Loading it again.`, 'Scene', { timeOut: 8000 }); } catch (e) { /* no toastr */ }
+        try { toastr.warning(`The chapter "${title}" came up empty because its chat did not load. Loading it again.`, 'Chapter', { timeOut: 8000 }); } catch (e) { /* no toastr */ }
         setTimeout(() => {
             try {
                 const c = getContext();
                 if (String(c.chatId) !== id || ST.is_send_press === true || typeof c.reloadCurrentChat !== 'function') return;
-                Promise.resolve(c.reloadCurrentChat()).catch(err => log('the scene\'s chat could not be loaded again', String(err && err.message || err)));
+                Promise.resolve(c.reloadCurrentChat()).catch(err => log('the chapter\'s chat could not be loaded again', String(err && err.message || err)));
             } catch (e) { /* no context */ }
         }, 0);
     } else {
         const card = avatarInFront().replace(/\.png$/i, '').toLowerCase();
         try {
-            toastr.error(`The scene "${title}" still came up empty: its chat did not load again. Do not play on in it. Reload the page; if it is still empty, its backups are in data/default-user/backups (chat_${card}_*.jsonl).`, 'Scene chat did not load', { timeOut: 0, extendedTimeOut: 0, closeButton: true, preventDuplicates: true });
+            toastr.error(`The chapter "${title}" still came up empty: its chat did not load again. Do not play on in it. Reload the page; if it is still empty, its backups are in data/default-user/backups (chat_${card}_*.jsonl).`, 'Chapter chat did not load', { timeOut: 0, extendedTimeOut: 0, closeButton: true, preventDuplicates: true });
         } catch (e) { /* no toastr */ }
     }
     return true;
@@ -933,7 +948,7 @@ async function sceneLore(worldId, names, players = [], { onBook = null } = {}) {
         out.found = cast.found.map(f => f.name);
         out.missing = cast.missing;
         out.standing = standingLore(entries);
-    } catch (e) { log('the lorebooks could not be read for the scene', String(e && e.message || e)); }
+    } catch (e) { log('the lorebooks could not be read for the chapter', String(e && e.message || e)); }
     return out;
 }
 
@@ -1141,11 +1156,11 @@ async function makeSceneCard({ pack, sceneNo, title, place, date, openers }) {
         const list = b.characters();
         const index = list.findIndex(c => c && c.avatar === avatar);
         if (index < 0) return { ok: false, error: `SillyTavern made the card (${avatar}) and does not list it.` };
-        log(`made the narrator card for scene ${sceneNo} (${avatar})`);
+        log(`made the narrator card for chapter ${sceneNo} (${avatar})`);
         return { ok: true, card: { index, avatar, name: String(list[index].name || f.name), chat: String(list[index].chat || '') } };
     } catch (e) {
         const error = String(e && e.message || e);
-        log('the scene\'s narrator card could not be made', error);
+        log('the chapter\'s narrator card could not be made', error);
         return { ok: false, error };
     }
 }
@@ -1160,13 +1175,13 @@ async function dropSceneCard(avatar) {
     const list = b.characters();
     const index = list.findIndex(c => c && c.avatar === avatar);
     if (index < 0) return true;
-    if (String(b.characterId()) === String(index) && !b.groupId()) { log(`the scene's card ${avatar} is in front and is not deleted`); return false; }
+    if (String(b.characterId()) === String(index) && !b.groupId()) { log(`the chapter's card ${avatar} is in front and is not deleted`); return false; }
     try {
         await b.deleteCharacter(avatar);
         await b.getCharacters();
         return true;
     } catch (e) {
-        log('the scene\'s narrator card could not be deleted', String(e && e.message || e));
+        log('the chapter\'s narrator card could not be deleted', String(e && e.message || e));
         return false;
     }
 }
@@ -1244,7 +1259,7 @@ async function moveWorldByGap(worldId, pack, memory, gap, recaps, { mode = 'betw
     const lw = liveWorldConfig(extensionSettings);
     const players = playerNames();
     const prompt = buildGapPrompt({ pack, state, facts: memory.facts, gap: gap.words, recaps, maxStep: lw.maxStep, spoilerFree: lw.spoilerFree, player: players, mode, from, to, premise: storyPremiseOf(worldId) });
-    log(mode === 'after' ? 'the world moves for the scene just ended' : `the world moves by "${gap.words}" before the scene`, { world: worldId });
+    log(mode === 'after' ? 'the world moves for the chapter just ended' : `the world moves by "${gap.words}" before the chapter`, { world: worldId });
     try {
         const r = await request(prompt, { transport: gapTransport, label: 'gap', maxMs, stop, onWait });
         if (r.busy) return { ok: false, reason: 'busy' };
@@ -1359,13 +1374,13 @@ async function lastLinesFor(worldId, entry, seed, gap, players) {
         if (!card) return { ...none, scene: s.id };
         const b = bridge();
         const inFront = chatInFront(card, s.chat);
-        const messages = inFront ? (chatArray() || []) : await limited(b.readChat({ chName: card.name, avatar: card.avatar, fileName: s.chat }), { ms: timing.readMaxMs, what: 'The chat of the scene before' });
+        const messages = inFront ? (chatArray() || []) : await limited(b.readChat({ chName: card.name, avatar: card.avatar, fileName: s.chat }), { ms: timing.readMaxMs, what: 'The chat of the chapter before' });
         const t = sceneTail(messages, { count: gap && gap.id === 'now' ? TAIL.now : TAIL.later, persona: players[0] || 'Player' });
         // The tracker as it stood at the last of those messages (D210): the lines have their tracker blocks taken out, so
         // the time of day and the weather they were played in are read from the message's own copy of the tracker.
         return { text: t.text, messages: t.messages, scene: s.id, facts: lastTrackerFacts(messages) };
     } catch (e) {
-        log('the last lines of the scene before could not be read; the openings are written from its record', String(e && e.message || e));
+        log('the last lines of the chapter before could not be read; the openings are written from its record', String(e && e.message || e));
         return none;
     }
 }
@@ -1865,7 +1880,7 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
         await b.saveChatFile({ chName: card.name, avatar: card.avatar, fileName, header, messages: message ? [message] : [] });
     } catch (e) {
         const error = String(e && e.message || e);
-        log('the scene file could not be written', error);
+        log('the chapter file could not be written', error);
         if (ownCard) await dropSceneCard(card.avatar);    // the card was made for a scene that is not there
         return { ok: false, reason: 'file', error };
     }
@@ -1883,7 +1898,7 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
     if (took.length) putNews(p.worldId, markTaken(readNews(p.worldId), p.worldId, took, opened.scene.id), { source: 'start-news', world: packOf(p.worldId) });    // it has reached this story (D235)
     pending = null;
     lastEnd = null;    // the world has gone on: the last End is not put back from here (D190)
-    log(`scene ${n} written: "${fileName}"`);
+    log(`chapter ${n} written: "${fileName}"`);
     if (!(await flushChat())) log('the chat in front could not be flushed before the switch; its last edits may be lost');
     try {
         await b.unshallowCharacter(card.index);
@@ -1898,7 +1913,7 @@ export async function commitScene(token, { choice = 0, ownText = '' } = {}) {
         b.setActive(card.avatar);    // a reload comes back to this card, and so to this scene (D202)
     } catch (e) {
         const error = String(e && e.message || e);
-        log('the scene chat could not be opened', error);
+        log('the chapter chat could not be opened', error);
         return { ok: false, reason: 'open', error, scene: opened.scene, file: fileName };
     }
     return { ok: true, scene: opened.scene, file: fileName, title };
@@ -2199,7 +2214,7 @@ export async function commitEnd({ recap = '', skipRecap = false, skipCanon = fal
             if (sent.posted || sent.replaced.length) putNews(pk, sent.news, { source: 'end-news', world: pk });
             undo.news = { pack: pk, replaced: sent.replaced };
             out.news = { events: sent.news.items.filter(i => i.kind === 'event' && i.story === g.cur.worldId && i.scene === sceneId && i.at === now).length, clocks: moves.length, to: otherStories(g.cur.worldId) };
-        } catch (e) { log('the scene\'s world events were not sent out', String(e && e.message || e)); }
+        } catch (e) { log('the chapter\'s world events were not sent out', String(e && e.message || e)); }
         // The continuity book (D189): the world's own lorebook, brought up to what the continuity now says.
         step('book', 'running');
         const mirrored = await mirrorBook(g.cur.worldId);
@@ -2215,7 +2230,7 @@ export async function commitEnd({ recap = '', skipRecap = false, skipCanon = fal
         lastEnd = undo;
         out.undo = true;
         mountStrip();
-        log(`scene ${sceneId} ended and remembered`, { canon: out.canon, world: out.world, snapshot: out.snapshot, stale });
+        log(`chapter ${sceneId} ended and remembered`, { canon: out.canon, world: out.world, snapshot: out.snapshot, stale });
         return { ...out, ok: true, stale, scene: ended.scene, memory: { takenAt: memory.takenAt, facts: memory.facts } };
     } catch (e) {
         const error = String(e && e.message || e);
@@ -2302,7 +2317,7 @@ export async function undoEnd() {
         if (u.news) try {
             const took = withdrawNews(readNews(u.news.pack), { story: u.worldId, scene: u.scene, at: u.endedAt });
             putNews(u.news.pack, restoreNews(took.news, u.news.replaced), { source: 'undo-end-news', world: u.news.pack });
-        } catch (e) { log('the scene\'s world events could not be taken back', String(e && e.message || e)); }
+        } catch (e) { log('the chapter\'s world events could not be taken back', String(e && e.message || e)); }
         // The chat: the scene's mark and the ledger as they were before End.
         m[HUB_META_KEY] = u.mark;
         if (u.hadCanon) m.dooms_canon = u.canon; else delete m.dooms_canon;
@@ -2313,7 +2328,7 @@ export async function undoEnd() {
         prepared = null;
         mountStrip();
         if (u.log) await dropLastLoggedEnd(u.log);    // the End that is undone did not happen: its part of the scene's log goes (D206)
-        log(`the End of scene ${u.scene} is undone`, { book });
+        log(`the End of chapter ${u.scene} is undone`, { book });
         return { ok: true, scene: u.scene, book };
     } catch (e) {
         return { ok: false, reason: 'error', error: String(e && e.message || e) };
@@ -2582,10 +2597,13 @@ export function scenesPlan() {
     if (mine(state.pack)) {
         world = { id: state.pack, name: (pack && pack.name) || own[state.pack] || state.pack, made: false };
         if (campaign) {
-            // The chat's own world against the campaign that is on (D213).
-            const theirs = campaignOfWorld(state.pack);
-            if (theirs && theirs.id !== campaign.id) return { ok: false, reason: 'other-campaign', world, campaign, theirs };
+            // The chat's own world against the campaign that is on (D213, D238): a world holds many campaigns, so only a
+            // campaign that sits in another world, or a story this chat began in another campaign, stands in the way.
             if (had && had !== state.pack) return { ok: false, reason: 'other-world', world, campaign, other: { id: had, name: own[had] || had } };
+            const began = storyOfChat(worlds, state.pack, chatId(), card.avatar);
+            const theirsId = began ? storyCampaignOf(worlds, began) : '';
+            const theirs = theirsId ? campaignsOf(extensionSettings).find(c => c.id === theirsId) : null;
+            if (theirs && theirs.id !== campaign.id) return { ok: false, reason: 'other-campaign', world, campaign, theirs };
         }
     } else if (had) world = named(had);
     else {
@@ -2662,11 +2680,28 @@ export function worldOfCampaign(campaignId) {
     return campaignWorldId(extensionSettings, campaignId);
 }
 
-/** The campaign a world is attached to: { id, name }; null when it is in none. */
+/**
+ * The campaign a story is part of: { id, name }; null when it is in none
+ * (D238). Given a world's own id, that is its first story's.
+ */
 export function campaignOfWorld(worldId) {
+    const id = campaignIdOf(worldId);
+    if (id) return campaignsOf(extensionSettings).find(c => c.id === id) || null;
+    // A world's own id whose first story names none: the first campaign that sits in the world.
+    const sid = String(worldId || '');
+    return sid && packOf(sid) === sid ? worldCampaigns(sid)[0] || null : null;
+}
+
+/** The campaigns that sit in a world (D238): [{ id, name }], in the Lore Library's order. */
+export function worldCampaigns(worldId) {
     store();
-    const hit = worldsByCampaign(extensionSettings).find(w => w.id === packOf(worldId));
-    return hit && hit.campaign ? { id: hit.campaign, name: hit.campaignName } : null;
+    return campaignsInWorld(extensionSettings, packOf(worldId));
+}
+
+/** A campaign's stories (D238), in the order they were begun. */
+export function campaignStories(campaignId) {
+    store();
+    return campaignStoryIds(extensionSettings, campaignId);
 }
 
 /** Every world of the player's with the campaign it is attached to, by name: the list a campaign's world is chosen from. */
@@ -2676,14 +2711,14 @@ export function worldsWithCampaigns() {
 }
 
 /**
- * A campaign's world set (D213): `worldId` becomes the world of
- * `campaignId`. The world the campaign had is in no campaign afterwards,
- * with its scenes and its memory as they were; a world taken from another
- * campaign leaves that one without a world. With no `worldId` the
- * campaign's world is let go. A world's continuity book goes with it: out
- * of the books of the campaign it leaves, into those of the one it joins.
+ * The world a campaign sits in, set (D213, D238). A world holds many
+ * campaigns: putting a campaign in a world never takes another campaign
+ * out of it, and no story changes campaign. A campaign that already has
+ * stories in another world is refused ('has-stories'): its stories would
+ * be left behind. With no `worldId` the campaign is in no world (refused
+ * the same way while it has stories).
  * @returns {Promise<{ ok: boolean, reason: string, worldId?: string, was?: string, from?: string }>}
- *   `was`: the world the campaign had, when it was another; `from`: the campaign the world was taken from
+ *   `was`: the world the campaign was in, when it was another; `from` is always '' (nothing is taken from another campaign)
  */
 export async function attachWorld(campaignId, worldId) {
     const cid = String(campaignId || '').trim();
@@ -2695,22 +2730,244 @@ export async function attachWorld(campaignId, worldId) {
     if (ending || adopting || continuing) return { ok: false, reason: 'busy' };
     const s = store();
     const was = campaignWorldId(extensionSettings, cid);
-    const had = wid && s.worlds[wid] ? String(s.worlds[wid].campaign || '') : '';
-    const from = had && had !== cid && all.some(c => c.id === had) ? had : '';
-    const booksOfWorld = (id) => Object.keys(s.worlds).filter(k => packOf(k) === id).map(k => { const e = s.worlds[k]; return e && e.continuity && e.continuity.book ? e.continuity.book.name : ''; }).filter(Boolean);
-    // One campaign, one world: every other world that names the campaign lets it go.
-    const let_go = Object.keys(s.worlds).filter(id => id !== wid && s.worlds[id] && s.worlds[id].campaign === cid);
-    for (const id of let_go) s.worlds[id] = { ...s.worlds[id], campaign: '' };
-    if (wid) s.worlds[wid] = { ...entryOf(wid), campaign: cid };
+    if (was === wid) return { ok: true, reason: '', worldId: wid, was: '', from: '' };
+    const played = Object.keys(s.worlds).filter(id => packOf(id) !== wid && storyCampaignOf(s.worlds, id) === cid && !entryUntouched(s.worlds[id]));
+    if (played.length) return { ok: false, reason: 'has-stories', worldId: wid, was };
+    const campaigns = { ...(s.campaigns || {}) };
+    if (wid) campaigns[cid] = { world: wid }; else delete campaigns[cid];
+    s.campaigns = campaigns;
+    // The world's stories that are in no campaign join this one, with their continuity books (D189); a story of another campaign never moves.
+    const joining = wid ? storyIdsOf(s.worlds, wid).filter(id => !storyCampaignOf(s.worlds, id)) : [];
+    for (const id of joining) s.worlds[id] = { ...s.worlds[id], campaign: cid };
     saveStore({ source: 'campaign', world: wid || was });
-    // The continuity books follow their worlds (D189): best effort, a book that cannot be filed is still the world's.
     try {
         const api = books();
-        for (const id of let_go) for (const b of booksOfWorld(id)) if (typeof api.unfile === 'function') await bookStep(api.unfile(cid, b));
-        if (wid && had !== cid) for (const b of booksOfWorld(wid)) await bookStep(api.file(cid, b));
+        for (const id of joining) { const e = s.worlds[id]; const b = e && e.continuity && e.continuity.book ? e.continuity.book.name : ''; if (b) await bookStep(api.file(cid, b)); }
     } catch (e) { log('a continuity book could not be filed with its campaign', String(e && e.message || e)); }
-    log(`${cid} is attached to ${wid || 'no world'}`, { was, from });
-    return { ok: true, reason: '', worldId: wid, was: was && was !== wid ? was : '', from };
+    log(`${cid} sits in ${wid || 'no world'}`, { was, joined: joining });
+    return { ok: true, reason: '', worldId: wid, was: was && was !== wid ? was : '', from: '' };
+}
+
+/**
+ * A story moved to another campaign of its world (D238), as when a story
+ * was filed under the wrong one. The campaign must sit in the story's
+ * world, or in none (it is then put there). The story's continuity book
+ * goes with it: out of the old campaign's books, into the new one's. No
+ * other story changes.
+ * @returns {Promise<{ ok: boolean, reason: string, was?: string }>}
+ */
+export async function setStoryCampaign(storyId, campaignId) {
+    const sid = String(storyId || '').trim();
+    const cid = String(campaignId || '').trim();
+    const s = store();
+    if (!sid || !s.worlds[sid] || entryUntouched(s.worlds[sid])) return { ok: false, reason: 'no-story' };
+    if (cid && !campaignsOf(extensionSettings).some(c => c.id === cid)) return { ok: false, reason: 'no-campaign' };
+    if (ending || adopting || continuing) return { ok: false, reason: 'busy' };
+    const pack = packOf(sid);
+    const home = cid ? campaignWorldId(extensionSettings, cid) : '';
+    if (home && home !== pack) return { ok: false, reason: 'other-world', world: home };
+    const was = storyCampaignOf(s.worlds, sid);
+    if (was === cid) return { ok: true, reason: '', was };
+    s.worlds[sid] = { ...s.worlds[sid], campaign: cid };
+    if (cid && !home) s.campaigns = { ...(s.campaigns || {}), [cid]: { world: pack } };
+    saveStore({ source: 'campaign', world: sid });
+    const book = s.worlds[sid].continuity && s.worlds[sid].continuity.book ? s.worlds[sid].continuity.book.name : '';
+    if (book) {
+        try {
+            const api = books();
+            if (was && typeof api.unfile === 'function') await bookStep(api.unfile(was, book));
+            if (cid) await bookStep(api.file(cid, book));
+        } catch (e) { log('a continuity book could not be moved with its story', String(e && e.message || e)); }
+    }
+    log(`${sid} is part of ${cid || 'no campaign'}`, { was });
+    return { ok: true, reason: '', was };
+}
+
+// ─── Adding a chat to the Atlas (D239) ──────────────────────────────────
+
+/** Where the name an alternate story was given waits in the chat, until the chat is read and the story is made. */
+export const STORY_NAME_KEY = 'dooms_atlas_story';
+
+/**
+ * Whether the chat in front is part of no world yet (D239): the Atlas then
+ * asks to add it. A scene, a chat a story began, and a chat moved into one
+ * of the player's worlds are all part of one.
+ */
+export function chatNeedsJoin() {
+    try {
+        if (!isHubOn() || chatId() === undefined || !meta() || bridge().groupId()) return false;
+        if (currentScene() || storyInFront()) return false;
+        const state = getWorldState();
+        if (!state) return false;
+        return ownWorlds(extensionSettings)[state.pack] === undefined;
+    } catch (e) { return false; }
+}
+
+/** Every world of the player's for the walk-through: its campaigns, stories and chapters. */
+export function joinWorlds() {
+    store();
+    return worldsByCampaign(extensionSettings).map(w => ({ id: w.id, name: w.name, campaigns: w.campaigns, stories: w.stories, scenes: w.scenes, books: worldBooks(w.id) }));
+}
+
+/** A campaign's stories by name, the first (the OG) first. */
+export function campaignStoryNames(campaignId) {
+    const ids = campaignStories(campaignId);
+    if (!ids.length) return [];
+    const all = worldStories(packOf(ids[0]));
+    return ids.map(id => (all.find(x => x.id === id) || { name: id }).name);
+}
+
+// ─── A world's lorebooks (D242) ──────────────────────────────────────────
+
+/** The lorebooks a world offers to its campaigns (D242): names, in the order they were added. */
+export function worldBooks(packId) {
+    const list = store().books[packOf(String(packId || ''))];
+    return Array.isArray(list) ? [...list] : [];
+}
+
+/** The world's list set to `names` (D242). Nothing is switched on or off, and no campaign's own books change. */
+export function setWorldBooks(packId, names) {
+    const pack = packOf(String(packId || ''));
+    if (!pack) return { ok: false, reason: 'no-world' };
+    const hub = store();
+    const list = cleanBookNames(names);
+    if (list.length) hub.books[pack] = list; else delete hub.books[pack];
+    saveStore({ source: 'books' });
+    return { ok: true, reason: '', books: list };
+}
+
+/** `names` added to the world's list, after the ones there (D242). */
+export function addWorldBooks(packId, names) {
+    return setWorldBooks(packId, [...worldBooks(packId), ...cleanBookNames(names)]);
+}
+
+/** The world's lorebooks as a campaign in it has them (D242): each with whether the campaign uses it. */
+export function campaignBookPicks(campaignId) {
+    const id = String(campaignId || '');
+    const lb = extensionSettings.lorebook;
+    const rec = id && lb && lb.campaigns ? lb.campaigns[id] : null;
+    const world = id ? campaignWorldId(extensionSettings, id) : '';
+    const mine = new Set(rec && Array.isArray(rec.books) ? rec.books : []);
+    return { campaign: rec ? { id, name: String(rec.name || '') } : null, world, books: worldBooks(world).map(name => ({ name, on: mine.has(name) })) };
+}
+
+/**
+ * One of the world's lorebooks taken up or put down by a campaign in that
+ * world (D242): filed with the campaign, so the Lore Library switches it on
+ * and off with the campaign's other books. The book itself is not changed,
+ * and stays on the world's list either way.
+ */
+export async function setCampaignBook(campaignId, name, on) {
+    const id = String(campaignId || '');
+    const book = String(name || '').trim();
+    const lb = extensionSettings.lorebook;
+    if (!id || !lb || !lb.campaigns || !lb.campaigns[id]) return { ok: false, reason: 'no-campaign' };
+    const world = campaignWorldId(extensionSettings, id);
+    if (!book || !worldBooks(world).includes(book)) return { ok: false, reason: 'no-book' };
+    try {
+        const api = books();
+        if (on) await api.file(id, book); else await api.unfile(id, book);
+        notify({ source: 'books' });
+        return { ok: true, reason: '' };
+    } catch (e) { return { ok: false, reason: 'error', error: String(e && e.message || e) }; }
+}
+
+let bookLister = null;
+/** Test hook: how the lorebooks switched on now are listed, or null for SillyTavern's. */
+export function __setActiveBooks(fn) { bookLister = typeof fn === 'function' ? fn : null; }
+
+/** The lorebooks switched on now, in SillyTavern's own list (D239). */
+export async function activeBookNames() {
+    if (bookLister) return bookLister();
+    try { const api = await import('../lorebook/lorebookAPI.js'); return [...(api.getActiveWorldNames() || [])]; } catch (e) { return []; }
+}
+
+/** A short description written by the model ("Write it for me", D239): the prompt's answer as it came, or '' with the reason. */
+export async function writeShort(prompt) {
+    try {
+        const r = await request(prompt, { label: 'describe', maxMs: 120000 });
+        if (r.busy) return { ok: false, reason: 'busy', text: '' };
+        return { ok: true, reason: '', text: r.text };
+    } catch (e) { return { ok: false, reason: 'error', text: '', error: String(e && e.message || e) }; }
+}
+
+/**
+ * A new world of the player's own (D239): an empty one, with the Workshop
+ * characters who belong there as its cast (heard of, at no place yet).
+ * Its map, places and clocks are set up later from its dashboard.
+ * @returns {Promise<{ ok: boolean, reason: string, worldId?: string, errors?: string[] }>}
+ */
+export async function makeWorld({ name = '', description = '', icon = '', cast = [] } = {}) {
+    const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!clean) return { ok: false, reason: 'no-name' };
+    if (Object.values(ownWorlds(extensionSettings)).some(n => sameName(n, clean))) return { ok: false, reason: 'taken' };
+    const id = freeWorldId(clean);
+    const people = [...new Set((Array.isArray(cast) ? cast : []).map(n => String(n || '').trim()).filter(Boolean))].map(n => ({ name: n, tier: 'heard' }));
+    const saved = await saveWorld({ id, name: clean, version: 1, description: String(description || '').trim().slice(0, 2000), places: [], clocks: [], cast: people, blurb: '' });
+    if (!saved || !saved.ok) return { ok: false, reason: 'world', errors: (saved && saved.errors) || [] };
+    if (icon) { const s = store(); s.icons = { ...(s.icons || {}), [id]: String(icon).slice(0, 40) }; saveStore({ source: 'world', world: id }); }
+    return { ok: true, reason: '', worldId: id };
+}
+
+/**
+ * The chat in front added to the Atlas (D239), as the walk-through's last
+ * step asks: a new world made first when one is asked for, a new campaign
+ * made (with its emblem, colour, description and, when asked, the
+ * lorebooks on now) or one already there used, the campaign put in the
+ * world and switched to, and the chat moved into the world. An alternate
+ * story's name waits in the chat for the story the chat begins when it is
+ * read. Nothing that was there is changed but the chat's world.
+ * @param {{ world?: { id?: string, fresh?: object }, campaign: { id?: string, name?: string, emblem?: string, colour?: string, desc?: string, books?: boolean }, story?: string }} plan
+ * @returns {Promise<{ ok: boolean, reason: string, worldId?: string, campaignId?: string, error?: string }>}
+ */
+export async function joinChat(plan = {}) {
+    if (!chatNeedsJoin()) return { ok: false, reason: 'not-needed' };
+    if (ending || adopting || continuing) return { ok: false, reason: 'busy' };
+    const token = { id: chatId(), meta: meta() };
+    let worldId = plan.world && plan.world.id ? String(plan.world.id) : '';
+    if (!worldId && plan.world && plan.world.fresh) {
+        const made = await makeWorld(plan.world.fresh);
+        if (!made.ok) return { ok: false, reason: made.reason, error: (made.errors || []).join(' ') };
+        worldId = made.worldId;
+    }
+    if (!worldId || ownWorlds(extensionSettings)[worldId] === undefined) return { ok: false, reason: 'no-world' };
+    const c = plan.campaign || {};
+    let campaignId = c.id ? String(c.id) : '';
+    if (campaignId) {
+        if (!campaignsOf(extensionSettings).some(x => x.id === campaignId)) return { ok: false, reason: 'no-campaign' };
+        const home = campaignWorldId(extensionSettings, campaignId);
+        if (home && home !== worldId) return { ok: false, reason: 'other-world' };
+        if (!home) { const a = await attachWorld(campaignId, worldId); if (!a.ok) return { ok: false, reason: a.reason }; }
+        const sw = await switchCampaign(campaignId);
+        if (!sw.ok) return { ok: false, reason: 'error', error: sw.error };
+    } else {
+        let books = [];
+        if (c.books) { try { books = [...new Set((await activeBookNames()).map(String).filter(Boolean))]; } catch (e) { books = []; } }
+        // The world's own lorebooks the campaign was given (D242): only ones the world lists.
+        if (Array.isArray(c.picks) && c.picks.length) { const offered = new Set(worldBooks(worldId)); books = [...new Set([...c.picks.map(String).filter(n => offered.has(n)), ...books])]; }
+        const made = await makeCampaign(c.name, { worldId });
+        if (!made.ok) return { ok: false, reason: made.reason, error: made.error || '' };
+        campaignId = made.id;
+        const rec = extensionSettings.lorebook && extensionSettings.lorebook.campaigns ? extensionSettings.lorebook.campaigns[campaignId] : null;
+        if (rec) {
+            if (c.emblem) rec.icon = `fa-${String(c.emblem).replace(/^fa-/, '')}`;
+            if (c.colour) rec.color = String(c.colour);
+            if (c.desc) rec.description = String(c.desc).trim().slice(0, 2000);
+            if (books.length) rec.books = [...new Set([...(rec.books || []), ...books])];
+            saveStore({ source: 'campaign' });
+        }
+    }
+    if (chatId() !== token.id || meta() !== token.meta) return { ok: false, reason: 'changed', worldId, campaignId };
+    const state = getWorldState();
+    if (state && state.pack !== worldId) {
+        const moved = await moveChatToWorld(worldId);
+        if (!moved.ok) return { ok: false, reason: 'move', error: moved.error || '', worldId, campaignId };
+    }
+    const name = String(plan.story || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const m = meta();
+    if (m && name) { m[STORY_NAME_KEY] = name; try { await saveChatData({ immediate: true }); } catch (e) { /* kept with the next save */ } }
+    log('a chat was added to the Atlas', { worldId, campaignId, story: name });
+    return { ok: true, reason: '', worldId, campaignId };
 }
 
 /**
@@ -3063,14 +3320,20 @@ export async function commitAdopt({ recap = '', replace = false, continuity = nu
         const card = chatCard();
         const base = { ...entryOf(worldId) };
         if (!base.card || !cardOf(worldId)) base.card = plan.card.avatar;    // none yet, or the one it had is gone
-        // The campaign is the world's, kept under the world's own id whichever story this is (D213, D216).
-        if (plan.campaign) { if (worldId === packId) base.campaign = plan.campaign.id; else store().worlds[packId] = { ...entryOf(packId), campaign: plan.campaign.id }; }
+        // The story keeps its campaign, and the campaign sits in this world (D238); no other story or campaign is touched.
+        // The name an alternate story was given when the chat was added (D239), for a story made now.
+        if (plan.story.made && !base.name && typeof m[STORY_NAME_KEY] === 'string' && m[STORY_NAME_KEY].trim()) base.name = m[STORY_NAME_KEY].trim().slice(0, 80);
+        if (plan.campaign) {
+            base.campaign = plan.campaign.id;
+            const s = store();
+            if (!s.campaigns || !s.campaigns[plan.campaign.id]) s.campaigns = { ...(s.campaigns || {}), [plan.campaign.id]: { world: packId } };
+        }
         const r = adoptScene({ ...base, memory }, { chat: String(chatId() || ''), card: card ? card.avatar : '', recap, place: { label: facts.location || '' }, endDate: facts.date || '', endedAt: now });
         // Where the chat's people stand now and what it has left open (D188), as the panel has them.
         const cont = continuity ? applyContinuity(r.entry.continuity, continuity, { scene: ADOPTED_ID, at: now }) : r.entry.continuity;
         putEntry(worldId, { ...r.entry, continuity: cont }, { source: 'adopt', world: worldId });
         const mirrored = await mirrorBook(worldId);    // the world's continuity book, made with its first continuity (D189)
-        log(`${worldId} is played as scenes from "${chatId()}"`, { made: plan.world.made, replaced: plan.replaces, campaign: plan.campaign ? plan.campaign.id : '', backup: kept.file });
+        log(`${worldId} is played as chapters from "${chatId()}"`, { made: plan.world.made, replaced: plan.replaces, campaign: plan.campaign ? plan.campaign.id : '', backup: kept.file });
         return { ok: true, reason: '', worldId, packId, story: { id: worldId, made: plan.story.made, others: plan.story.others }, worldName: plan.world.name, made: plan.world.made, card: plan.card.name, sceneCards: !!plan.sceneCards, replaced: plan.replaces, recap: r.scene.recap, backup: kept.file, continuity: continuity ? changeCounts(continuity) : null, book: mirrored.state === 'ok' ? mirrored.name : '' };
     } catch (e) {
         return { ok: false, reason: 'error', errors: [String(e && e.message || e)] };
@@ -3132,7 +3395,7 @@ export async function continueScene({ onStep = null } = {}) {
     try {
         const next = continuationOf(cur);    // read while the scene's chat is in front and its tracker is the live one
         if (!cur.ended) {
-            say('Writing the record of the scene…');
+            say('Writing the record of the chapter…');
             const p = await prepareEnd();
             if (!p.ok) return { ok: false, reason: p.reason, stage: 'end' };
             if (p.stale) return { ok: false, reason: 'stale', stage: 'end' };
@@ -3140,15 +3403,15 @@ export async function continueScene({ onStep = null } = {}) {
             // What the scene contradicts is the player's to see before it is kept (D190): the handover stops, and the End
             // sheet shows the record it wrote (the same one: nothing is asked again).
             if (p.conflicts && p.conflicts.length) { if (prepared) prepared.held = true; return { ok: false, reason: 'conflicts', stage: 'end', conflicts: p.conflicts.length }; }
-            say('Remembering the scene…');
+            say('Remembering the chapter…');
             const e = await commitEnd({ recap: p.recap, skipWorld: true });
             if (!e.ok) return { ok: false, reason: e.reason, stage: 'end' };
         }
-        say('Writing how the next scene opens…');
+        say('Writing how the next chapter opens…');
         const p2 = await prepareScene({ worldId: next.worldId, seed: { kind: 'scene', id: next.sceneId, label: next.title, text: next.seedText }, place: next.place, cast: next.cast, gap: { id: 'now' } });
         if (!p2.ok) return { ok: false, reason: p2.reason, stage: 'start' };
         if (!p2.openers.length) { cancelStart(); return { ok: false, reason: 'openers', stage: 'start', error: (p2.errors || []).join(' ') }; }
-        say('Opening the next scene…');
+        say('Opening the next chapter…');
         const r = await commitScene(p2.token, { choice: 0 });
         if (!r.ok) return { ok: false, reason: r.reason, stage: 'start' };
         return { ok: true, reason: '', stage: 'start', scene: r.scene, file: r.file };
@@ -3161,15 +3424,15 @@ export async function continueScene({ onStep = null } = {}) {
 
 /** Why a handover stopped, in words for the strip. */
 function continueRefusal(r) {
-    if (r.stage === 'start') return r.reason === 'openers' ? 'The scene is ended, but no opening came back for the next. Open the Atlas and start it from the map.' : `The scene is ended, but the next could not be opened (${describeStartWord(r)}). Open the Atlas and start it from the map.`;
-    if (r.reason === 'no-recap') return 'The record of the scene could not be written. Use End scene to write it yourself.';
-    if (r.reason === 'conflicts') return `The record found ${r.conflicts === 1 ? 'one thing' : `${r.conflicts} things`} in this scene that ${r.conflicts === 1 ? 'contradicts' : 'contradict'} what was established. End scene shows ${r.conflicts === 1 ? 'it' : 'them'}, with the record already written.`;
-    if (r.reason === 'stale') return 'A later scene has ended since this one began. Use End scene to choose what is kept.';
+    if (r.stage === 'start') return r.reason === 'openers' ? 'The chapter is ended, but no opening came back for the next. Open the Atlas and start it from the map.' : `The chapter is ended, but the next could not be opened (${describeStartWord(r)}). Open the Atlas and start it from the map.`;
+    if (r.reason === 'no-recap') return 'The record of the chapter could not be written. Use End chapter to write it yourself.';
+    if (r.reason === 'conflicts') return `The record found ${r.conflicts === 1 ? 'one thing' : `${r.conflicts} things`} in this chapter that ${r.conflicts === 1 ? 'contradicts' : 'contradict'} what was established. End chapter shows ${r.conflicts === 1 ? 'it' : 'them'}, with the record already written.`;
+    if (r.reason === 'stale') return 'A later chapter has ended since this one began. Use End chapter to choose what is kept.';
     if (r.reason === 'busy') return 'A reply is still being written. Try again when it is done.';
     if (r.reason === 'running') return 'This is already being done.';
-    return `The scene could not be ended (${r.reason || 'unknown'}). Use End scene.`;
+    return `The chapter could not be ended (${r.reason || 'unknown'}). Use End chapter.`;
 }
-const describeStartWord = (r) => (r.reason === 'scene-open' ? 'another scene is open' : r.reason === 'busy' ? 'another request is running' : r.reason === 'card-gone' ? 'the narrator card is gone' : r.reason === 'card' ? 'SillyTavern could not make the scene\'s narrator card' : r.reason || 'unknown');
+const describeStartWord = (r) => (r.reason === 'scene-open' ? 'another chapter is open' : r.reason === 'busy' ? 'another request is running' : r.reason === 'card-gone' ? 'the narrator card is gone' : r.reason === 'card' ? 'SillyTavern could not make the chapter\'s narrator card' : r.reason || 'unknown');
 
 /** What a handover is doing, said where there is no strip to say it (D200): one notice that changes with each step and goes when it is done. */
 let handoverToast = null;
@@ -3323,9 +3586,9 @@ export async function openSceneChat(worldId, id) {
     // the chat is opened as before.
     const same = (a, c) => String(a || '').replace(/\.jsonl$/i, '').toLowerCase() === String(c || '').replace(/\.jsonl$/i, '').toLowerCase();
     let listed = null;
-    try { listed = (await b.listChats(card.avatar)).map(c => String(c.file_name || c.file_id || '')); } catch (err) { listed = null; log('the card\'s chats could not be listed before the scene was opened', String(err && err.message || err)); }
+    try { listed = (await b.listChats(card.avatar)).map(c => String(c.file_name || c.file_id || '')); } catch (err) { listed = null; log('the card\'s chats could not be listed before the chapter was opened', String(err && err.message || err)); }
     if (listed && !listed.some(n => same(n, s.chat))) {
-        log(`scene ${id}: its chat "${s.chat}" is not among the ${listed.length} chats of ${card.avatar}; it is not opened`, listed.slice(0, 40));
+        log(`chapter ${id}: its chat "${s.chat}" is not among the ${listed.length} chats of ${card.avatar}; it is not opened`, listed.slice(0, 40));
         try { await refreshScenes(String(worldId)); } catch (err) { /* the list says so when it is next read */ }
         return { ok: false, reason: 'chat-gone', missing: s.chat };
     }
@@ -3341,7 +3604,7 @@ export async function openSceneChat(worldId, id) {
         await b.openCharacterChat(s.chat);
         b.setActive(card.avatar);
         const messages = (chatArray() || []).filter(m => m && !m.is_system).length;
-        log(`scene ${id}: "${s.chat}" of ${card.avatar} is in front with ${messages} ${messages === 1 ? 'message' : 'messages'}`);
+        log(`chapter ${id}: "${s.chat}" of ${card.avatar} is in front with ${messages} ${messages === 1 ? 'message' : 'messages'}`);
         return { ok: true, empty: messages === 0, messages };
     } catch (e) {
         return { ok: false, reason: 'open', error: String(e && e.message || e) };
@@ -3435,13 +3698,13 @@ export async function deleteScene(worldId, id) {
         try {
             const sent = withdrawNews(readNews(world), { story: world, scene: id });
             if (sent.removed) putNews(world, sent.news, { source: 'delete-news', world: packOf(world) });
-        } catch (err) { log('the scene\'s world events could not be taken back', String(err && err.message || err)); }
+        } catch (err) { log('the chapter\'s world events could not be taken back', String(err && err.message || err)); }
         let taken = null;
         if (remembered) {
             taken = back ? { log: true, ...shownCounts(back), book: await bookAfterTakeBack(world, trackBefore) } : { log: false, undone: 0, kept: 0, areas: [] };
-            if (scene.log) { try { await bridge().deleteUserFile(scene.log); } catch (err) { log('the scene\'s log could not be deleted', String(err && err.message || err)); } }
+            if (scene.log) { try { await bridge().deleteUserFile(scene.log); } catch (err) { log('the chapter\'s log could not be deleted', String(err && err.message || err)); } }
         }
-        log(`scene ${id} deleted`, { chat, card: cardOut, opened: opened ? opened.name : '', taken });
+        log(`chapter ${id} deleted`, { chat, card: cardOut, opened: opened ? opened.name : '', taken });
         return { ok: true, scene: JSON.parse(JSON.stringify(scene)), chat, ...(cardOut ? { card: cardOut } : {}), opened: opened || null, taken };
     };
     const card = cardOfScene(world, scene);    // the file is under the card the chat is on (D204)
@@ -3462,19 +3725,19 @@ export async function deleteScene(worldId, id) {
                 if (went.ok) { const oc = cardOfScene(world, o); opened = { name: o.chat, fresh: false, card: oc ? oc.name : '' }; break; }
             }
             if (!opened) {
-                if (!(await b.closeChat())) return { ok: false, reason: 'switch', error: 'the scene is in front and no other chat could be opened in its place', scene };
+                if (!(await b.closeChat())) return { ok: false, reason: 'switch', error: 'the chapter is in front and no other chat could be opened in its place', scene };
                 opened = { name: '', fresh: false, card: '', closed: true };
             }
             const now = b.characters().findIndex(c => c && c.avatar === scene.card);
-            if (now >= 0 && String(b.characterId()) === String(now) && !b.groupId()) return { ok: false, reason: 'switch', error: 'the scene\'s card is still in front', scene };
+            if (now >= 0 && String(b.characterId()) === String(now) && !b.groupId()) return { ok: false, reason: 'switch', error: 'the chapter\'s card is still in front', scene };
         }
         if (await dropSceneCard(scene.card)) {
             const out = await finish(scene.gone || !file ? 'gone' : 'deleted', opened, 'deleted');
             if (out.ok && file && !scene.gone) await b.chatDeleted(file);
             return out;
         }
-        log(`scene ${id}: its card could not be deleted; its chat is deleted by itself`);
-        if (cardInFront) return { ok: false, reason: 'card', error: 'SillyTavern would not delete the scene\'s card', scene, opened };
+        log(`chapter ${id}: its card could not be deleted; its chat is deleted by itself`);
+        if (cardInFront) return { ok: false, reason: 'card', error: 'SillyTavern would not delete the chapter\'s card', scene, opened };
     }
     if (scene.gone || !scene.chat) return finish('gone', null);
     if (!card) return { ok: false, reason: 'card-gone', scene };
@@ -3494,10 +3757,10 @@ export async function deleteScene(worldId, id) {
         if (!(await flushChat())) log('the chat in front could not be flushed before it is deleted');
         try {
             await b.openCharacterChat(other.name);
-            if (same(chatId(), file)) throw new Error('the scene\'s chat is still in front');
+            if (same(chatId(), file)) throw new Error('the chapter\'s chat is still in front');
         } catch (err) {
             const error = String(err && err.message || err);
-            log('another chat could not be opened in place of the scene\'s', error);
+            log('another chat could not be opened in place of the chapter\'s', error);
             return { ok: false, reason: 'switch', error, scene };
         }
         opened = other;
@@ -3506,7 +3769,7 @@ export async function deleteScene(worldId, id) {
         await b.deleteChatFile({ avatar: card.avatar, fileName: file });
     } catch (err) {
         const error = String(err && err.message || err);
-        log('the scene\'s chat could not be deleted', error);
+        log('the chapter\'s chat could not be deleted', error);
         return { ok: false, reason: 'file', error, scene, opened };
     }
     if (pointed && !inFront) {
@@ -3541,13 +3804,13 @@ async function writeSceneLog(worldId, sceneId, before) {
         const b = bridge();
         const file = rec.log || sceneLogName(worldId, sceneId, rec.startedAt);
         let ends = [];
-        if (rec.log) { try { const old = await b.readUserFile(rec.log); if (old && Array.isArray(old.ends)) ends = old.ends; } catch (e) { log('the scene\'s earlier log could not be read; a new one is begun', String(e && e.message || e)); } }
+        if (rec.log) { try { const old = await b.readUserFile(rec.log); if (old && Array.isArray(old.ends)) ends = old.ends; } catch (e) { log('the chapter\'s earlier log could not be read; a new one is begun', String(e && e.message || e)); } }
         ends.push({ at: Date.now(), changes });
         await b.saveUserFile(file, JSON.stringify({ v: 1, world: String(worldId), scene: sceneId, ends }));
         if (rec.log !== file) { const now = entryOf(worldId); putEntry(worldId, { ...now, scenes: now.scenes.map(x => (x.id === sceneId ? { ...x, log: file } : x)) }, { source: 'end-log', world: worldId }); }
         return { ok: true, file, changes: changes.length, ends: ends.length };
     } catch (e) {
-        log('the log of what the scene changed could not be written: it can be deleted later, but the world will keep what happened in it', String(e && e.message || e));
+        log('the log of what the chapter changed could not be written: it can be deleted later, but the world will keep what happened in it', String(e && e.message || e));
         return { ok: false };
     }
 }
@@ -3560,7 +3823,7 @@ async function dropLastLoggedEnd(file) {
         const ends = old && Array.isArray(old.ends) ? old.ends.slice(0, -1) : [];
         if (ends.length) await b.saveUserFile(file, JSON.stringify({ ...old, ends }));
         else await b.deleteUserFile(file);
-    } catch (e) { log('the scene\'s log could not be brought up to date after the Undo', String(e && e.message || e)); }
+    } catch (e) { log('the chapter\'s log could not be brought up to date after the Undo', String(e && e.message || e)); }
 }
 
 /** A scene's log read: its Ends' changes, oldest first; null where it has none or it cannot be read. */
@@ -3570,7 +3833,7 @@ async function readSceneLog(scene) {
         const data = await bridge().readUserFile(scene.log);
         return data && Array.isArray(data.ends) ? data.ends.map(e => (e && Array.isArray(e.changes) ? e.changes : [])) : null;
     } catch (e) {
-        log(`the log of scene ${scene.id} could not be read`, String(e && e.message || e));
+        log(`the log of chapter ${scene.id} could not be read`, String(e && e.message || e));
         return null;
     }
 }
@@ -3640,7 +3903,7 @@ async function bookAfterTakeBack(worldId, trackBefore) {
         const mirrored = await mirrorBook(worldId, { force: true });
         return mirrored.state;
     } catch (e) {
-        log('the continuity book could not be put back after the scene was deleted', String(e && e.message || e));
+        log('the continuity book could not be put back after the chapter was deleted', String(e && e.message || e));
         return 'failed';
     }
 }
@@ -3773,7 +4036,7 @@ export async function hubStatusLines() {
         for (const st of (stories.length ? stories : [{ id: pack, name: '' }])) {
             const card = cardOf(st.id);
             const name = stories.length > 1 ? `${worldName}, ${st.name}` : worldName;
-            out.push({ id: st.id, pack, name, card: card ? card.avatar : '', cardName: card ? card.name : '', line: hubStatusLine({ worldName: name, entry: store().worlds[st.id] || null, cardName: card ? card.name : '', sceneCards: cfg().sceneCards, campaign: campaignsOf(extensionSettings).length ? (campaignOfWorld(pack) || { name: '' }).name : undefined }) });
+            out.push({ id: st.id, pack, name, card: card ? card.avatar : '', cardName: card ? card.name : '', line: hubStatusLine({ worldName: name, entry: store().worlds[st.id] || null, cardName: card ? card.name : '', sceneCards: cfg().sceneCards, campaign: campaignsOf(extensionSettings).length ? (campaignOfWorld(st.id) || { name: '' }).name : undefined }) });
         }
     }
     return out;
@@ -3793,12 +4056,12 @@ export function initHub() {
                 const lines = await hubStatusLines();
                 return lines.length ? lines.map(l => l.line).join('\n') : 'No world of your own yet: build one in the World Builder, then pick its narrator card in Settings → Live World → The Hub.';
             },
-            helpString: 'Scenes: opens the Atlas on the world\'s scenes (Settings → Live World → The Hub).',
+            helpString: 'Chapters: opens the Atlas on the world\'s chapters (Settings → Live World → The Hub).',
         }));
         SlashCommandParser.addCommandObject(SlashCommand.fromProps({
             name: 'endscene',
             callback: async () => describeEndResult(await endScene()),
-            helpString: 'The Hub: ends this scene and remembers it (the recap, the ledger, the world, the snapshot).',
+            helpString: 'The Hub: ends this chapter and remembers it (the recap, the ledger, the world, the snapshot).',
         }));
     } catch (e) {
         log('the hub commands could not be registered', String(e && e.message || e));
