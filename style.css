@@ -8182,6 +8182,8 @@ details.dooms-bond-group > .dooms-bond + .dooms-bond { margin-top: 6px; }
 .dooms-bond-why { min-width: 0; overflow-wrap: anywhere; }
 .dooms-bond-none { margin: 0; }
 .dooms-bond-now { margin: 0; color: #d4d4de; }
+.dooms-bond-earlier { margin: 0; font-size: 0.82em; }
+.cw-bond-earlier { margin: 2px 0 0; }
 .dooms-bond-tools { display: flex; gap: 6px; }
 .dooms-bond-tools .rpg-accordion-action-btn { width: auto; flex: 0 0 auto; }
 @media (max-width: 600px) {

@@ -47,6 +47,7 @@ import {
     readBackPairs,
     buildReadBackPrompt,
     parseReadBack,
+    foldBonds,
 } from '../../utils/bonds.js';
 
 export const BONDS_CHANGED_EVENT = 'dooms:bonds-changed';
@@ -307,6 +308,19 @@ export function clearBondHand(from, to, id = '') {
     });
     if (ok) notifyBondsChanged({ source: 'edit' });
     return ok;
+}
+
+// ─── Into the next scene ────────────────────────────────────────────────────
+
+/**
+ * The relationships as this chat leaves them, for End scene's snapshot
+ * (features/hub.js): what the next scene's chat starts from. Null while
+ * relationships are off (what the snapshot already holds is left as it is).
+ */
+export function bondsForCarry() {
+    if (!isBondsOn()) return null;
+    const { bonds, cfg } = getBonds();
+    return foldBonds(bonds, cfg);
 }
 
 // ─── The read-back ──────────────────────────────────────────────────────────

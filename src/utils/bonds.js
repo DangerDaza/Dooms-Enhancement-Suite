@@ -31,6 +31,8 @@ export const MAX_NAME = 60;
 export const MAX_REASON = 160;
 /** The sentence that says how a pair stands now (the read-back writes it). */
 export const MAX_NOW = 240;
+/** Reasons a relationship takes with it into the next scene. */
+export const CARRY_REASONS = 4;
 /** Changes read from one reply. */
 export const MAX_CHANGES = 8;
 /** Reasons a relationship keeps for showing; the feelings count every one. */
@@ -156,10 +158,12 @@ export function normalizeStart(raw) {
             else if (value) values[id] = value;
         }
         const now = typeof v.now === 'string' ? clean(v.now, MAX_NOW) : '';
-        if (!Object.keys(values).length && !now) continue;
+        if (!Object.keys(values).length && !now && !(v.carried === true && Array.isArray(v.why) && v.why.length)) continue;
         const entry = { from, to, values };
         if (Object.keys(at).length) entry.at = at;
         if (v.carried === true) entry.carried = true;
+        const why = (Array.isArray(v.why) ? v.why : []).map(w => clean(w, MAX_REASON)).filter(Boolean).slice(0, CARRY_REASONS);
+        if (why.length) entry.why = why;
         if (now) { entry.now = clean(v.now, MAX_NOW); const n = Math.floor(Number(v.nowAt)); entry.nowAt = Number.isFinite(n) && n >= 0 ? n : 0; }
         out[bondKey(from, to)] = entry;
     }
@@ -358,6 +362,7 @@ export function computeBonds(replies, { start = {}, cfg, length }) {
         // A sentence written after messages that are gone again says nothing of the chat as it stands.
         if (s.now && (length === undefined || (s.nowAt || 0) < length)) { b.now = s.now; b.nowAt = s.nowAt || 0; }
         if (s.carried) b.carried = true;
+        if (s.why) b.why = [...s.why];
     }
     const list = Array.isArray(replies) ? replies : [];
     list.forEach((reply, n) => {
@@ -406,7 +411,7 @@ export function standingWords(bond, cfg) {
 
 /** Whether there is anything to say of a relationship: a feeling worth a word, or a reason that still counts. */
 export function saysSomething(bond, cfg) {
-    return !!standingWords(bond, cfg) || !!bond.now || bond.reasons.some(r => !r.faded);
+    return !!standingWords(bond, cfg) || !!bond.now || !!(bond.why && bond.why.length) || bond.reasons.some(r => !r.faded);
 }
 
 const cut = (t, max) => (t.length <= max ? t : `${t.slice(0, Math.max(1, max - 1)).replace(/[\s,;:.\-]+\S*$/, '').trim()}\u2026`);
@@ -419,7 +424,45 @@ export function tellReasons(bond, count = TELL_REASONS) {
     const since = bond.now ? (bond.nowAt || 0) : -1;
     const live = bond.reasons.map((r, i) => ({ r, i })).filter(x => !x.r.faded && x.r.at > since);
     const picked = [...live].sort((a, b) => (Number(b.r.big) - Number(a.r.big)) || (b.i - a.i)).slice(0, count);
-    return picked.sort((a, b) => a.i - b.i).map(x => cut(x.r.text.replace(/[.;]+$/, ''), TELL_REASON_CHARS));
+    const told = picked.sort((a, b) => a.i - b.i).map(x => cut(x.r.text.replace(/[.;]+$/, ''), TELL_REASON_CHARS));
+    // What earlier scenes left, the newest of it, while this scene has given fewer reasons than a line carries (a sentence covers those too).
+    const earlier = bond.now ? [] : (bond.why || []).slice(-Math.max(0, count - told.length)).map(w => cut(w.replace(/[.;]+$/, ''), TELL_REASON_CHARS));
+    return told.length < count ? [...earlier, ...told] : told;
+}
+
+/**
+ * The relationships as a scene hands them to the next (End scene): each
+ * pair's feelings as they stand become where the pair starts, with the
+ * sentence for how they stand and the last few reasons in words. Nothing
+ * in it is tied to a message, so a fresh chat reads it whole.
+ * @returns {{ v: 1, start: object }}
+ */
+export function foldBonds(bonds, cfg) {
+    const start = {};
+    for (const b of bonds.values()) {
+        if (!saysSomething(b, cfg)) continue;
+        const values = {};
+        for (const f of FEELINGS) if (b.values[f.id]) values[f.id] = b.values[f.id];
+        const live = b.reasons.filter(r => !r.faded);
+        const big = live.filter(r => r.big).slice(-2);
+        const rest = live.filter(r => !r.big && !r.passing).slice(-(CARRY_REASONS - big.length));
+        const why = [...(b.why || []), ...[...big, ...rest].sort((x, y) => x.at - y.at).map(r => r.text)].slice(-CARRY_REASONS);
+        const entry = { from: b.from, to: b.to, values, carried: true };
+        if (b.now) { entry.now = b.now; entry.nowAt = 0; }
+        if (why.length) entry.why = why;
+        if (Object.keys(values).length || entry.now || why.length) start[bondKey(b.from, b.to)] = entry;
+    }
+    return { v: 1, start };
+}
+
+/** A relationships store made safe for a chat that holds none of the messages it was written in: nothing tied to a message stays. */
+export function sealBonds(raw) {
+    const start = normalizeStart(isObj(raw) ? raw.start : null);
+    for (const e of Object.values(start)) {
+        delete e.at;
+        if (e.now) e.nowAt = 0;
+    }
+    return { v: 1, start };
 }
 
 /** One relationship as the game master reads it. */

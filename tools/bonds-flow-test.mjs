@@ -163,6 +163,18 @@ chat.length = 2;
 check('the chat cut back past the sentence: it is left out', !bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).now);
 bonds.__setBondsTransport(null);
 
+// End scene: the sum folded for the next scene's chat; a carried start is not topped up by the Workshop's word again
+chat.push(ai(`u${note('Mara -> Jordan: trust -1 | he sold her out')}`));
+const carried = bonds.bondsForCarry();
+const ce = carried.start[bondKey('Mara', 'Jordan')];
+check('what End scene carries', ce && ce.carried === true && ce.values.trust === trust() && ce.why.includes('he sold her out'), JSON.stringify(ce));
+const keptChat = chat.splice(0, chat.length);
+const keptMeta = meta.dooms_bonds;
+meta.dooms_bonds = JSON.parse(JSON.stringify(carried));
+check('the next scene\'s chat starts where the last one stood', trust() === ce.values.trust && bonds.getBonds().bonds.get(bondKey('Mara', 'Jordan')).values.affection === ce.values.affection, `${trust()} vs ${ce.values.trust}`);
+check('and the narrator is told why from the scene before', bonds.buildBondsLineForGeneration().includes('he sold her out'), bonds.buildBondsLineForGeneration());
+chat.push(...keptChat); meta.dooms_bonds = keptMeta;
+
 extensionSettings.bonds.tellTheAI = false;
 check('"Tell the AI" off: nothing told, changes still asked for', bonds.buildBondsLineForGeneration() === '' && bonds.buildBondsRulesForGeneration() !== '');
 extensionSettings.bonds.tellTheAI = true; extensionSettings.bonds.aiChanges = false;
