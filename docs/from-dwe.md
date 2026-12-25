@@ -131,3 +131,10 @@ only where the code that starts a chapter is there to switch it on, which
 
 Each later step that brings more of DWE adds its own section here, with the DWE
 commit it was copied from.
+
+## Read from here on each row
+
+Nothing copied from DWE. The bullhorn in the corner of each row of a reply
+(`VOICE_FROM` in `chapterScreens.js`, answered by `voiceTool.js`, with
+`speakLines` in `src/systems/voices/voiceEngine.js`) was written for DES, to do
+what the bullhorn on DES's own chat bubbles does.
