@@ -304,6 +304,8 @@ async function playJob(job) {
         pending = i + 1 < job.segments.length ? fetchAt(i + 1) : null;
         if (!url) continue;
         setHighlight(job, seg, 'dooms-tts-speaking');
+        job.at = i;    // the line being spoken, for a view that lights its own rows (Doom Scroll)
+        hooks.onStateChange?.();
         const result = await playUrl(url, signal);
         if (result === 'aborted') break;
         if (result === 'blocked') {
