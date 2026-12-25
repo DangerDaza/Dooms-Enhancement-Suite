@@ -57,6 +57,7 @@ export const BRIEF_SLOT = 'dooms-scene-brief';
 import { ensureCss } from '../../core/cssLoader.js';
 import { isLiveWorldOn, loadPack, getWorldState, getActivePack, saveWorld, adoptWorld, presentNamesFromTracker, moveChatToWorld } from './liveWorld.js';
 import { isCanonOn, updateCanon, onCanonChatChanged, canonContextNow, applyCanonReply } from './canon.js';
+import { bondsForCarry } from './bonds.js';
 import { dialogueConfig, dialogueOf, dialogueText, DIALOGUE } from '../../utils/exampleDialogue.js';
 import { resolvePersonaName } from './diceRolls.js';
 import { setStoryAnchor, userOfCard } from '../../utils/activeUser.js';
@@ -2155,6 +2156,8 @@ export async function commitEnd({ recap = '', skipRecap = false, skipCanon = fal
         const sceneId = g.cur.scene ? g.cur.scene.id : g.cur.mark.scene;
         const players = playerNames();
         let memory = takeSnapshot(m, { scene: sceneId, takenAt: now, player: players[0] || '' });
+        // Relationships: the chat's own sum, folded into where each pair starts in the next scene (docs/relationships-plan.md).
+        try { const carried = bondsForCarry(); if (carried) memory.stores.dooms_bonds = carried; } catch (e) { log('the relationships could not be carried', String(e && e.message || e)); }
         await syncFromBook(g.cur.worldId);    // what the player changed in the continuity book since is taken in before anything is written (D189)
         let entry = entryOf(g.cur.worldId);
         undo.entry = JSON.parse(JSON.stringify(entry));
@@ -3346,6 +3349,8 @@ export async function commitAdopt({ recap = '', replace = false, continuity = nu
         const now = Date.now();
         const players = playerNames();
         const memory = takeSnapshot(m, { scene: ADOPTED_ID, takenAt: now, player: players[0] || '' });
+        // Relationships: the chat's own sum, folded into where each pair starts in the next scene (docs/relationships-plan.md).
+        try { const carried = bondsForCarry(); if (carried) memory.stores.dooms_bonds = carried; } catch (e) { log('the relationships could not be carried', String(e && e.message || e)); }
         const facts = factsNow();
         const card = chatCard();
         const base = { ...entryOf(worldId) };

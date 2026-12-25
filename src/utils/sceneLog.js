@@ -108,7 +108,7 @@ export function areaOf(path) {
     const [a, b, c] = Array.isArray(path) ? path : [];
     if (a === 'continuity') return b === 'people' ? 'people' : b === 'threads' ? 'threads' : 'book';
     if (a === 'memory') {
-        if (b === 'stores') return ({ dooms_canon: 'ledger', dooms_world: 'world', dooms_tracker: 'tracker', dooms_inventory: 'inventory', dooms_quests_done: 'quests', dooms_hooks: 'hooks', dooms_atlas: 'map' })[c] || 'other';
+        if (b === 'stores') return ({ dooms_canon: 'ledger', dooms_world: 'world', dooms_tracker: 'tracker', dooms_inventory: 'inventory', dooms_bonds: 'relationships', dooms_quests_done: 'quests', dooms_hooks: 'hooks', dooms_atlas: 'map' })[c] || 'other';
         return 'when';
     }
     if (a === 'style') return 'style';

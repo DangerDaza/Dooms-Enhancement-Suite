@@ -10035,6 +10035,8 @@ body.dooms-perf-mode #character-workshop-popup .cw-version-add {
 .rpg-vitals-sub.is-off,
 .rpg-attr-sub.is-off,
 .rpg-inv-sub.is-off,
+.rpg-bonds-sub.is-off,
+.rpg-bonds-read-sub.is-off,
 .rpg-world-sub.is-off,
 .rpg-ws-dialogue-sub.is-off,
 .rpg-canon-sub.is-off,
@@ -10308,3 +10310,7 @@ body.dooms-perf-mode #character-workshop-popup .cw-attr-grid.is-rolled .cw-attr-
 
 /* A settings row whose control is disabled by another row (the top bar toggle while the Doom button is hidden, D58). */
 .rpg-setting-row.is-off { opacity: 0.55; }
+
+/* Stats → Relationships: the feelings as a wrapping row of tick boxes. */
+.rpg-bonds-feelings { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; max-width: 260px; }
+.rpg-bonds-feeling { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85em; white-space: nowrap; cursor: pointer; }

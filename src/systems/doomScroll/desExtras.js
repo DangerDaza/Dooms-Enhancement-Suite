@@ -32,6 +32,9 @@
 import { rollsForReply, rollCardHtml, DICE_CHANGED_EVENT } from '../features/diceRolls.js';
 import { sceneHeaderHtmlForDoomScroll } from '../rendering/sceneHeaders.js';
 import { vitalLimitsOn, vitalEventsOf, vitalCardHtml } from '../features/vitalLimits.js';
+import { bondChangesOfReply, getBondsConfig, BONDS_CHANGED_EVENT } from '../features/bonds.js';
+import { describeChange } from '../../utils/bonds.js';
+import { esc } from './html.js';
 
 const LOG = '[Doom Scroll] DES extras';
 
@@ -73,6 +76,13 @@ export function makeDesExtras({ ctx, headerElsewhere = () => false, win = global
             if (!streaming) {
                 try { if (vitalLimitsOn()) after = vitalEventsOf(m).map(vitalCardHtml).join(''); } catch (err) { log.warn(LOG, 'a vital box could not be drawn', err); }
             }
+            // What this reply changed between people (docs/relationships-plan.md): a small line each, under its words.
+            if (!streaming) {
+                try {
+                    const changes = getBondsConfig().chips ? bondChangesOfReply(i) : [];
+                    if (changes.length) after += `<div class="dooms-bond-chips">${changes.map(ch => `<div class="dooms-bond-chip"><i class="fa-solid fa-people-arrows" aria-hidden="true"></i>${esc(describeChange(ch))}</div>`).join('')}</div>`;
+                } catch (err) { log.warn(LOG, 'a relationship change could not be drawn', err); }
+            }
             const chat = ctx().chat || [];
             // the Tracker side panel, while it can be swiped to, takes the header out of the chat (Dazia, 23 Dec 2026:
             // "enabling those would remove them from the main chat display")
@@ -86,6 +96,7 @@ export function makeDesExtras({ ctx, headerElsewhere = () => false, win = global
         start() {
             win.addEventListener('dooms:present-changed', again);
             win.addEventListener(DICE_CHANGED_EVENT, again);
+            win.addEventListener(BONDS_CHANGED_EVENT, (e) => { if (e && e.detail && e.detail.source === 'settings') again(); });
         },
     };
 }

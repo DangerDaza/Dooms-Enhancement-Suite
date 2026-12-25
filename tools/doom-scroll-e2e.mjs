@@ -61,6 +61,7 @@ function standIn() {
                 res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: state.aside || '' } }] }));
                 return;
             }
+            state.last = asked;    // the newest chat request, as SillyTavern sent it
             const text = state.replies.length ? state.replies.shift() : state.fallback;
             res.writeHead(200, { 'Content-Type': 'text/event-stream' });
             for (let i = 0; i < text.length; i += 6) {
@@ -295,6 +296,94 @@ async function main() {
         await page.waitForFunction(() => !document.querySelector('#ds-root .ds-voice'), null, { timeout: 5000 });
         console.log('ok  read aloud: the button is there while Voices are on, and gone when off');
 
+        // Relationships (docs/relationships-plan.md): the narrator is asked for the hidden note, a reply's note is kept
+        // out of sight and counted, the next request tells how the two stand, and another version of the reply undoes it.
+        const sentText = () => JSON.stringify((model.state.last || {}).messages || []);
+        const bondOf = () => page.evaluate(async (b) => {
+            const { getBonds } = await import(`${b}/systems/features/bonds.js`);
+            const { bondKey } = await import(`${b}/utils/bonds.js`);
+            const g = getBonds();
+            const bond = g.bonds.get(bondKey('Mara', g.player));
+            return { player: g.player, values: bond ? bond.values : null, reasons: bond ? bond.reasons.map(r => r.text) : [] };
+        }, base);
+        await page.evaluate(async (b) => {
+            const { extensionSettings, lastGeneratedData } = await import(`${b}/core/state.js`);
+            extensionSettings.bonds = { enabled: true };
+            lastGeneratedData.characterThoughts = JSON.stringify({ characters: [{ name: 'Mara', emoji: '🗡️', thoughts: { content: 'He is hiding something.' } }, { name: 'Tobin', emoji: '🧔', thoughts: { content: 'Ale first.' } }] });
+            (await import(`${b}/systems/ui/portraitBar.js`)).updatePortraitBar();
+        }, base);
+        model.state.replies.push('Mara\'s eyes follow the ledger as it vanishes under your coat.\n\n<!--bonds\nMara -> User: trust -1 | he hid the ledger from her\nMara -> Tobin: respect +1 | Tobin stood his ground\n-->');
+        await page.fill('#ds-root .ds-ch-box', 'I slide the ledger under my coat.');
+        await page.click('#ds-root .ds-ch-send');
+        await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('vanishes under your coat') && document.querySelector('#ds-root .ds-ch-stop').hidden, null, { timeout: 20000 });
+        assert.match(sentText(), /RELATIONSHIP CHANGES/, 'the narrator is asked to record changes');
+        assert.match(sentText(), /<!--bonds/, 'and shown the form of the note');
+        assert.doesNotMatch(sentText(), /\[RELATIONSHIPS: how the people/, 'nothing is told while there is nothing to tell');
+        await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-msg-after .dooms-bond-chip', { timeout: 5000 });
+        const words = await page.locator('#ds-root .ds-msg-reply:last-child .ds-msg-text, #ds-root .ds-msg-reply:last-child .ds-row-text').allInnerTexts();
+        assert.doesNotMatch(words.join('\n'), /bonds|trust -1/, 'the note is not shown as the reply\'s words in Doom Scroll');
+        assert.match(await page.locator('#ds-root .ds-msg-reply:last-child .dooms-bond-chips').innerText(), /Mara \u2192 .+: trust \u2193 \(he hid the ledger from her\)/);
+        assert.doesNotMatch(await page.evaluate(() => document.querySelector('#chat .mes:last-child .mes_text')?.textContent || ''), /bonds|hid the ledger/, 'nor on SillyTavern\'s own chat');
+        let bond = await bondOf();
+        assert.equal(bond.values.trust, -1, 'the change is counted');
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'relationships-chip.png') });
+        const shelfHtml = await page.evaluate(async (b) => (await import(`${b}/systems/ui/shelfPages.js`)).bondsPageHtml(), base);
+        assert.match(shelfHtml, /he hid the ledger from her/, 'the Relationships page lists the reason');
+        assert.match(shelfHtml, /Tobin stood his ground/);
+        // the next request tells the narrator how they stand
+        model.state.replies.push('She says nothing.');
+        await page.fill('#ds-root .ds-ch-box', 'I smile at her.');
+        await page.click('#ds-root .ds-ch-send');
+        await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('She says nothing') && document.querySelector('#ds-root .ds-ch-stop').hidden, null, { timeout: 20000 });
+        assert.match(sentText(), /\[RELATIONSHIPS: how the people/, 'the narrator is told how the people in the scene stand');
+        assert.ok(sentText().includes(`Mara \u2192 ${bond.player}: wary. Why: he hid the ledger from her.`), 'in words, with the reason');
+        // another version of the reply that carried the note: what it changed goes with it
+        await page.evaluate(async () => { const c = SillyTavern.getContext(); await c.deleteLastMessage(); await c.deleteLastMessage(); });
+        model.state.replies.push('Mara looks away, uninterested.');
+        await page.click('#ds-root .ds-msg-reply:last-child [data-action="chapter-swipe"][data-way="right"]');
+        await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('uninterested') && document.querySelector('#ds-root .ds-ch-stop').hidden, null, { timeout: 20000 });
+        bond = await bondOf();
+        assert.equal(bond.values, null, 'a new version without the note leaves nothing behind');
+        assert.equal(await page.locator('#ds-root .ds-msg-reply:last-child .dooms-bond-chip').count(), 0);
+        await page.click('#ds-root .ds-msg-reply:last-child [data-action="chapter-swipe"][data-way="left"]');
+        await page.waitForFunction(() => (document.querySelector('#ds-root .ds-msg-reply:last-child')?.innerText || '').includes('vanishes under your coat'), null, { timeout: 10000 });
+        bond = await bondOf();
+        assert.equal(bond.values.trust, -1, 'and back on the version that has it, it counts again');
+        // The Workshop's Relationships tab: Mara's feelings about each person as sliders; one set by hand is kept at once.
+        await page.evaluate(async (b) => { await (await import(`${b}/core/lazyUI.js`)).ensureSettingsUI(); (await import(`${b}/systems/ui/characterWorkshop.js`)).openCharacterWorkshop('Mara'); }, base);
+        await page.click('#character-workshop-popup .workshop-nav button[data-pane="bonds"]');
+        const card = page.locator(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"]`);
+        await card.waitFor({ timeout: 10000 });
+        assert.match(await card.innerText(), /wary[\s\S]*he hid the ledger from her/);
+        await card.locator('.cw-bond-row[data-feeling="respect"] .cw-bond-slider').evaluate((el) => { el.value = '5'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+        await page.waitForSelector(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"] .cw-bond-row.is-hand[data-feeling="respect"]`, { timeout: 5000 });
+        bond = await bondOf();
+        assert.equal(bond.values.respect, 5, 'a feeling set in the Workshop is kept at once');
+        assert.match(await page.locator(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"] .cw-bond-row[data-feeling="respect"] .cw-bond-word`).innerText(), /respect/);
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'relationships-workshop.png') });
+        await page.click(`#cw-bonds-pane .cw-bond[data-to="${bond.player}"] .cw-bond-row[data-feeling="respect"] [data-act="unset"]`);
+        await page.waitForFunction(() => !document.querySelector('#cw-bonds-pane .cw-bond-row.is-hand'), null, { timeout: 5000 });
+        bond = await bondOf();
+        assert.ok(!bond.values.respect, 'and let go again');
+        await page.evaluate(async (b) => (await import(`${b}/systems/ui/characterWorkshop.js`)).closeCharacterWorkshop(), base);
+        console.log('ok  relationships: the Workshop tab sets a feeling by hand and lets it go');
+        // The read-back: one quiet request outside the chat writes how the pair stands now.
+        model.state.aside = `Mara -> ${bond.player}: Mara no longer takes his word for anything and is watching what he does with that ledger.`;
+        const readBack = await page.evaluate(async (b) => (await import(`${b}/systems/features/bonds.js`)).runBondsReadBack(), base);
+        model.state.aside = '';
+        assert.ok(readBack.ok && readBack.wrote === 1, `the read-back wrote a sentence: ${JSON.stringify(readBack)}`);
+        const nowHtml = await page.evaluate(async (b) => (await import(`${b}/systems/ui/shelfPages.js`)).bondsPageHtml(), base);
+        assert.match(nowHtml, /Mara no longer takes his word for anything/, 'the Relationships page shows the sentence');
+        console.log('ok  relationships: a read-back writes how a pair stands now');
+        // off again, and who is here put back as the steps after this one expect (the swipes above loaded each version's own, empty, tracker)
+        await page.evaluate(async (b) => {
+            const { extensionSettings, lastGeneratedData } = await import(`${b}/core/state.js`);
+            extensionSettings.bonds.enabled = false;
+            lastGeneratedData.characterThoughts = JSON.stringify({ characters: [{ name: 'Mara', emoji: '🗡️', thoughts: { content: 'He came back. Good.' }, relationship: 'Friend' }] });
+            (await import(`${b}/systems/ui/portraitBar.js`)).updatePortraitBar();
+        }, base);
+        console.log('ok  relationships: asked for, hidden, counted, told, undone by another version');
+
         // The Doom button's menu: to SillyTavern's own chat, and back.
         await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
         await page.click('.dooms-fab-menu-item[data-action="doom-scroll-own"]');
@@ -449,9 +538,40 @@ async function main() {
         await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
         await phone.waitForSelector('#ds-root .ds-panel[data-panel="quests"][data-slide="open"]', { timeout: 3000 });
         await sleep(400);
-        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="quests"] .ds-panel-where').innerText(), /3 of 4/);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="quests"] .ds-panel-where').innerText(), /3 of 5/);
         assert.ok(await phone.locator('#ds-root .ds-panel[data-panel="quests"] .dooms-pb-page-quests').count() === 1, 'the Quests panel shows the shelf\'s quests');
         if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-quests.png') });
+        // two more swipes: the Inventory, then Relationships, the last panel, with what the newest reply's note changed
+        await phone.evaluate(async (b) => {
+            const { extensionSettings } = await import(`${b}/core/state.js`);
+            extensionSettings.bonds = { enabled: true };
+            const c = SillyTavern.getContext();
+            const reply = [...c.chat].reverse().find((m) => !m.is_user && !m.is_system);
+            reply.mes += '\n<!--bonds\nMara -> User: affection +1 | he came back when he said he would\n-->';
+        }, base);
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-panel[data-panel="inventory"][data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        await finger.drag(box.right - 30, box.y, box.right - 300, box.y);
+        await phone.waitForSelector('#ds-root .ds-panel[data-panel="bonds"][data-slide="open"]', { timeout: 3000 });
+        await sleep(400);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="bonds"] .ds-panel-where').innerText(), /5 of 5/);
+        assert.match(await phone.locator('#ds-root .ds-panel[data-panel="bonds"] .dooms-pb-page-bonds').innerText(), /Mara\s*\u2192\s*User[\s\S]*wary, some fondness[\s\S]*he came back when he said he would/);
+        const bondsWide = await phone.evaluate(() => { const p = document.querySelector('#ds-root .ds-panel[data-panel="bonds"]'); return [...p.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length; });
+        assert.equal(bondsWide, 0, 'nothing on the Relationships panel runs off the side');
+        if (SHOTS) await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-relationships.png') });
+        await phone.evaluate(async (b) => {
+            const { extensionSettings } = await import(`${b}/core/state.js`);
+            extensionSettings.bonds.enabled = false;
+            const c = SillyTavern.getContext();
+            const reply = [...c.chat].reverse().find((m) => !m.is_user && !m.is_system);
+            reply.mes = reply.mes.replace(/\n<!--bonds[\s\S]*$/, '');
+        }, base);
+        for (const back of ['inventory', 'quests']) {
+            await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
+            await phone.waitForSelector(`#ds-root .ds-panel[data-panel="${back}"][data-slide="open"]`, { timeout: 3000 });
+            await sleep(300);
+        }
         await finger.drag(box.left + 30, box.y, box.left + 300, box.y);
         await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-panel[data-panel="quests"][data-slide]') && document.querySelector('#ds-root .ds-panel[data-panel="thoughts"][data-slide="open"]'), null, { timeout: 3000 });
         await sleep(300);
@@ -466,7 +586,7 @@ async function main() {
         await phone.evaluate(() => document.getElementById('dooms-fab-settings').click());
         await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open [data-action="des-settings"]', { timeout: 3000 });
         await phone.evaluate(() => document.querySelector('#dooms-settings-fab [data-action="des-settings"]').click());
-        await phone.waitForFunction(() => document.querySelectorAll('#rpg-mobile-panels .ds-panel-setup-row').length === 5, null, { timeout: 15000 });
+        await phone.waitForFunction(() => document.querySelectorAll('#rpg-mobile-panels .ds-panel-setup-row').length === 6, null, { timeout: 15000 });
         await phone.evaluate(() => { const sel = document.querySelector('#rpg-mobile-panels .ds-panel-setup-side[data-panel="quests"]'); sel.value = 'left'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
         const moved = await phone.evaluate(async (b) => (await import(`${b}/systems/doomScroll/index.js`)).panelPrefs.get(), base);
         if (SHOTS) { await phone.evaluate(() => document.getElementById('rpg-mobile-panels').scrollIntoView({ block: 'center' })); await sleep(300); await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-settings.png') }); }

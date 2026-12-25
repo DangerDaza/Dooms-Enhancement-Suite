@@ -23,12 +23,13 @@ import { normalizeStyle, styleLawText } from './styleLaw.js';
 import { premiseLine, BRIEF_PREMISE } from './storyPremise.js';
 import { normalizeContinuity, emptyContinuity, draftBlocks, CONT } from './continuity.js';
 import { normalizeNews, worldAsk } from './worldNews.js';
+import { sealBonds } from './bonds.js';
 
 export const HUB_META_KEY = 'dooms_hub';
 /** The per-chat stores a snapshot carries, by the keys the chat keeps them under (D115). */
 // The chat's stores a scene carries. The Atlas's book is one of them (docs/long-shot-plan.md D172): the map a
 // player made is the world's, so every scene opens on it and what a scene adds to it is kept.
-export const HUB_KEYS = Object.freeze(['dooms_tracker', 'dooms_inventory', 'dooms_quests_done', 'dooms_world', 'dooms_canon', 'dooms_hooks', 'dooms_atlas']);
+export const HUB_KEYS = Object.freeze(['dooms_tracker', 'dooms_inventory', 'dooms_quests_done', 'dooms_world', 'dooms_canon', 'dooms_hooks', 'dooms_atlas', 'dooms_bonds']);
 export const ADOPTED_ID = 's0';        // the chat a world's scenes began from (D131, D172): "scene 0"
 export const ADOPTED_TITLE = 'Before the chapters';
 export const OPENERS = 3;             // the openings a Start asks for unless the player chose another number (D221)
@@ -479,6 +480,9 @@ export function sealStores(stores) {
         out.dooms_inventory = inv;
     }
     if (Array.isArray(src.dooms_quests_done)) out.dooms_quests_done = copy(src.dooms_quests_done);
+    // Relationships (docs/relationships-plan.md): where each pair stands, with nothing tied to a message. End scene hands the
+    // snapshot the chat's sum folded (features/hub.js); a store that was not folded keeps only what was set, not what the chat said.
+    if (isObj(src.dooms_bonds)) out.dooms_bonds = sealBonds(src.dooms_bonds);
     if (isObj(src.dooms_atlas)) out.dooms_atlas = normalizeBook(src.dooms_atlas);    // the map: nothing in it is tied to a reply, so it is made safe and no more
     if (isObj(src.dooms_tracker)) {
         const t = copy(src.dooms_tracker);
