@@ -28,7 +28,7 @@
  * The bullhorn in the corner of each row of a reply ("Read from here",
  * drawn by chapterScreens.js) is answered here too: it reads from that row
  * to the end of its message, as the one on DES's own chat bubbles does, and
- * the row being read is lit. While DES's Voices are off it hands the words
+ * the row being read is lit, as a bubble of DES's own chat is. While DES's Voices are off it hands the words
  * to SillyTavern's own TTS, as that bullhorn does; with neither on, the
  * bullhorns are not shown (`ds-voices` on the frame shows them).
  *
@@ -66,6 +66,22 @@ export function linesFrom(row) {
     return { i, from, lines };
 }
 
+/**
+ * Which of several rows is being spoken, when they went to the voice service
+ * as one request (rows that land on one voice do, so the reading has no gaps
+ * in it): the one the sound has reached, taking each row's share of the
+ * sound to be its share of the words. `lengths` are the rows' text lengths,
+ * `part` how far through the sound it is, 0 to 1. Pure.
+ */
+export function rowAt(lengths, part) {
+    const total = lengths.reduce((n, l) => n + Math.max(0, l), 0);
+    if (!(total > 0) || !(part > 0)) return 0;
+    const reached = Math.min(1, part) * total;
+    let sum = 0;
+    for (let n = 0; n < lengths.length; n++) { sum += Math.max(0, lengths[n]); if (reached < sum) return n; }
+    return lengths.length - 1;
+}
+
 /** Whether SillyTavern's own TTS extension is switched on (what the bullhorns use while DES's Voices are off). */
 function stTtsOn() {
     try {
@@ -87,13 +103,24 @@ export function makeVoiceTool({ doc = globalThis.document, log = console }) {
         if (frame) frame.classList.toggle('ds-voices', !reading && (isVoicesEnabled() || stTtsOn()));
     }
 
+    let audio = null;          // DES's voices play through one audio element; its clock says which row of several is being spoken
+    const onTime = () => { if (rows.includes(',')) light(); };
+
+    /** Lights the one row being spoken. Of rows read as one request, the one the sound has reached (rowAt). */
     function light() {
         if (!frame) return;
-        frame.querySelectorAll('.ds-row.ds-row-speaking').forEach(el => el.classList.remove('ds-row-speaking'));
-        if (current < 0 || !rows) return;
-        const body = frame.querySelector(`.ds-msg[data-i="${current}"] .ds-msg-body`);
-        if (!body) return;
-        for (const n of rows.split(',')) { const el = body.children[Number(n)]; if (el) el.classList.add('ds-row-speaking'); }
+        let on = null;
+        const body = current >= 0 && rows ? frame.querySelector(`.ds-msg[data-i="${current}"] .ds-msg-body`) : null;
+        if (body) {
+            const els = rows.split(',').map(n => body.children[Number(n)]).filter(Boolean);
+            if (els.length > 1) {
+                if (!audio) { audio = doc.getElementById('dooms-tts-audio'); if (audio) audio.addEventListener('timeupdate', onTime); }
+                const part = audio && audio.duration > 0 && Number.isFinite(audio.duration) ? audio.currentTime / audio.duration : 0;
+                on = els[rowAt(els.map(el => { const t = el.querySelector('.ds-txt'); return t ? t.textContent.trim().length : 0; }), part)];
+            } else on = els[0] || null;
+        }
+        frame.querySelectorAll('.ds-row.ds-row-speaking').forEach(el => { if (el !== on) el.classList.remove('ds-row-speaking'); });
+        if (on) on.classList.add('ds-row-speaking');
     }
 
     async function refreshSpeaking() {
@@ -134,6 +161,7 @@ export function makeVoiceTool({ doc = globalThis.document, log = console }) {
         },
         unmount() {
             doc.removeEventListener('dooms:voices-state', onState);
+            if (audio) { audio.removeEventListener('timeupdate', onTime); audio = null; }
             if (frame) frame.classList.remove('ds-voices');
             frame = null;
             redraw = null;
