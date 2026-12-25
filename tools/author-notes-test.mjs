@@ -8,7 +8,7 @@
  * Usage:  node tools/author-notes-test.mjs     (from the repo root)
  * Exit:   0 = pass, 1 = failure
  */
-import { normalizeNotes, hasPreset, withPreset, withoutPreset, noteForNew, noteWhere, makeAuthorNotes, firstWords, STARTING, MAX_PRESETS } from '../src/utils/authorNotes.js';
+import { normalizeNotes, hasPreset, withPreset, withoutPreset, noteForNew, noteWhere, makeAuthorNotes, firstWords, STARTING, MAX_PRESETS, chapterNotes } from '../src/utils/authorNotes.js';
 import { noteHtml } from '../src/systems/ui/authorNoteScreens.js';
 import { PANELS, PANELS_START, normalizePanels, movePanel, whereIs } from '../src/systems/doomScroll/panelPrefs.js';
 
@@ -86,7 +86,7 @@ check('a frequency of 0 is said: the note is not sent', /not sent at all/.test(n
 {
     const presets = [{ id: 'an_1111aaaa', name: 'Parrot <b>', text: 'Do not parrot the user.', always: true }, { id: 'an_2222bbbb', name: 'Short', text: 'Keep replies short.', always: false }];
     const ui = { editing: '', asking: '', draft: null, error: '' };
-    const html = noteHtml({ note: 'Mine & yours.\nDo not parrot the user.', presets, ui, where: 'sent 4 messages from the end of the chat' });
+    const html = noteHtml({ note: 'Mine & yours.\nDo not parrot the user.', presets, ui, where: 'sent 4 messages from the end of the chat', chapters: true });
     check("the note's box holds the note, escaped", html.includes('data-an-note') && html.includes('Mine &amp; yours.') && html.includes('sent 4 messages from the end of the chat'));
     check('a preset in the note says so, one that is not offers Use', /aria-pressed="true"[^>]*>✓ In the note/.test(html) && /aria-pressed="false"[^>]*>Use</.test(html));
     check("names are escaped, and Always is marked", html.includes('Parrot &lt;b&gt;') && !html.includes('Parrot <b>') && (html.match(/dooms-an-tag/g) || []).length === 1);
@@ -96,6 +96,9 @@ check('a frequency of 0 is said: the note is not sent', /not sent at all/.test(n
     const editing = noteHtml({ note: '', presets, ui: { editing: 'an_2222bbbb', asking: '', draft: null, error: '' } });
     check('a preset being edited is its form, filled', /data-action="an-save" data-id="an_2222bbbb"/.test(editing) && editing.includes('Keep replies short.</textarea>'));
     check('an empty note cannot be saved as a preset', /data-action="an-keep" disabled/.test(noteHtml({ note: '  ', presets, ui })));
+    const plain = noteHtml({ note: '', presets, ui: { editing: 'an_1111aaaa', asking: '', draft: null, error: '' } }) + noteHtml({ note: '', presets, ui });
+    check('where there are no chapters, Always is neither offered nor marked', chapterNotes.on === false && !plain.includes('name="always"') && !plain.includes('dooms-an-tag') && !plain.includes('new chapter'));
+    check('where there are chapters, the form offers it', noteHtml({ note: '', presets, ui: { editing: 'new', asking: '', draft: null, error: '' }, chapters: true }).includes('name="always"'));
     check('no presets says what a preset is', noteHtml({ note: '', presets: [], ui }).includes('No presets yet.'));
 }
 
