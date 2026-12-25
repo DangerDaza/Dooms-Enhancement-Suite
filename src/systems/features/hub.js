@@ -24,7 +24,7 @@ import { saveSettings, saveChatData, getActiveKnownCharacters } from '../../core
 import { withBackgroundProfile, BACKGROUND_BUSY, generateWithExternalAPI, waitForBackground, backgroundHolder } from '../generation/apiClient.js';
 import { safeGenerateRaw } from '../../utils/responseExtractor.js';
 import { sceneFactsFrom } from '../../utils/questCut.js';
-import { normalizeNotes, noteForNew } from '../../utils/authorNotes.js';
+import { normalizeNotes, noteForNew, chapterNotes } from '../../utils/authorNotes.js';
 import {
     BLANK_PACK_ID, seedWorldState, normalizeWorldState, buildGapPrompt, validateGap, applyGap, parseAdvanceReply, recentChanges,
     placeLabel, placeChain, resolvePlace, liveWorldConfig, sameName, normalizePack,
@@ -478,6 +478,10 @@ export function hubWorldIds() {
     const packs = liveWorldConfig(extensionSettings).customPacks || {};
     return Object.keys(packs).filter(id => id && id !== BLANK_PACK_ID);
 }
+
+// This DES starts chapters, so a saved Author's Note can be marked for every new one: the Author's Note window offers
+// "Put it in every new chapter" only once this is on (src/utils/authorNotes.js).
+chapterNotes.on = true;
 
 // ─── The chat bridge ────────────────────────────────────────────────────
 

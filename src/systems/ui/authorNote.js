@@ -36,7 +36,7 @@
  */
 
 import { noteHtml, presetsHtml } from './authorNoteScreens.js';
-import { hasPreset, withPreset, withoutPreset, makeAuthorNotes, noteWhere } from '../../utils/authorNotes.js';
+import { hasPreset, withPreset, withoutPreset, makeAuthorNotes, noteWhere, chapterNotes } from '../../utils/authorNotes.js';
 
 const LOG = "[Dooms Tracker] [Author's Note]";
 /** How long after the last key the note is written, in milliseconds. */
@@ -110,7 +110,7 @@ export function makeNoteUi({ host, notes, note, changed = () => {}, readForm = (
 
     function draw() {
         const top = host.scrollTop;
-        host.innerHTML = noteHtml({ note: note.has() ? String(note.get() || '') : null, presets: notes.list(), ui: notes.ui(), where: note.has() ? note.where() : '' });
+        host.innerHTML = noteHtml({ note: note.has() ? String(note.get() || '') : null, presets: notes.list(), ui: notes.ui(), where: note.has() ? note.where() : '', chapters: chapterNotes.on });
         host.scrollTop = top;
         lastBox = box();
         const focus = host.querySelector('[autofocus]');
@@ -125,7 +125,7 @@ export function makeNoteUi({ host, notes, note, changed = () => {}, readForm = (
         const at = host.ownerDocument ? host.ownerDocument.activeElement : null;
         if (list && !(at && list.contains(at)) && !notes.ui().editing) {
             const tmp = host.ownerDocument.createElement('div');
-            tmp.innerHTML = presetsHtml(notes.list(), notes.ui(), keep ? text : null);
+            tmp.innerHTML = presetsHtml(notes.list(), notes.ui(), keep ? text : null, { chapters: chapterNotes.on });
             const fresh = tmp.querySelector('.dooms-an-presets');
             if (fresh && list.parentNode) list.parentNode.replaceChild(fresh, list);
         }
@@ -172,7 +172,10 @@ export function makeNoteUi({ host, notes, note, changed = () => {}, readForm = (
         e.preventDefault();
         flush();
         const f = readForm(form);
-        notes.submit(form.dataset.id || 'new', (k) => f.get(k));
+        const id = form.dataset.id || 'new';
+        // A form with no "every new chapter" box (this DES has no chapters) leaves a preset's mark as it was.
+        const was = form.querySelector('[name="always"]') ? null : notes.find(id);
+        notes.submit(id, (k) => (k === 'always' && was ? (was.always ? 'on' : null) : f.get(k)));
         changed();
         draw();
     }
@@ -246,7 +249,6 @@ export async function mountAuthorNote(host) {
 }
 
 const ROOT = 'dooms-author-note';
-const WINDOW = 'author-note';
 let open = null;    // { ui, off }
 
 export function isAuthorNoteOpen() {
@@ -266,7 +268,6 @@ export function closeAuthorNote() {
 /** The Author's Note window, over everything. Opening it while it is open closes it. */
 export async function openAuthorNote() {
     if (open) { closeAuthorNote(); return; }
-    const [{ pushWindow, popWindow, takesEscape }] = await Promise.all([import('./windowStack.js')]);
     const root = document.createElement('div');
     root.id = ROOT;
     root.innerHTML = `<div class="dooms-an-veil"><div class="dooms-an-card" role="dialog" aria-modal="true" aria-labelledby="dooms-an-title">
@@ -286,10 +287,12 @@ export async function openAuthorNote() {
         if (ev.target.closest && ev.target.closest('[data-an-close]')) { closeAuthorNote(); return; }
         if (ev.target === veil && was === veil) closeAuthorNote();    // a press on the dim band itself, not one that began inside the window
     };
+    // Escape is this window's while it is open, whatever stands under it: heard at the window itself, before the
+    // page's own listeners (SillyTavern's, DES's other windows'), and not passed on.
     const onKey = (ev) => {
-        if (!takesEscape(WINDOW, ev)) return;
+        if (ev.key !== 'Escape' || !open) return;
         ev.preventDefault();
-        ev.stopPropagation();
+        ev.stopImmediatePropagation();
         if (!ui.escape()) closeAuthorNote();
     };
     // The same note changed elsewhere (Doom Scroll's panel, another chat opened): the window follows.
@@ -297,17 +300,15 @@ export async function openAuthorNote() {
     const onElsewhere = (ev) => { if (!ev.detail || ev.detail.host !== root.querySelector('.dooms-an-body')) ui.refresh(); };
     root.addEventListener('pointerdown', onDown, true);
     root.addEventListener('click', onClick);
-    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('keydown', onKey, true);
     window.addEventListener('dooms:author-note-changed', onElsewhere);
     let es = null;
     let evt = '';
     try { const c = p.getContext(); es = c.eventSource; evt = (c.eventTypes || c.event_types || {}).CHAT_CHANGED || ''; if (es && evt) es.on(evt, onChat); } catch (e) { es = null; }
-    pushWindow(WINDOW);
     open = {
         ui,
         off() {
-            popWindow(WINDOW);
-            document.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('keydown', onKey, true);
             window.removeEventListener('dooms:author-note-changed', onElsewhere);
             try { if (es && evt && typeof es.removeListener === 'function') es.removeListener(evt, onChat); } catch (e) { /* gone already */ }
         },

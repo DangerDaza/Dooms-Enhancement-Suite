@@ -121,7 +121,10 @@ Written new in DES for it: the window and `mountAuthorNote` in
 `src/systems/ui/authorNote.js`, `styles/author-note.css`, the Doom button
 menu's line (`index.js`), the Author's Note side panel (`panelPrefs.js`,
 `panels.js`), a new chapter's note (`sceneHeader` in `src/utils/hub.js`,
-`commitScene` in `src/systems/features/hub.js`) and
+`commitScene` in `src/systems/features/hub.js`), `chapterNotes` in
+`src/utils/authorNotes.js` (a preset's "every new chapter" mark is offered
+only where the code that starts a chapter is there to switch it on, which
+`src/systems/features/hub.js` does as it loads) and
 `tools/author-note-e2e.mjs` (the check in a real SillyTavern).
 
 ## Later steps

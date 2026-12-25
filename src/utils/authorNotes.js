@@ -48,6 +48,14 @@ function newId(prefix, random = Math.random) {
     return `${prefix}_${s}`;
 }
 
+/**
+ * Whether this DES has chapters for an `always` preset to go into. The code
+ * that starts a chapter switches it on as it loads; where there is none, the
+ * screens leave "Put it in every new chapter" out, and a preset keeps the
+ * mark it has.
+ */
+export const chapterNotes = { on: false };
+
 export const MAX_PRESETS = 60;
 export const MAX_NAME = 80;
 export const MAX_TEXT = 4000;
