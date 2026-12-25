@@ -195,22 +195,25 @@ async function main() {
         await page.waitForFunction(() => document.querySelectorAll('#dooms-author-note .dooms-an-preset').length === 2);
         await page.click(`${W} [data-action="an-new"]`);
         await page.fill(`${W} form textarea[name="text"]`, 'Keep replies under three paragraphs.');
-        await page.check(`${W} form input[name="always"]`);
+        // "Put it in every new chapter" is offered only where this DES has chapters (Long Shot); elsewhere it is left out.
+        const chapters = await page.evaluate(async (b) => (await import(`${b}/utils/authorNotes.js`)).chapterNotes.on, `/scripts/extensions/third-party/${NAME}/src`);
+        assert.equal(await page.locator(`${W} form input[name="always"]`).count(), chapters ? 1 : 0, 'Always is offered only where there are chapters');
+        console.log(`  this DES has ${chapters ? 'chapters: Always is offered' : 'no chapters: Always is left out'}`);
         await page.keyboard.press('Escape');    // Escape puts the form away first, not the window
         assert.equal(await page.locator(`${W} form`).count(), 0);
         assert.equal(await page.locator(W).count(), 1, 'Escape put the form away and left the window');
         await page.click(`${W} [data-action="an-new"]`);
         await page.fill(`${W} form textarea[name="text"]`, 'Keep replies under three paragraphs.');
-        await page.check(`${W} form input[name="always"]`);
+        if (chapters) await page.check(`${W} form input[name="always"]`);
         await page.click(`${W} form button[type="submit"]`);
         await page.waitForFunction(() => document.querySelectorAll('#dooms-author-note .dooms-an-preset').length === 3);
-        assert.equal(await page.locator(`${W} .dooms-an-tag`).count(), 1, 'the one marked Always says so');
+        assert.equal(await page.locator(`${W} .dooms-an-tag`).count(), chapters ? 1 : 0, 'the one marked Always says so');
         await page.click(`${W} .dooms-an-preset:nth-child(3) [data-action="an-up"]`);
         assert.match(await page.locator(`${W} .dooms-an-preset:nth-child(2)`).innerText(), /under three paragraphs/);
         const saved = await page.evaluate(async (b) => (await import(`${b}/core/state.js`)).extensionSettings.authorNotes, `/scripts/extensions/third-party/${NAME}/src`);
         assert.equal(saved.presets.length, 3);
-        assert.equal(saved.presets[1].always, true);
-        console.log('ok  a note saved as a preset, one marked Always, the order changed; all kept in DES\'s settings');
+        assert.equal(saved.presets[1].always, chapters);
+        console.log('ok  a note saved as a preset, another added, the order changed; all kept in DES\'s settings');
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'author-note-saved-desktop.png') });
         await page.keyboard.press('Escape');
         await page.waitForFunction(() => !document.getElementById('dooms-author-note'));
