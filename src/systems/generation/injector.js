@@ -871,6 +871,11 @@ export async function onGenerationStarted(type, data, dryRun) {
             committedTrackerData.quests = lastGeneratedData.quests;
             committedTrackerData.infoBox = lastGeneratedData.infoBox;
             committedTrackerData.characterThoughts = lastGeneratedData.characterThoughts;
+            // Vitals: the persona's own block is committed with the rest. Left
+            // out, the next prompt never showed the persona's values, a fixed
+            // vital took whatever the AI wrote, and one the AI skipped fell
+            // back to its start value.
+            committedTrackerData.player = lastGeneratedData.player;
             // Track chat length to prevent duplicate commits
             lastCommittedChatLength = currentChatLength;
             //     userStats: committedTrackerData.userStats ? `${committedTrackerData.userStats.substring(0, 50)}...` : 'null',
@@ -904,6 +909,7 @@ export async function onGenerationStarted(type, data, dryRun) {
             committedTrackerData.quests = lastGeneratedData.quests;
             committedTrackerData.infoBox = lastGeneratedData.infoBox;
             committedTrackerData.characterThoughts = lastGeneratedData.characterThoughts;
+            committedTrackerData.player = lastGeneratedData.player;
             // Reset flag after committing (ready for next cycle)
         } else {
             //      userStats: committedTrackerData.userStats ? 'exists' : 'null',
