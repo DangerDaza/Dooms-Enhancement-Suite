@@ -659,6 +659,8 @@ function verdictFor(roll) {
 // k for the k-th invocation of a tool-call message.
 
 const CARD_CLASS = 'dooms-roll-card';
+const DOOM_SCROLL_CHAT = '#ds-root';                 // Doom Scroll's own chat (src/systems/doomScroll), which draws the roll boxes itself
+const CHATS = ['#chat', DOOM_SCROLL_CHAT];       // where a roll's box and its die button can stand
 
 /**
  * The rolls a reply at `index` answers: the one on the nearest player
@@ -931,22 +933,33 @@ export async function regenerateLastReply(index = NaN) {
     return false;
 }
 
-function syncCardOnReply(messageElement, index) {
-    const $block = $(messageElement).find('.mes_block').first();
-    if (!$block.length) return;
-    const $existing = $block.children(`.${CARD_CLASS}`);
+/**
+ * The boxes for the rolls the reply at `index` answers, as they stand now:
+ * with Let me change the ruling on, each die is its button (open with its
+ * ▼ ▲ when it is the one being changed) and a set result on the chat's last
+ * reply offers Regenerate. '' for no rolls. The one markup for both chats:
+ * SillyTavern's own (syncCardOnReply) and Doom Scroll's (desExtras.js).
+ */
+export function rollCardsHtmlForReply(index) {
     const detail = extensionSettings.enabled && attributesOn(extensionSettings) ? rollsForReplyDetailed(index) : null;
-    const rolls = detail ? detail.rolls : [];
-    $existing.remove();
-    if (!rolls.length) return;
+    if (!detail || !detail.rolls.length) return '';
     const editable = attributesConfig(extensionSettings).allowOverride;
-    const html = detail.items.map(item => rollCardHtml(item.roll, {
+    const canRegenerate = canRegenerateAfter(index);
+    return detail.items.map(item => rollCardHtml(item.roll, {
         editable,
         index: item.index,
         slot: item.slot,
-        canRegenerate: canRegenerateAfter(index),
+        canRegenerate,
         open: openKey === rollKey(item.index, item.slot),
     })).join('');
+}
+
+function syncCardOnReply(messageElement, index) {
+    const $block = $(messageElement).find('.mes_block').first();
+    if (!$block.length) return;
+    $block.children(`.${CARD_CLASS}`).remove();
+    const html = rollCardsHtmlForReply(index);
+    if (!html) return;
     const $text = $block.children('.mes_text').first();
     if ($text.length) $text.before(html);
     else $block.prepend(html);
@@ -1054,12 +1067,22 @@ function bindRollCardControls() {
             const slot = parseInt($host.attr('data-slot'), 10);
             return Number.isFinite(index) ? { index, slot: Number.isFinite(slot) ? slot : -1, key: rollKey(index, Number.isFinite(slot) ? slot : -1) } : null;
         };
-        const focusIn = (w, selector) => {
+        // Both chats: SillyTavern's own (#chat) and Doom Scroll's (#ds-root), which draws the same boxes itself.
+        const inChats = (selector) => selector.split(',').map(s => s.trim()).flatMap(s => CHATS.map(c => `${c} ${s}`)).join(', ');
+        const focusNow = (w, selector) => {
             try {
-                const el = document.querySelector(`#chat [data-index="${w.index}"][data-slot="${w.slot}"] ${selector}`);
-                if (el && typeof el.focus === 'function') el.focus({ preventScroll: true });
+                for (const el of document.querySelectorAll(inChats(`[data-index="${w.index}"][data-slot="${w.slot}"] ${selector}`))) {
+                    if (el && el.offsetParent !== null && typeof el.focus === 'function') { el.focus({ preventScroll: true }); return; }
+                }
             } catch (e) { /* no DOM */ }
         };
+        // SillyTavern's chat is redrawn at once; Doom Scroll redraws its own on the next frame, so focus goes back after it.
+        const focusIn = (w, selector) => {
+            focusNow(w, selector);
+            try { if (document.querySelector(DOOM_SCROLL_CHAT)) requestAnimationFrame(() => requestAnimationFrame(() => focusNow(w, selector))); } catch (e) { /* no frames (tests) */ }
+        };
+        // A die opened or shut without its face changing: SillyTavern's chat was redrawn by hand, Doom Scroll is told to look again.
+        const shown = (index) => { syncRollCardForMessage(index); notifyDiceChanged({ source: 'die', index }); };
         const indexOfKey = (key) => parseInt(String(key).split(':')[0], 10);
         const openOn = (w) => {    // one die open at a time: what was open before is redrawn closed
             const prev = openKey;
@@ -1067,7 +1090,7 @@ function bindRollCardControls() {
             openKey = w.key;
             const at = rollAt(w.index, w.slot);
             openStart = at && Number.isFinite(at.roll.kept) ? at.roll.kept : null;
-            if (prev) syncRollCardForMessage(indexOfKey(prev));
+            if (prev) shown(indexOfKey(prev));
         };
         const step = (w, delta, selector) => {
             if (!w) return;
@@ -1079,32 +1102,32 @@ function bindRollCardControls() {
             const startedAt = openStart;
             openKey = '';
             openStart = null;
-            syncRollCardForMessage(w.index);
+            shown(w.index);
             focusIn(w, '.dooms-roll-die-btn');
             if (ask) offerRegenerate(w.index, w.slot, startedAt).catch(() => {});
         };
         const whereOfKey = (key) => { const [i, s] = String(key).split(':').map(Number); return Number.isFinite(i) ? { index: i, slot: Number.isFinite(s) ? s : -1, key } : null; };
         // Inside SillyTavern's <summary>, a click would also fold the tool calls open or shut: ours do not.
         const own = (e) => { e.preventDefault(); e.stopPropagation(); };
-        $doc.on('click', '#chat .dooms-roll-die-btn', function (e) {
+        $doc.on('click', inChats('.dooms-roll-die-btn'), function (e) {
             own(e);
             const w = whereOf(this);
             if (!w) return;
             if (openKey === w.key) { close(w); return; }
             openOn(w);
-            syncRollCardForMessage(w.index);
+            shown(w.index);
             focusIn(w, '.dooms-roll-die-btn');
         });
-        $doc.on('click', '#chat .dooms-roll-step-up', function (e) { own(e); step(whereOf(this), 1, '.dooms-roll-step-up'); });
-        $doc.on('click', '#chat .dooms-roll-step-down', function (e) { own(e); step(whereOf(this), -1, '.dooms-roll-step-down'); });
-        $doc.on('keydown', '#chat .dooms-roll-die-btn, #chat .dooms-roll-step button', function (e) {
+        $doc.on('click', inChats('.dooms-roll-step-up'), function (e) { own(e); step(whereOf(this), 1, '.dooms-roll-step-up'); });
+        $doc.on('click', inChats('.dooms-roll-step-down'), function (e) { own(e); step(whereOf(this), -1, '.dooms-roll-step-down'); });
+        $doc.on('keydown', inChats('.dooms-roll-die-btn, .dooms-roll-step button'), function (e) {
             const w = whereOf(this);
             if (!w) return;
             if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { own(e); step(w, 1, '.dooms-roll-die-btn'); }
             else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { own(e); step(w, -1, '.dooms-roll-die-btn'); }
             else if (e.key === 'Escape' && openKey === w.key) { own(e); close(w); }
         });
-        $doc.on('click', `#chat .${CARD_CLASS} .dooms-roll-regen`, function () {
+        $doc.on('click', inChats(`.${CARD_CLASS} .dooms-roll-regen`), function () {
             if (openKey) close(whereOfKey(openKey), { ask: false });    // the player is regenerating already
             const index = Number($(this).closest(`.${CARD_CLASS}`).attr('data-index'));
             regenerateLastReply(Number.isFinite(index) ? index : NaN).catch(() => {});
