@@ -337,6 +337,66 @@ async function main() {
         await page.waitForFunction(() => !document.querySelector('#ds-root .ds-voices'), null, { timeout: 5000 });    // and the rows' bullhorns are hidden with it
         console.log('ok  read aloud: the button is there while Voices are on, and gone when off');
 
+        // Delete takes the message and every message under it, after a question that says how many.
+        for (const line of ['I bar the door.', 'I sit by the fire.']) {
+            const had = await page.evaluate(() => SillyTavern.getContext().chat.length);
+            await page.fill('#ds-root .ds-ch-box', line);
+            await page.click('#ds-root .ds-ch-send');
+            await page.waitForFunction((n) => SillyTavern.getContext().chat.length >= n + 2 && !document.querySelector('#ds-root .ds-ch-busy') && document.querySelector('#ds-root .ds-ch-stop')?.hidden !== false, had, { timeout: 20000 });
+        }
+        await page.waitForTimeout(600);    // DES's tracker request apart has its turn
+        const cut = await page.evaluate(() => {
+            const c = SillyTavern.getContext();
+            window.__dsDeleted = [];
+            c.eventSource.on(c.eventTypes.MESSAGE_DELETED, (n) => { window.__dsDeleted.push(n); });
+            return { n: c.chat.length, at: c.chat.length - 4, text: c.chat[c.chat.length - 4].mes };
+        });
+        assert.equal(cut.text, 'I bar the door.', 'the message to delete has three under it');
+        const doomed = page.locator(`#ds-root .ds-msg:has([data-action="chapter-tools"][data-i="${cut.at}"])`);
+        await doomed.locator('[data-action="chapter-tools"]').click();
+        await doomed.locator('[data-action="chapter-delete-ask"]').click();
+        assert.equal((await page.locator('#ds-root .ds-confirm').innerText()).trim(), 'Delete this message and the 3 below it?');
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'delete-below-desktop.png') });
+        await page.locator('#ds-root [data-action="chapter-delete-no"]').click();
+        assert.equal(await page.evaluate(() => SillyTavern.getContext().chat.length), cut.n, 'Keep deletes nothing');
+        await doomed.locator('[data-action="chapter-tools"]').click();
+        await doomed.locator('[data-action="chapter-delete-ask"]').click();
+        await page.locator('#ds-root [data-action="chapter-delete-yes"]').click();
+        await page.waitForFunction((n) => SillyTavern.getContext().chat.length === n && !document.querySelector('#ds-root .ds-ch-busy'), cut.at, { timeout: 10000 });
+        await page.waitForFunction((n) => document.querySelectorAll('#ds-root .ds-msg [data-action="chapter-tools"]').length === n, cut.at, { timeout: 5000 });
+        const after = await page.evaluate(() => {
+            const c = SillyTavern.getContext();
+            const own = [...document.querySelectorAll('#chat .mes[mesid]')];
+            return { texts: c.chat.map(m => m.mes), told: window.__dsDeleted, own: own.map(e => Number(e.getAttribute('mesid'))), lastMarked: own.length ? own[own.length - 1].classList.contains('last_mes') : null, marked: document.querySelectorAll('#chat .mes.last_mes').length };
+        });
+        assert.ok(!after.texts.includes('I bar the door.') && !after.texts.includes('I sit by the fire.'), 'the message and those under it are gone');
+        assert.deepEqual(after.told, [cut.at], 'everything that listens is told once, with the chat\'s new length');
+        assert.deepEqual(after.own, Array.from({ length: cut.at }, (_, k) => k), 'SillyTavern\'s own screen lost the same messages');
+        assert.ok(after.lastMarked && after.marked === 1, 'SillyTavern\'s own screen marks its new last message');
+        // The newest message alone: the plain question, and only it goes.
+        const tail = page.locator('#ds-root .ds-msg').filter({ has: page.locator(`[data-action="chapter-tools"][data-i="${cut.at - 1}"]`) });
+        const tailText = await page.evaluate(() => SillyTavern.getContext().chat.at(-1).mes);
+        await tail.locator('[data-action="chapter-tools"]').click();
+        await tail.locator('[data-action="chapter-delete-ask"]').click();
+        assert.equal((await page.locator('#ds-root .ds-confirm').innerText()).trim(), 'Delete this message?');
+        await page.locator('#ds-root [data-action="chapter-delete-no"]').click();
+        assert.equal(await page.evaluate(() => SillyTavern.getContext().chat.at(-1).mes), tailText);
+        // What was cut stays cut after the chat is read from the file again.
+        await page.evaluate(() => SillyTavern.getContext().reloadCurrentChat());
+        await page.waitForFunction((n) => SillyTavern.getContext().chat.length === n, cut.at, { timeout: 10000 });
+        await page.waitForSelector('#ds-root .ds-chapter');
+        // A delete winds DES's tracker back to what the remaining replies hold, which here is nothing (the scene above was only put in memory): put it back for the steps below.
+        await page.evaluate(async (b) => {
+            const { lastGeneratedData } = await import(`${b}/core/state.js`);
+            lastGeneratedData.characterThoughts = JSON.stringify({ characters: [{ name: 'Mara', emoji: '🗡️', thoughts: { content: 'He came back. Good.' }, relationship: 'Friend', details: { appearance: 'Wet cloak, a scar on one cheek' } }] });
+            lastGeneratedData.infoBox = JSON.stringify({ location: { value: 'The Drowned Lantern' }, time: { start: '21:00', end: '21:30' }, weather: { emoji: '🌧️', forecast: 'Heavy rain' } });
+            (await import(`${b}/systems/ui/portraitBar.js`)).updatePortraitBar();
+            (await import(`${b}/core/persistence.js`)).saveChatData({ immediate: true });    // the phone below reads the chat from its file
+            await SillyTavern.getContext().saveChat();
+        }, base);
+        await page.waitForSelector('#ds-root .ds-cv-here .ds-cv-card[data-key="Mara"]', { timeout: 10000 });
+        console.log('ok  delete takes the message and everything under it, after saying how many');
+
         // The Doom button's menu: to SillyTavern's own chat, and back.
         await page.click('#dooms-settings-fab', { position: { x: 10, y: 10 } });
         await page.click('.dooms-fab-menu-item[data-action="doom-scroll-own"]');
