@@ -745,7 +745,8 @@ body[data-dooms-ui] #ds-root .ds-cv-sheet-in { border-radius: var(--ds-radius-sm
 #ds-root .ds-row-voice:hover, #ds-root .ds-row-voice:focus-visible, #ds-root .ds-row-speaking .ds-row-voice { color: var(--ds-accent); transform: scale(1.12); }
 #ds-root .ds-row-voice:active { transform: scale(0.95); }
 #ds-root .ds-say-filled .ds-row-voice { color: var(--ds-ink, var(--ds-muted)); }
-#ds-root .ds-row.ds-row-speaking .ds-row-text { text-decoration: underline; text-decoration-color: var(--ds-accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+/* The row being read: a ring round it, as round a bubble of DES's own chat (.dooms-bubble.dooms-tts-speaking) */
+#ds-root .ds-row.ds-row-speaking { box-shadow: inset 0 0 0 2px var(--ds-accent); }
 @media (pointer: coarse) {
     #ds-root .ds-voices .ds-row-voice { display: flex; width: 30px; height: 30px; opacity: 0.55; }
     #ds-root .ds-voices .ds-row-speaking .ds-row-voice { opacity: 1; }
