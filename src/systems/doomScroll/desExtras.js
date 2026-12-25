@@ -23,13 +23,14 @@
  * (chapterView.js `extrasHtml`). DES's styles for them are global, so they
  * look as they do on SillyTavern's chat, and follow the theme and UI setup.
  *
- * Display only, for now: the die can't be changed from Doom Scroll (it still
- * can on SillyTavern's own chat, from the Doom button's menu).
+ * A roll's die can be changed here as on SillyTavern's chat (D57, with Let me
+ * change the ruling on): the box comes from `rollCardsHtmlForReply` with its
+ * die button, and diceRolls.js hears the presses in both chats.
  *
  * Written for DES; nothing here came from Dooms World Engine.
  */
 
-import { rollsForReply, rollCardHtml, DICE_CHANGED_EVENT } from '../features/diceRolls.js';
+import { rollsForReply, rollCardHtml, rollCardsHtmlForReply, DICE_CHANGED_EVENT } from '../features/diceRolls.js';
 import { sceneHeaderHtmlForDoomScroll } from '../rendering/sceneHeaders.js';
 import { vitalLimitsOn, vitalEventsOf, vitalCardHtml } from '../features/vitalLimits.js';
 import { bondChangesOfReply, getBondsConfig, BONDS_CHANGED_EVENT } from '../features/bonds.js';
@@ -70,7 +71,8 @@ export function makeDesExtras({ ctx, headerElsewhere = () => false, win = global
         extrasHtml({ i, kind, m, streaming }) {
             if (kind === 'own' || !m || m.is_user || m.is_system) return null;
             let before = '';
-            try { before = rollsForReply(i).map(roll => rollCardHtml(roll)).join(''); } catch (err) { log.warn(LOG, 'a roll could not be drawn', err); }
+            // the boxes with their die buttons; with the stats off a roll made earlier still shows, as it did, with nothing to press
+            try { before = rollCardsHtmlForReply(i) || rollsForReply(i).map(roll => rollCardHtml(roll)).join(''); } catch (err) { log.warn(LOG, 'a roll could not be drawn', err); }
             let after = '';
             // The vital marks this reply reached (D233): under its words, as on SillyTavern's chat.
             if (!streaming) {

@@ -466,8 +466,12 @@ check('setting a tool roll rewrites the invocation, the result the model is hand
 check('the reply below shows the changed tool roll, with the button and the note', dice.rollsForReply(3)[0] === toolSet && dice.rollCardHtml(toolSet, { editable: true, index: toolIdx, slot: 0, canRegenerate: true }).includes(`data-index="${toolIdx}" data-slot="0"`) && dice.rollCardHtml(toolSet, { editable: true, index: toolIdx, slot: 0, canRegenerate: true }).includes(`Set by you: the die showed ${toolRoll.kept}`) && dice.toolDiceHtml(chat[toolIdx], toolIdx, { editable: true }).includes(`(was ${toolRoll.kept})`));
 check('a repeated call for the same check answers with the changed roll', dice.diceToolAction(bridgeArgs).includes('d20 = 20'));
 check('the arrows step a tool roll too, 20 wrapping to 1; a slot with no roll is refused', dice.stepRollResult(toolIdx, 1, 0).kept === 1 && bridgeInv[0].result.includes('d20 = 1,') && dice.stepRollResult(toolIdx, -1, 0).kept === 20 && dice.stepRollResult(toolIdx, 1, 1) === null && dice.setRollResult(toolIdx, { kept: 5 }) === null);
+// Doom Scroll draws a reply's boxes from the same markup as SillyTavern's chat (rollCardsHtmlForReply): the die is the button there too
+const forReply = dice.rollCardsHtmlForReply(3);
+check('a reply\'s boxes for both chats: the die as its button at the roll\'s own place, Regenerate on the last reply, nothing for a reply with no roll', forReply.includes(`data-index="${toolIdx}" data-slot="0"`) && forReply.includes('class="dooms-roll-die-btn"') && forReply.includes('class="dooms-roll-regen"') && dice.rollCardsHtmlForReply(0) === '' && dice.rollCardsHtmlForReply(99) === '', forReply);
 extensionSettings.attributes.allowOverride = false;
 check('with the switch off a tool roll cannot be changed', dice.setRollResult(toolIdx, { kept: 5, slot: 0 }) === null && bridgeInv[0].dooms_roll.kept === 20);
+check('with the switch off the boxes for both chats show the die as plain text', dice.rollCardsHtmlForReply(3).includes('dooms-roll-card') && !dice.rollCardsHtmlForReply(3).includes('dooms-roll-die-btn'));
 
 // Regenerate after a set result (the owner's report): SillyTavern's Regenerate replaces only the chat's
 // last message. A scene picture that landed after the reply is taken down first; anything else blocks.
