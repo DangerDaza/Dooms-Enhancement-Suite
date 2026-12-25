@@ -170,6 +170,7 @@ export function thoughtsHtml(text) {
  * @param {boolean} s.last       the newest message
  * @param {boolean} s.open       Edit and Delete were asked for (they stay folded away behind ⋯)
  * @param {boolean} s.confirming a delete is waiting for its answer
+ * @param {number} [s.below]     how many messages stand under this one: a delete takes them too, and its question says how many
  * @param {boolean} s.canSwipe
  * @param {{ at: number, of: number } | null} s.versions  which version of the reply is showing
  * @param {boolean} [s.locked]   the chapter is finished and only read: a message has no buttons of the chapter's own
@@ -177,16 +178,19 @@ export function thoughtsHtml(text) {
  * @param {string} [s.more]      the buttons the tools put behind this message's ⋯, after Edit and Delete, already as markup
  * @param {boolean} [s.again]    the newest message is the player's and nothing answers it: it offers "Send again" (src/replyFailScreens.js)
  */
-export function footHtml({ i, kind, last = false, open = false, confirming = false, canSwipe = false, versions = null, locked = false, tools = '', more: toolMore = '', again = false }) {
+export function footHtml({ i, kind, last = false, open = false, confirming = false, below = 0, canSwipe = false, versions = null, locked = false, tools = '', more: toolMore = '', again = false }) {
     if (locked) return tools;
     const at = `data-i="${Number(i)}"`;
     if (confirming) {
-        return `<span class="ds-confirm">Delete this message?</span>
+        // Deleting a message takes everything under it too (Dazia, 25 Dec 2026: "when you delete a message it should delete everything under it").
+        const under = Math.max(0, Number(below) || 0);
+        const ask = under === 0 ? 'Delete this message?' : under === 1 ? 'Delete this message and the 1 below it?' : `Delete this message and the ${under} below it?`;
+        return `<span class="ds-confirm">${ask}</span>
             <button type="button" class="ds-btn ds-btn-danger" data-action="chapter-delete-yes" ${at}>Delete</button>
             <button type="button" class="ds-btn" data-action="chapter-delete-no">Keep</button>`;
     }
     const more = `${tools}<button type="button" class="ds-tool ds-tool-more" data-action="chapter-tools" ${at} aria-expanded="${open ? 'true' : 'false'}" aria-label="Edit or delete this message" title="Edit or delete this message">⋯</button>${open
-        ? `<button type="button" class="ds-tool" data-action="chapter-edit" ${at}>Edit</button><button type="button" class="ds-tool" data-action="chapter-delete-ask" ${at}>Delete</button>${toolMore}` : ''}`;
+        ? `<button type="button" class="ds-tool" data-action="chapter-edit" ${at}>Edit</button><button type="button" class="ds-tool" data-action="chapter-delete-ask" ${at} title="${last ? 'Delete this message' : 'Delete this message and every message under it'}">Delete</button>${toolMore}` : ''}`;
     if (!last || kind !== 'reply') return `${last && kind === 'own' && again ? AGAIN_BUTTON : ''}${more}`;
     const count = versions && versions.of > 0 ? `<span class="ds-versions" aria-label="Version ${versions.at} of ${versions.of}">${versions.at}/${versions.of}</span>` : '';
     // The first message, while nothing has been played on, goes round its versions (a card's greetings, a story's intros) instead of asking for a new one.
@@ -208,10 +212,10 @@ export function versionsOf(m) {
  * A whole message, as it first goes on the page.
  * @param {object} [state]  as for footHtml, plus `streaming`; `parts` when the caller has read the message already
  */
-export function messageHtml(m, i, cast, { streaming = false, last = false, open = false, confirming = false, canSwipe = false, locked = false, parts = null, teller = '', tools = '', more = '', again = false, before = '', after = '' } = {}) {
+export function messageHtml(m, i, cast, { streaming = false, last = false, open = false, confirming = false, below = 0, canSwipe = false, locked = false, parts = null, teller = '', tools = '', more = '', again = false, before = '', after = '' } = {}) {
     const kind = kindOf(m);
     const body = (parts || partsOf(m, cast, { streaming, teller })).map(p => p.html).join('');
-    const foot = `<div class="ds-msg-foot">${footHtml({ i, kind, last, open, confirming, canSwipe, locked, versions: versionsOf(m), tools, more, again })}</div>`;
+    const foot = `<div class="ds-msg-foot">${footHtml({ i, kind, last, open, confirming, below, canSwipe, locked, versions: versionsOf(m), tools, more, again })}</div>`;
     const at = `data-i="${Number(i)}"`;
     if (kind === 'own') {
         const look = ownLook(m, cast);
