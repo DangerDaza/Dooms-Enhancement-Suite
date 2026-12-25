@@ -101,6 +101,8 @@ export function makeCastView({ keeper, play, place = null, pages = null, win = g
         node.classList.toggle('ds-cv-arriving', c.arriving);
         const label = `${c.name}${c.tag ? `, ${c.tag.toLowerCase()}` : ''}`;
         if (node.getAttribute('aria-label') !== label) node.setAttribute('aria-label', label);
+        const bars = node.querySelector('.ds-cv-vitals');
+        if (bars && bars.innerHTML !== c.vitals) bars.innerHTML = c.vitals;
         if ((toldOn.get(node) || '') !== c.told) {
             const told = node.querySelector('.ds-cv-told');
             if (told) told.innerHTML = c.told;
@@ -295,6 +297,42 @@ export function makeCastView({ keeper, play, place = null, pages = null, win = g
         draw();
     }
 
+    let vitalEdit = null;    // the way out of a vital's box that is being typed in, for Escape
+
+    /**
+     * A vital's number on a sheet becomes a box to type in: Enter or leaving
+     * the box saves it (0 to 100), Escape leaves it as it was.
+     */
+    function editVital(btn) {
+        if (busy || reading || typeof keeper.setVital !== 'function') return;
+        const key = btn.dataset.key || '';
+        const vital = btn.dataset.vital || '';
+        const box = win.document.createElement('input');
+        box.type = 'number'; box.min = '0'; box.max = '100'; box.step = '1'; box.inputMode = 'numeric';
+        box.className = 'ds-cv-vital-input';
+        box.setAttribute('aria-label', `${vital}, 0 to 100`);
+        box.value = String(parseInt(btn.textContent, 10) || 0);
+        let done = false;
+        const finish = (save) => {
+            if (done) return;
+            done = true;
+            if (vitalEdit === finish) vitalEdit = null;
+            const typed = box.value.trim();
+            if (box.isConnected) box.replaceWith(btn);
+            if (!save || typed === '' || `${Number(typed)}%` === btn.textContent.trim()) return;
+            run(() => keeper.setVital(key, vital, typed), () => {});
+        };
+        box.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); finish(true); }
+            else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); finish(false); }
+        });
+        box.addEventListener('blur', () => finish(true));
+        vitalEdit = finish;
+        btn.replaceWith(box);
+        box.focus();
+        box.select();
+    }
+
     function click(action, btn) {
         if (!aside || !action.startsWith('cast-')) return false;
         const key = btn.dataset.key || '';
@@ -315,6 +353,7 @@ export function makeCastView({ keeper, play, place = null, pages = null, win = g
             case 'cast-hide': run(() => keeper.hide(key), () => { sheet = null; }); break;
             case 'cast-show': run(() => keeper.show(key), () => {}); break;
             case 'cast-workshop': keeper.workshop(key); break;    // DES's Workshop opens over everything; the sheet stays where it was
+            case 'cast-vital': editVital(btn); break;
             case 'cast-tracker-setup': keeper.setup(); break;
             default: return false;
         }
@@ -335,6 +374,7 @@ export function makeCastView({ keeper, play, place = null, pages = null, win = g
 
     /** Escape closes the sheet, then the whole-screen page. False: there was nothing of Cast View's to close. */
     function escape() {
+        if (vitalEdit) { vitalEdit(false); return true; }    // Escape in a vital's box leaves the value, and the sheet stays
         if (!aside) return false;
         if (sheet) { openSheet(null); return true; }
         if (full && pages) { pages.close(); return true; }
