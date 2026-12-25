@@ -105,6 +105,26 @@ Nothing copied from DWE. `trackerHistory.js`, the Tracker and Thoughts panels in
 `panels.js`, and the swipe up (`RISE`, `isRise` and `on.up` in `gestures.js`,
 which came from DWE in step 3) were written for DES.
 
+## Saved Author's Notes
+
+Copied from DWE `main` at commit `71c531d7355ed458b78c8db332e464f11e2fae97` (Dazia, 24 Dec 2026: "We need a
+way to set authors note and save them between chats like in DWE for des").
+
+| DES file | From DWE | What changed on the way in |
+| --- | --- | --- |
+| `src/utils/authorNotes.js` | `src/authorNotes.js` | The id maker (`newId`, from DWE's `src/model.js`) stands in the file. |
+| `src/systems/ui/authorNoteScreens.js` | `src/authorNoteScreens.js` | DES's own class names (`dooms-an-…`); one list with the order buttons on it (no second list in Settings); a view for when no chat is open. |
+| `src/systems/ui/authorNote.js` (`makeNoteUi`, `stNote`) | `src/authorNoteTool.js`, and `st.authorNote` in `src/sillytavern.js` | Not a chapter tool: it is drawn into any box. What is typed is written only into the chat it was typed for. |
+| `tools/author-notes-test.mjs` | `test/authorNotes.test.mjs` | DES's own checks added (the side panel, no chapters). |
+
+Written new in DES for it: the window and `mountAuthorNote` in
+`src/systems/ui/authorNote.js`, `styles/author-note.css`, the Doom button
+menu's line (`index.js`), the Author's Note side panel (`panelPrefs.js`,
+`panels.js`), `chapterNotes` in `src/utils/authorNotes.js` (a preset's
+"every new chapter" mark is offered only where the code that starts a
+chapter is there to switch it on) and `tools/author-note-e2e.mjs` (the
+check in a real SillyTavern).
+
 ## Later steps
 
 Each later step that brings more of DWE adds its own section here, with the DWE

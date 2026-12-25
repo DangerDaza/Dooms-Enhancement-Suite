@@ -36,6 +36,9 @@ const MUST_BE_LAZY = [
     'src/systems/ui/voicesSettingsUI.js',
     // The shelf's Inventory and Quests pages load on the first flip.
     'src/systems/ui/shelfPages.js',
+    // Saved Author's Notes: the window and its markup load on the first press, or with their side panel.
+    'src/systems/ui/authorNote.js',
+    'src/systems/ui/authorNoteScreens.js',
     // Live World's board loads on first open; its views and the face popover with the shelf's pages or the board.
 ];
 
