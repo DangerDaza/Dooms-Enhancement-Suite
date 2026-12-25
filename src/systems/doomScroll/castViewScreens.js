@@ -75,7 +75,39 @@ const picHtml = (look, cls = '') => `<span class="ds-cv-pic${cls}">${look.pictur
  * @param {object[]} person    the fields asked for about each character (src/sceneTracker.js)
  */
 export function toldHtml(e) {
-    return rowsOf(e.told).map(({ field, value }) => `<span class="ds-cv-told-row${field.id === 'thinks' ? ' ds-cv-thinks' : ''}"><span class="ds-cv-told-label">${esc(field.label)}</span><span class="ds-cv-told-value">${esc(value)}</span></span>`).join('');
+    return rowsOf(e.told).map(r => ({ field: r, value: r.value })).map(({ field, value }) => `<span class="ds-cv-told-row${field.id === 'thinks' ? ' ds-cv-thinks' : ''}"><span class="ds-cv-told-label">${esc(field.label)}</span><span class="ds-cv-told-value">${esc(value)}</span></span>`).join('');
+}
+
+/**
+ * The thin bars a card's face carries: the first few vitals (as many as
+ * Settings → Stats asks for), each in its own colour, with every vital
+ * named when the card is pointed at. '' when there are none to show.
+ * @param {object} e  the entry
+ */
+export function vitalsStripHtml(e) {
+    const v = e.vitals;
+    if (!v || !v.bars || !v.rows.length) return '';
+    const title = v.rows.map(r => `${r.name} ${r.value}%`).join(' · ');
+    return `<span class="ds-cv-vitals-in" title="${esc(title)}">${v.rows.slice(0, v.bars).map(r => `<i class="ds-cv-vital${r.low ? ' ds-cv-vital-low' : ''}" style="${esc(`--v:${r.value}%;--c:${r.color}`)}"></i>`).join('')}</span>`;
+}
+
+/**
+ * A character's vitals on their sheet: a row each, with the bar and the
+ * number. The number is a button (`cast-vital`) that becomes a box to type
+ * a new value in, where `edit` allows it.
+ */
+export function vitalsSheetHtml(e, { edit = false } = {}) {
+    const v = e.vitals;
+    if (!v || !v.rows.length) return '';
+    const rows = v.rows.map(r => `<div class="ds-cv-vital-row${r.low ? ' ds-cv-vital-low' : ''}">
+            <span class="ds-cv-vital-icon" aria-hidden="true">${esc(r.icon)}</span>
+            <span class="ds-cv-vital-name">${esc(r.name)}</span>
+            <span class="ds-cv-vital-track"><i style="${esc(`--v:${r.value}%;--c:${r.color}`)}"></i></span>
+            ${edit
+        ? `<button type="button" class="ds-cv-vital-val" data-action="cast-vital" data-key="${esc(e.key)}" data-vital="${esc(r.name)}" title="Change ${esc(r.name)}" aria-label="${esc(`${r.name} ${r.value}%. Change it`)}">${r.value}%</button>`
+        : `<span class="ds-cv-vital-val">${r.value}%</span>`}
+        </div>`).join('');
+    return `<div class="ds-cv-vitals-sheet" role="group" aria-label="Vitals"><h4>Vitals</h4>${rows}</div>`;
 }
 
 /**
@@ -96,8 +128,9 @@ export function cardOf(e, { told = null } = {}) {
     const sig = `${cls}|${look.name}|${look.color}|${look.picture ? 'p' : look.initial}`;
     const state = `${e.speaking ? ' ds-cv-speaking' : ''}${e.arriving ? ' ds-cv-arriving' : ''}`;
     const says = told ? toldHtml(e, told) : '';
-    const html = `<button type="button" class="${cls}${state}" role="listitem" data-action="cast-card" data-key="${esc(e.key)}" style="${esc(`--ds-char:${look.color}`)}" aria-label="${esc(`${look.name}${tag ? `, ${tag.toLowerCase()}` : ''}`)}" title="${esc(look.name)}">${picHtml(look)}<span class="ds-cv-tag"${tag ? '' : ' hidden'}>${esc(tag)}</span><span class="ds-cv-name">${esc(look.name)}</span><span class="ds-cv-told">${says}</span></button>`;
-    return { key: e.key, sig, html, picture: look.picture, tag, name: look.name, speaking: !!e.speaking, arriving: !!e.arriving, told: says };
+    const bars = vitalsStripHtml(e);
+    const html = `<button type="button" class="${cls}${state}" role="listitem" data-action="cast-card" data-key="${esc(e.key)}" style="${esc(`--ds-char:${look.color}`)}" aria-label="${esc(`${look.name}${tag ? `, ${tag.toLowerCase()}` : ''}`)}" title="${esc(look.name)}">${picHtml(look)}<span class="ds-cv-tag"${tag ? '' : ' hidden'}>${esc(tag)}</span><span class="ds-cv-name">${esc(look.name)}</span><span class="ds-cv-vitals">${bars}</span><span class="ds-cv-told">${says}</span></button>`;
+    return { key: e.key, sig, html, picture: look.picture, tag, name: look.name, speaking: !!e.speaking, arriving: !!e.arriving, told: says, vitals: bars };
 }
 
 /** "3 here", counting everyone in the scene; a finished chapter counts everyone it had. */
@@ -201,11 +234,12 @@ export function detailHtml(e, { where = 'here', library = null, fields = null, r
     // what the scene tracker last said of them
     const now = told.length
         ? `<dl class="ds-cv-now" aria-label="${where === 'here' && !reading ? 'Right now' : 'When last seen'}">${told.map(({ field, value }) => `<div class="ds-cv-now-row${field.id === 'thinks' ? ' ds-cv-thinks' : ''}"><dt>${esc(field.label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>` : '';
+    const vitals = vitalsSheetHtml(e, { edit: !reading && where === 'here' });
     const about = c
-        ? `${now}${c.description ? `<div class="ds-cv-about">${paragraphs(startOf(c.description))}</div>` : (now ? '' : '<p class="ds-cv-none">The tracker has said nothing about them yet.</p>')}
+        ? `${vitals}${now}${c.description ? `<div class="ds-cv-about">${paragraphs(startOf(c.description))}</div>` : (now || vitals ? '' : '<p class="ds-cv-none">The tracker has said nothing about them yet.</p>')}
            ${c.appearance ? `<div class="ds-cv-about ds-cv-looks"><h4>Looks</h4>${paragraphs(startOf(c.appearance, 300))}</div>` : ''}
 `
-        : `${now}<p class="ds-cv-none">The narrator brought ${esc(look.name)} into the story.</p>`;
+        : `${vitals}${now}<p class="ds-cv-none">The narrator brought ${esc(look.name)} into the story.</p>`;
     const off = busy ? ' disabled' : '';
     const buttons = [];
     if (!e.player) buttons.push(`<button type="button" class="ds-btn" data-action="cast-workshop" data-key="${esc(e.key)}">Open in the Workshop</button>`);
