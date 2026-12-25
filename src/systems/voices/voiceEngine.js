@@ -373,6 +373,25 @@ export function speakFromBubble(bubbleEl) {
     play(job);
 }
 
+/**
+ * Doom Scroll's "read from here": the rows it drew, from the one pressed to
+ * the end of the message (src/systems/doomScroll/voiceTool.js). Each line's
+ * `idx` is its row's place in the message, so the row being read can be lit.
+ * @param {number} messageId
+ * @param {import('./segments.js').RawSegment[]} lines
+ * @param {number} key  the row pressed; pressed again while it plays, it stops
+ */
+export function speakLines(messageId, lines, key) {
+    if (toggleIfSame('bubble', messageId, key)) return;
+    const maxSegments = Number(voices().maxSegmentsPerMessage) || 24;
+    const segments = normalizeSegments(lines, { maxSegments, resolveSpeaker: canonicalName });
+    if (!segments.length) { toast('info', 'Nothing to read from there.', 3000); return; }
+    const job = buildJob(segments, { messageId, source: 'bubble' });
+    job.key = key;
+    job.view = 'doom-scroll';
+    play(job);
+}
+
 /** Inline thought bullhorn: the thinking character's voice if they're present, else the Narrator. */
 export function speakThought(thoughtEl) {
     const mes = thoughtEl?.closest('.mes');

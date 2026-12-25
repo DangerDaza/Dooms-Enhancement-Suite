@@ -71,6 +71,13 @@ const pictureHtml = (look) => `<span class="ds-row-pic">${look.picture
 const headHtml = (name, role = '') => `<div class="ds-row-head"><span class="ds-row-name">${esc(name)}</span>${role ? `<span class="ds-row-role">${role}</span>` : ''}</div>`;
 
 /**
+ * The bullhorn in the corner of a reply's row: read aloud from this row to
+ * the end of its message, as the one on DES's own chat bubbles does
+ * (src/systems/doomScroll/voiceTool.js shows it and answers it). Written for DES.
+ */
+const VOICE_FROM = '<button type="button" class="ds-row-voice" data-action="voice-from" aria-label="Read from here" title="Read from here"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i></button>';
+
+/**
  * A message's blocks, each ready for the page: { key, html, text, kind }.
  * `key` says what the block's element is (kind, speaker, look), `text` is
  * what goes in its ds-txt element, `html` the whole element. Two blocks
@@ -120,7 +127,7 @@ export function partsOf(m, cast, { streaming = false, teller = '', noteTags = NO
             before = '';
             const bare = kind !== 'reply' || rich || b.html.startsWith('<hr');    // a note isn't the narrator's, and a scene break or the model's own HTML needs no name over it
             const cls = `ds-row ds-nar${b.kind === 'code' ? ' ds-nar-code' : ''}${rich ? ' ds-nar-html' : ''}${bare ? ' ds-nar-bare' : ''} ds-row-new`;
-            return { key: teller && !bare ? `${cls}|${teller}` : cls, text: b.html, html: `<div class="${cls}"><div class="ds-row-main">${bare ? '' : headHtml(teller || NARRATOR)}<div class="ds-row-text ds-txt${rich ? ' ds-rich' : ''}">${b.html}</div></div></div>`, kind: b.kind === 'code' || rich ? b.kind : 'narration' };
+            return { key: teller && !bare ? `${cls}|${teller}` : cls, text: b.html, html: `<div class="${cls}"><div class="ds-row-main">${bare ? '' : headHtml(teller || NARRATOR)}<div class="ds-row-text ds-txt${rich ? ' ds-rich' : ''}">${b.html}</div>${b.kind === 'narration' && !bare ? VOICE_FROM : ''}</div></div>`, kind: b.kind === 'code' || rich ? b.kind : 'narration' };
         }
         const look = cast.lookOf(b);
         const known = !!look.name;
@@ -133,7 +140,7 @@ export function partsOf(m, cast, { streaming = false, teller = '', noteTags = NO
         return {
             key: `${cls}|${style}|${lead}`,
             text: b.html,
-            html: `<div class="${cls}"${style ? ` style="${esc(style)}"` : ''}>${again ? '<span class="ds-row-indent" aria-hidden="true"></span>' : ''}<div class="ds-row-main">${lead}<div class="ds-row-text ds-txt">${b.html}</div></div></div>`,
+            html: `<div class="${cls}" data-say="${esc(known ? look.name : b.name || '')}"${style ? ` style="${esc(style)}"` : ''}>${again ? '<span class="ds-row-indent" aria-hidden="true"></span>' : ''}<div class="ds-row-main">${lead}<div class="ds-row-text ds-txt">${b.html}</div>${VOICE_FROM}</div></div>`,
             kind: 'speech',
             name: b.name,
             color: b.color,
