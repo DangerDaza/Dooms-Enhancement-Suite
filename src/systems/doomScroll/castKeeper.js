@@ -34,9 +34,10 @@
  * docs/from-dwe.md), its keeper did not.
  */
 
-import { lastGeneratedData, committedTrackerData } from '../../core/state.js';
+import { lastGeneratedData, committedTrackerData, extensionSettings } from '../../core/state.js';
 import { getActiveRemovedCharacters, saveCharacterRosterChange } from '../../core/persistence.js';
 import { getCharacterList, updatePortraitBar, removeCharacter } from '../ui/portraitBar.js';
+import { vitalsConfig, readVitals, vitalColor, clampVital } from '../../utils/vitals.js';
 import { parseTrackerJson } from '../../utils/trackerParse.js';
 import { openTrackerEditor } from '../ui/trackerEditor.js';
 import { blocksOf } from './speech.js';
@@ -111,6 +112,27 @@ export function toldRows(details) {
     return rows;
 }
 
+/**
+ * One character's vitals as Cast View draws them (Settings → Stats): a row
+ * for each vital that has a value, in the sheet's order, with the colour its
+ * bar shows (the warning colour at or under "low at"). `bars` is how many of
+ * them a card's face carries (none when "Show on cards" is off). Null when
+ * vitals are off or there is nothing to show. Pure.
+ * @param {*} statsField  the character's `stats` (either shape), or the persona's
+ * @param {object} cfg    vitalsConfig(settings)
+ * @returns {{ rows: { name: string, icon: string, value: number, color: string, low: boolean }[], bars: number }|null}
+ */
+export function vitalRows(statsField, cfg) {
+    if (!cfg || !cfg.enabled) return null;
+    const defs = cfg.customStats.filter(d => d.enabled);
+    if (!defs.length) return null;
+    const map = readVitals(statsField, defs);
+    const rows = defs.filter(d => typeof map[d.name] === 'number').map(d => ({
+        name: d.name, icon: d.icon || '', value: map[d.name], color: vitalColor(d, map[d.name], cfg.lowAt), low: map[d.name] <= cfg.lowAt,
+    }));
+    return rows.length ? { rows, bars: cfg.showOnCards ? cfg.maxBars : 0 } : null;
+}
+
 /** The note the narrator is given for whoever was brought in. Pure. */
 export function arrivalsText(names) {
     const list = names.filter(Boolean);
@@ -169,11 +191,19 @@ export function makeDesKeeper({ ctx, library, win = globalThis.window, log = con
         const spoke = speakers();
         const brought = meta().brought;
         const removed = new Set((getActiveRemovedCharacters() || []).map(n => String(n).toLowerCase()));
+        // Vitals: the bars DES's own panel draws on its cards. Read once for the list; the persona's are in the "player" block.
+        const cfg = vitalsConfig(extensionSettings);
+        const playerStats = () => {
+            if (!cfg.player.enabled) return null;
+            const o = parseTrackerJson(lastGeneratedData.player || committedTrackerData.player);
+            return o && typeof o === 'object' ? o.stats : null;
+        };
+        const vitalsFor = (c) => { try { return cfg.enabled ? vitalRows(c.isUser ? playerStats() : (c.details || null)?.stats, cfg) : null; } catch (err) { log.error('[Doom Scroll] Cast View could not read the vitals', err); return null; } };
         const entry = (c, extra = {}) => ({
             key: c.name, id: c.name, name: c.name, mood: '',
             character: characterOf(c.name, lib) || { id: c.name, name: c.name, aliases: [], color: '', portrait: '' },
             player: !!c.isUser, speaking: spoke.has(c.name.toLowerCase()), arriving: false,
-            told: toldRows(c.details || null), ...extra,
+            told: toldRows(c.details || null), vitals: vitalsFor(c), ...extra,
         });
         const here = all.filter(c => c.present).map(c => entry(c));
         const earlier = all.filter(c => !c.present && !brought.some(b => b.toLowerCase() === c.name.toLowerCase())).map(c => entry(c, { speaking: false }));
@@ -214,6 +244,21 @@ export function makeDesKeeper({ ctx, library, win = globalThis.window, log = con
         return true;
     }
 
+    /**
+     * A vital set by hand on a character's sheet: the same writers DES's own
+     * card uses, so the value lands on the reply's stored data and is what
+     * the next prompt shows. False when it was not a number or not a vital.
+     */
+    async function setVital(name, vital, value) {
+        const v = clampVital(value);
+        if (v === null) return false;
+        const isUser = list().here.some(e => e.player && e.name === name);
+        const { updateCharacterField, updatePlayerVital } = await import('../rendering/thoughts.js');
+        if (isUser) { if (!updatePlayerVital(vital, v)) return false; } else updateCharacterField(name, vital, String(v));
+        tell();
+        return true;
+    }
+
     /** A reply has come: the narrator has been told of whoever was brought in, so the note is taken back. */
     function replied() {
         const md = ctx().chatMetadata;
@@ -232,7 +277,7 @@ export function makeDesKeeper({ ctx, library, win = globalThis.window, log = con
         listRead: () => list(),
         fields: () => ({ scene: [], person: [] }),
         from: () => 'tracker',
-        bring, hide, show,
+        bring, hide, show, setVital,
         workshop(name) {
             const isUser = list().here.some(e => e.player && e.name === name);
             win.dispatchEvent(new CustomEvent('dooms:open-workshop', { detail: { characterName: name, isUser } }));

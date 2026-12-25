@@ -503,7 +503,7 @@ body.ds-open #ds-back { display: none; }
 .ds-cv-plus:hover, .ds-cv-plus:focus-visible, .ds-cv-plus[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); color: var(--ds-accent); }
 
 /* ── The sheet: one character, or bringing someone in ───────────────────── */
-.ds-cv-sheet { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 3; display: flex; flex-direction: column; max-height: min(54dvh, 520px); border-top: 1px solid var(--ds-line-strong); border-radius: 14px 14px 0 0; background: var(--ds-surface); box-shadow: var(--ds-shadow); overflow: hidden; }
+.ds-cv-sheet { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 3; display: flex; flex-direction: column; max-height: min(54dvh, 520px); border-top: 1px solid var(--ds-line-strong); border-radius: 14px 14px 0 0; background: linear-gradient(var(--ds-surface), var(--ds-surface)), var(--ds-bar); box-shadow: var(--ds-shadow); overflow: hidden; }    /* the sheet floats over the chat: a theme whose accent is see-through must not let the chat show through it */
 .ds-cv-sheet-in { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .ds-cv-sheet-head { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 12px 10px 8px 12px; }
 .ds-cv-pic-big { flex: none; width: 60px; height: 77px; border-bottom: 3px solid var(--ds-char, var(--ds-line-strong)); border-radius: 8px; background: var(--ds-cc-pic); }
@@ -640,7 +640,29 @@ body.ds-open #ds-back { display: none; }
 .ds-cv.ds-side .ds-cv-here .ds-cv-arriving .ds-cv-tag { border-color: var(--ds-info); color: var(--ds-info); }
 .ds-cv.ds-side .ds-cv-here .ds-cv-speaking .ds-cv-tag { border-color: var(--ds-char, var(--ds-accent)); color: var(--ds-char, var(--ds-accent)); }
 .ds-cv-told { display: none; }
-.ds-cv.ds-side .ds-cv-here .ds-cv-told { display: grid; align-content: start; gap: 4px; grid-column: 2; grid-row: 3; padding: 8px 0 11px; font-size: 0.9em; line-height: 1.4; }
+/* Vitals (Settings → Stats): thin bars on a card's face, as on DES's own cards, and a row each on the sheet. */
+.ds-cv-vitals { position: absolute; left: 4px; right: 4px; bottom: 3px; display: block; pointer-events: none; }
+.ds-cv-vitals:empty { display: none; }
+.ds-cv-vitals-in { display: grid; gap: 1px; padding: 2px; border-radius: 4px; background: var(--ds-cv-scrim); pointer-events: auto; }
+.ds-cv-vital { display: block; height: 2px; border-radius: 2px; background: linear-gradient(to right, var(--c) var(--v), color-mix(in srgb, var(--ds-cv-on-pic) 22%, transparent) var(--v)); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-card { grid-template-rows: auto auto auto 1fr; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-vitals { position: static; grid-column: 2; grid-row: 3; align-self: start; margin-top: 8px; max-width: 220px; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-vitals-in { gap: 3px; padding: 0; background: none; }
+.ds-cv.ds-side .ds-cv-here .ds-cv-vital { height: 4px; background: linear-gradient(to right, var(--c) var(--v), var(--ds-line) var(--v)); }
+.ds-cv-vitals-sheet { display: grid; gap: 7px; margin: 0 0 12px; padding: 9px 10px; border: 1px solid var(--ds-line); border-radius: 8px; background: var(--ds-raised); }
+.ds-cv-vitals-sheet h4 { margin: 0; color: var(--ds-muted); font-size: 0.78em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.ds-cv-vital-row { display: grid; grid-template-columns: 1.5em minmax(0, 6.5em) minmax(40px, 1fr) 4.2em; gap: 8px; align-items: center; }
+.ds-cv-vital-icon { text-align: center; line-height: 1; }
+.ds-cv-vital-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-cv-vital-track { display: block; height: 6px; border-radius: 3px; background: var(--ds-line); overflow: hidden; }
+.ds-cv-vital-track i { display: block; width: var(--v); height: 100%; border-radius: 3px; background: var(--c); }
+.ds-cv-vital-val, .ds-cv-vital-input { box-sizing: border-box; width: 100%; min-height: 30px; margin: 0; padding: 2px 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
+button.ds-cv-vital-val { border-color: var(--ds-line); cursor: pointer; }
+button.ds-cv-vital-val:hover, button.ds-cv-vital-val:focus-visible { border-color: var(--ds-accent); }
+.ds-cv-vital-input { border-color: var(--ds-accent); background: var(--ds-surface); -moz-appearance: textfield; appearance: textfield; }
+.ds-cv-vital-input::-webkit-outer-spin-button, .ds-cv-vital-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.ds-cv-vital-row.ds-cv-vital-low .ds-cv-vital-val { color: var(--ds-danger, #ff8a8a); }
+.ds-cv.ds-side .ds-cv-here .ds-cv-told { display: grid; align-content: start; gap: 4px; grid-column: 2; grid-row: 4; padding: 8px 0 11px; font-size: 0.9em; line-height: 1.4; }
 .ds-cv-told-row { display: grid; grid-template-columns: minmax(0, 4.6em) minmax(0, 1fr); gap: 8px; align-items: baseline; }
 .ds-cv-told-label { color: var(--ds-muted); font-size: 0.8em; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ds-cv-told-value { overflow-wrap: anywhere; }
@@ -800,3 +822,6 @@ body.ds-under.ds-clear .ds-cv:not(.ds-side) { margin-bottom: calc(-1 * var(--ds-
     body.ds-under.ds-clearing.ds-clear .ds-ch-head { transition: margin-top 0.3s ease, opacity 0.24s ease, visibility 0s 0.3s; }
     body.ds-under.ds-clearing.ds-clear .ds-cv:not(.ds-side) { transition: margin 0.3s ease, opacity 0.24s ease, visibility 0s 0.3s; }
 }
+/* where a card carries its name along the bottom of the picture, the bars sit just above it */
+@media (min-width: 1000px) { .ds-cv:not(.ds-side) .ds-cv-vitals { left: 8px; right: 8px; bottom: 1.9em; } .ds-cv:not(.ds-side) .ds-cv-was .ds-cv-vitals { left: 5px; right: 5px; bottom: 1.5em; } }
+.ds-cv.ds-side .ds-cv-was .ds-cv-vitals { left: 5px; right: 5px; bottom: 1.5em; }

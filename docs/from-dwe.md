@@ -53,8 +53,8 @@ Copied from DWE `main` at the same commit, `98d970ab6ff122738be9a7ee9979991805fc
 
 | DES file | From DWE | What changed on the way in |
 | --- | --- | --- |
-| `src/systems/doomScroll/castView.js` | `src/castView.js` | No scene tracker fields to tick (DES's tracker editor chooses them: `cast-tracker-setup`); "Open in the Workshop" opens DES's Workshop (`cast-workshop`); no "Add to the Workshop" (DES knows everyone the tracker names); a sheet opened while something saves stays open. |
-| `src/systems/doomScroll/castViewScreens.js` | `src/castViewScreens.js` | The scene and each card's details are rows from DES's tracker; no stats; the scene's sheet leads to DES's tracker editor; DWE's Settings section left out. |
+| `src/systems/doomScroll/castView.js` | `src/castView.js` | No scene tracker fields to tick (DES's tracker editor chooses them: `cast-tracker-setup`); "Open in the Workshop" opens DES's Workshop (`cast-workshop`); no "Add to the Workshop" (DES knows everyone the tracker names); a sheet opened while something saves stays open; a vital's number on a sheet can be changed (`cast-vital`, written for DES). |
+| `src/systems/doomScroll/castViewScreens.js` | `src/castViewScreens.js` | The scene and each card's details are rows from DES's tracker; DWE's stats left out, DES's own vitals (Settings → Stats) drawn as bars on a card and rows on a sheet (`vitalsStripHtml`, `vitalsSheetHtml`, written for DES); the scene's sheet leads to DES's tracker editor; DWE's Settings section left out. |
 | `styles/doom-scroll.css` (the Cast View part) | `cast-view.css` | Colours from DES's theme; a UI setup's corners. |
 
 Written new in DES for it (not copied): `src/systems/doomScroll/castKeeper.js`. It answers who is here from DES's Present Characters list, the scene from DES's Info Box, uses DES's own soft remove for Hide, and keeps "Bring in" in the chat's metadata with a one-reply note to the narrator.
