@@ -737,6 +737,19 @@ body[data-dooms-ui] #ds-root .ds-cv-sheet-in { border-radius: var(--ds-radius-sm
 /* Read aloud (src/systems/doomScroll/voiceTool.js): the message DES's Voices are reading */
 #ds-root .ds-msg.ds-speaking { box-shadow: inset 3px 0 0 var(--ds-accent); }
 #ds-root .ds-voice-on { color: var(--ds-accent); }
+/* "Read from here": the bullhorn in the corner of each row of a reply, as on DES's own chat bubbles.
+   Hidden unless something can read (ds-voices); on a computer it shows when the row is pointed at,
+   on a touch screen it is always there, faint, since nothing can be pointed at. */
+#ds-root .ds-row-voice { display: none; position: absolute; top: 0; right: 0; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--ds-hover); color: var(--ds-muted); font-size: 0.62em; line-height: 1; cursor: pointer; align-items: center; justify-content: center; transition: background 0.15s, color 0.15s, transform 0.15s; }
+#ds-root .ds-voices .ds-row:hover .ds-row-voice, #ds-root .ds-voices .ds-row-voice:focus-visible, #ds-root .ds-voices .ds-row-speaking .ds-row-voice { display: flex; }
+#ds-root .ds-row-voice:hover, #ds-root .ds-row-voice:focus-visible, #ds-root .ds-row-speaking .ds-row-voice { color: var(--ds-accent); transform: scale(1.12); }
+#ds-root .ds-row-voice:active { transform: scale(0.95); }
+#ds-root .ds-say-filled .ds-row-voice { color: var(--ds-ink, var(--ds-muted)); }
+#ds-root .ds-row.ds-row-speaking .ds-row-text { text-decoration: underline; text-decoration-color: var(--ds-accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+@media (pointer: coarse) {
+    #ds-root .ds-voices .ds-row-voice { display: flex; width: 30px; height: 30px; opacity: 0.55; }
+    #ds-root .ds-voices .ds-row-speaking .ds-row-voice { opacity: 1; }
+}
 
 /* == The cleared view ==
    From Dooms World Engine's clear-view.css (see docs/from-dwe.md), renamed dwe- to ds-. */
