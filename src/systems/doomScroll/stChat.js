@@ -250,5 +250,42 @@ export function makeStChat(ctx, { doc = globalThis.document, log = console, fail
             });
             return true;
         },
+
+        /**
+         * Deletes a message and every message under it, as SillyTavern's own
+         * "Delete messages" does: the chat is cut short there, everything that
+         * listens is told once (MESSAGE_DELETED, with the chat's new length,
+         * so the tracker, the inventory and the rest follow the chat as it now
+         * stands), and it is saved. A reply's own tool-call records just over
+         * it go with it, as in SillyTavern's delete. SillyTavern's hidden
+         * screen loses the same messages; when it is left with none of a chat
+         * that still has some, the chat is read again so it shows the latest.
+         */
+        async removeFrom(i) {
+            const c = ctx();
+            const list = c.chat;
+            if (!Array.isArray(list) || !list[i]) return false;
+            if (i === list.length - 1) return this.remove(i);
+            let from = i;
+            if (!list[i].is_user && !list[i].is_system) {
+                while (from > 0 && list[from - 1] && list[from - 1].is_system && list[from - 1].extra && Array.isArray(list[from - 1].extra.tool_invocations)) from--;
+            }
+            await track(async () => {
+                const screen = doc.getElementById('chat');
+                if (screen) for (const el of [...screen.querySelectorAll('.mes[mesid]')]) if (Number(el.getAttribute('mesid')) >= from) el.remove();
+                list.length = from;
+                if (c.chatMetadata) c.chatMetadata.tainted = true;
+                await c.saveChat();
+                await c.eventSource.emit(c.eventTypes.MESSAGE_DELETED, list.length);
+                const left = screen ? [...screen.querySelectorAll('.mes[mesid]')] : [];
+                if (screen && !left.length && list.length) { await c.reloadCurrentChat(); return; }
+                for (const el of left) el.classList.remove('last_mes');
+                if (left.length) left[left.length - 1].classList.add('last_mes');
+                const s = c.swipe;
+                if (s && typeof s.refresh === 'function') { try { s.refresh(); } catch (err) { log.warn('[Doom Scroll] the swipe buttons were not set again', err); } }
+                await c.saveChat();    // what the listeners wound back is kept too
+            });
+            return true;
+        },
     };
 }

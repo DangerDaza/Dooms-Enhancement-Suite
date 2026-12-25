@@ -271,7 +271,7 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
         return out;
     }
 
-    const footState = (i, m, n) => ({ i, kind: kindOf(m), last: i === n - 1, open: ui.open === i, confirming: ui.confirming === i, canSwipe: chat.canSwipe(), versions: versionsOf(m), locked: !!reading, tools: toolFeet(i, kindOf(m)), more: ui.open === i && !reading ? toolMore(i, kindOf(m)) : '', again: offersAgain && i === n - 1 });
+    const footState = (i, m, n) => ({ i, kind: kindOf(m), last: i === n - 1, open: ui.open === i, confirming: ui.confirming === i, below: n - 1 - i, canSwipe: chat.canSwipe(), versions: versionsOf(m), locked: !!reading, tools: toolFeet(i, kindOf(m)), more: ui.open === i && !reading ? toolMore(i, kindOf(m)) : '', again: offersAgain && i === n - 1 });
 
     /** A drawn message's record, with what was last put on the page for it. */
     function stamp(item, m, i, parts, streaming, foot) {
@@ -611,7 +611,7 @@ export function makeChapterView({ st, look = null, tools = [], ownScreen = () =>
             case 'chapter-edit-cancel': ui = blankUi(); redraw(); break;
             case 'chapter-delete-ask': ui = { ...blankUi(), confirming: i }; redraw(); break;
             case 'chapter-delete-no': ui = blankUi(); redraw(); break;
-            case 'chapter-delete-yes': act(() => chat.remove(i)); break;
+            case 'chapter-delete-yes': act(() => (typeof chat.removeFrom === 'function' ? chat.removeFrom(i) : chat.remove(i))); break;    // the message and every message under it
             case 'chapter-regenerate': act(() => chat.regenerate(), { toBottom: true }); break;
             case 'chapter-continue': act(() => chat.continueReply(), { toBottom: true }); break;
             case 'chapter-swipe': act(() => chat.swipe(btn.dataset.way === 'left' ? 'left' : 'right'), { toBottom: true }); break;
