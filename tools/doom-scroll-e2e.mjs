@@ -272,8 +272,8 @@ async function main() {
         console.log('ok  DES extras: a roll\'s box and the scene header');
 
         // The die of that roll can be changed from Doom Scroll, as on SillyTavern's chat (Let me change the ruling on).
-        const card = '#ds-root .ds-msg-reply:last-child .ds-msg-before .dooms-roll-card';
-        assert.equal(await page.locator(`${card} .dooms-roll-die-btn`).count(), 0, 'with the stats off the die is plain text');
+        const rollCard = '#ds-root .ds-msg-reply:last-child .ds-msg-before .dooms-roll-card';
+        assert.equal(await page.locator(`${rollCard} .dooms-roll-die-btn`).count(), 0, 'with the stats off the die is plain text');
         await page.evaluate(async (b) => {
             const { extensionSettings } = await import(`${b}/core/state.js`);
             const { migrateAttributesConfig } = await import(`${b}/utils/d20.js`);
@@ -283,25 +283,25 @@ async function main() {
             window.dispatchEvent(new CustomEvent('dooms:dice-changed'));
         }, base);
         const keptNow = () => page.evaluate(() => [...SillyTavern.getContext().chat].reverse().find((m) => m.is_user).extra.dooms_roll.kept);
-        await page.locator(`${card} .dooms-roll-die-btn`).click();
-        await page.waitForSelector(`${card} .dooms-roll-step-up`, { timeout: 5000 });
-        if (SHOTS) await page.locator(card).screenshot({ path: path.join(SHOTS, 'doom-scroll-die-open.png') });
-        await page.locator(`${card} .dooms-roll-step-up`).click();
-        await page.waitForFunction((sel) => document.querySelector(sel)?.textContent.trim() === '18', `${card} .dooms-roll-die-btn`, { timeout: 5000 });
+        await page.locator(`${rollCard} .dooms-roll-die-btn`).click();
+        await page.waitForSelector(`${rollCard} .dooms-roll-step-up`, { timeout: 5000 });
+        if (SHOTS) await page.locator(rollCard).screenshot({ path: path.join(SHOTS, 'doom-scroll-die-open.png') });
+        await page.locator(`${rollCard} .dooms-roll-step-up`).click();
+        await page.waitForFunction((sel) => document.querySelector(sel)?.textContent.trim() === '18', `${rollCard} .dooms-roll-die-btn`, { timeout: 5000 });
         assert.equal(await keptNow(), 18, '▲ raised the die by one on the message');
-        await page.locator(`${card} .dooms-roll-step-down`).click();
-        await page.locator(`${card} .dooms-roll-step-down`).click();
-        await page.waitForFunction((sel) => document.querySelector(sel)?.textContent.trim() === '16', `${card} .dooms-roll-die-btn`, { timeout: 5000 });
+        await page.locator(`${rollCard} .dooms-roll-step-down`).click();
+        await page.locator(`${rollCard} .dooms-roll-step-down`).click();
+        await page.waitForFunction((sel) => document.querySelector(sel)?.textContent.trim() === '16', `${rollCard} .dooms-roll-die-btn`, { timeout: 5000 });
         assert.equal(await keptNow(), 16, '▼ lowered it');
-        assert.ok(await page.locator(`${card}.is-set .dooms-roll-set-note`).count(), 'the box says the result was set, and what the die first showed');
-        await page.locator(`${card} .dooms-roll-die-btn`).click();    // done: the arrows go, and the reply can be regenerated with the new result
-        await page.waitForFunction((sel) => !document.querySelector(sel), `${card} .dooms-roll-step-up`, { timeout: 5000 });
+        assert.ok(await page.locator(`${rollCard}.is-set .dooms-roll-set-note`).count(), 'the box says the result was set, and what the die first showed');
+        await page.locator(`${rollCard} .dooms-roll-die-btn`).click();    // done: the arrows go, and the reply can be regenerated with the new result
+        await page.waitForFunction((sel) => !document.querySelector(sel), `${rollCard} .dooms-roll-step-up`, { timeout: 5000 });
         const ask = page.locator('dialog.popup[open]', { hasText: 'The die now shows 16' });
         await ask.waitFor({ timeout: 5000 });
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-die-regenerate.png') });
         await ask.locator('.popup-button-cancel').click();
         await ask.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
-        assert.ok(await page.locator(`${card} .dooms-roll-regen`).count(), 'Regenerate the reply stays on the box');
+        assert.ok(await page.locator(`${rollCard} .dooms-roll-regen`).count(), 'Regenerate the reply stays on the box');
         console.log('ok  DES extras: the die is changed from Doom Scroll');
 
         // Long Shot's vital boxes (D233): a mark a reply reached shows under its words, as on SillyTavern's chat.
