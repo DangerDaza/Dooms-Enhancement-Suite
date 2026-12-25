@@ -292,8 +292,64 @@ async function main() {
             window.dispatchEvent(new CustomEvent('dooms:dice-changed'));    // anything that has the messages looked at again
         }, base);
         await page.waitForSelector('#ds-root .ds-msg-reply:last-child .ds-voice[data-action="voice-read"]', { timeout: 5000 });
+        // Read from here: each row of a reply that can be read carries a bullhorn in its corner, and it reads from that row to the end of its message.
+        await page.evaluate(() => {
+            const c = SillyTavern.getContext();
+            const reply = [...c.chat].reverse().find((m) => !m.is_user && !m.is_system);
+            reply.mes = 'Rain hammers the shutters.\n\n<font color=#3fa9f5>"You came back,"</font>\n\nThe fire cracks.\n\n<font color=#3fa9f5>"Sit."</font>';
+            if (Array.isArray(reply.swipes) && Number.isInteger(reply.swipe_id)) reply.swipes[reply.swipe_id] = reply.mes;
+            window.dispatchEvent(new CustomEvent('dooms:dice-changed'));
+        });
+        await page.waitForSelector('#ds-root .ds-voices .ds-msg-reply .ds-row.ds-say .ds-row-voice[data-action="voice-from"]', { state: 'attached', timeout: 5000 });
+        const fromHere = await page.evaluate(async (b) => {
+            const { linesFrom } = await import(`${b}/systems/doomScroll/voiceTool.js`);
+            const msg = [...document.querySelectorAll('#ds-root .ds-msg-reply')].find((el) => el.querySelector('.ds-row.ds-say') && el.querySelectorAll('.ds-msg-body > .ds-row').length >= 3);
+            const rows = [...msg.querySelectorAll('.ds-msg-body > .ds-row')];
+            const said = rows.findIndex((el) => el.classList.contains('ds-say'));
+            const found = linesFrom(rows[said]);
+            return { said, total: rows.length, found, shown: rows[said].querySelector('.ds-row-name')?.textContent || '', horns: rows.filter((el) => el.querySelector('.ds-row-voice')).length, own: document.querySelectorAll('#ds-root .ds-msg-own .ds-row-voice').length, i: Number(msg.dataset.i) };
+        }, base);
+        assert.ok(fromHere.said >= 1, 'a spoken row stands after some narration');
+        assert.equal(fromHere.found.from, fromHere.said, 'reading starts at the row pressed');
+        assert.equal(fromHere.found.lines.length, fromHere.total - fromHere.said, 'and goes to the end of the message, leaving out what came before');
+        assert.equal(fromHere.found.lines[0].kind, 'dialogue');
+        assert.equal(fromHere.found.lines[0].speaker || 'Unknown', fromHere.shown, 'the spoken row is read as the speaker named on it (the narrator reads a speaker nobody knows)');
+        assert.ok(fromHere.found.lines.slice(1).some((l) => l.kind === 'narration' && l.speaker === null), 'narration after it is the narrator\'s');
+        assert.equal(fromHere.horns, fromHere.total, 'every row of the reply has its bullhorn');
+        assert.equal(fromHere.own, 0, 'the player\'s own message has none');
+        await page.evaluate(() => document.querySelectorAll('#toast-container > *').forEach((t) => t.remove()));    // the test's own pop-ups, out of the picture
+        await page.locator(`#ds-root .ds-msg[data-i="${fromHere.i}"] .ds-row.ds-say`).first().hover();
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-read-from-here.png') });
+        // Pressed, it reads: a stand-in answers for Google (nothing leaves this computer), the first row lit is the one pressed, and a second press stops it.
+        const asked = [];
+        await page.route('https://generativelanguage.googleapis.com/**', async (route) => {
+            const req = route.request();
+            const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+            if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors });
+            let text = '';
+            try { text = JSON.parse(req.postData()).contents[0].parts[0].text; } catch { /* a request with no line in it */ }
+            asked.push(text);
+            const pcm = Buffer.alloc(24000 * 2 * 3).toString('base64');    // three seconds of silence
+            return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/L16;codec=pcm;rate=24000', data: pcm } }] } }] }) });
+        });
+        await page.evaluate(async (b) => { const { extensionSettings } = await import(`${b}/core/state.js`); extensionSettings.voices.googleApiKey = 'stand-in-key'; }, base);
+        const horn = page.locator(`#ds-root .ds-msg[data-i="${fromHere.i}"] .ds-msg-body > .ds-row`).nth(fromHere.said).locator('.ds-row-voice');
+        await horn.click();
+        await page.waitForSelector('#ds-root .ds-row.ds-row-speaking', { timeout: 15000 });
+        const lit = await page.evaluate((i) => [...document.querySelectorAll(`#ds-root .ds-msg[data-i="${i}"] .ds-msg-body > .ds-row`)].map((el, n) => (el.classList.contains('ds-row-speaking') ? n : -1)).filter((n) => n >= 0), fromHere.i);
+        assert.equal(lit[0], fromHere.said, 'the row pressed is lit, and nothing before it (rows that share a voice are read, and lit, as one)');
+        assert.ok(asked.length && !asked.join(' ').includes('Rain hammers'), 'what stood before the row pressed is not read');
+        assert.ok(asked.join(' ').includes('You came back'), 'the row pressed is read');
+        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-read-from-here-reading.png') });
+        await horn.click();
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-row-speaking'), null, { timeout: 5000 });
+        await page.unroute('https://generativelanguage.googleapis.com/**');
+        await page.evaluate(async (b) => { const { extensionSettings } = await import(`${b}/core/state.js`); extensionSettings.voices.googleApiKey = ''; }, base);
+        console.log('ok  read from here: a bullhorn on each row of a reply reads from that row to the end of the message');
+
         await page.evaluate(async (b) => { const { extensionSettings } = await import(`${b}/core/state.js`); extensionSettings.voices.enabled = false; window.dispatchEvent(new CustomEvent('dooms:dice-changed')); }, base);
         await page.waitForFunction(() => !document.querySelector('#ds-root .ds-voice'), null, { timeout: 5000 });
+        await page.waitForFunction(() => !document.querySelector('#ds-root .ds-voices'), null, { timeout: 5000 });    // and the rows' bullhorns are hidden with it
         console.log('ok  read aloud: the button is there while Voices are on, and gone when off');
 
         // Relationships (docs/relationships-plan.md): the narrator is asked for the hidden note, a reply's note is kept
@@ -499,6 +555,14 @@ async function main() {
         await finger.knock(box.x, box.y);
         await phone.waitForFunction(() => !document.body.classList.contains('ds-clear'), null, { timeout: 3000 });
         console.log('ok  phone: three taps clear the view, three more bring it back');
+        if (SHOTS) {    // the rows' bullhorns on a phone, where they are always there (nothing can be pointed at)
+            await phone.evaluate(async (b) => { const { extensionSettings } = await import(`${b}/core/state.js`); extensionSettings.voices.enabled = true; window.dispatchEvent(new CustomEvent('dooms:dice-changed')); }, base);
+            await phone.waitForSelector('#ds-root .ds-voices .ds-row-voice', { timeout: 5000 });
+            await phone.evaluate(() => document.querySelectorAll('#toast-container > *').forEach((t) => t.remove()));
+            await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-read-from-here-phone.png') });
+            await phone.evaluate(async (b) => { const { extensionSettings } = await import(`${b}/core/state.js`); extensionSettings.voices.enabled = false; window.dispatchEvent(new CustomEvent('dooms:dice-changed')); }, base);
+            await phone.waitForFunction(() => !document.querySelector('#ds-root .ds-voices'), null, { timeout: 5000 });
+        }
         const side2 = await sideways(phone);
         console.log('  sideways (phone):', JSON.stringify(side2));
         assert.ok(side2.chat <= 0 && side2.root <= 0 && side2.page <= 0, `Doom Scroll can't be scrolled sideways on a phone: ${JSON.stringify(side2)}`);
@@ -586,7 +650,7 @@ async function main() {
         await phone.evaluate(() => document.getElementById('dooms-fab-settings').click());
         await phone.waitForSelector('#dooms-settings-fab .dooms-fab-menu.open [data-action="des-settings"]', { timeout: 3000 });
         await phone.evaluate(() => document.querySelector('#dooms-settings-fab [data-action="des-settings"]').click());
-        await phone.waitForFunction(() => document.querySelectorAll('#rpg-mobile-panels .ds-panel-setup-row').length === 6, null, { timeout: 15000 });
+        await phone.waitForFunction(() => document.querySelectorAll('#rpg-mobile-panels .ds-panel-setup-row').length === 7, null, { timeout: 15000 });
         await phone.evaluate(() => { const sel = document.querySelector('#rpg-mobile-panels .ds-panel-setup-side[data-panel="quests"]'); sel.value = 'left'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
         const moved = await phone.evaluate(async (b) => (await import(`${b}/systems/doomScroll/index.js`)).panelPrefs.get(), base);
         if (SHOTS) { await phone.evaluate(() => document.getElementById('rpg-mobile-panels').scrollIntoView({ block: 'center' })); await sleep(300); await phone.screenshot({ path: path.join(SHOTS, 'doom-scroll-phone-panel-settings.png') }); }
