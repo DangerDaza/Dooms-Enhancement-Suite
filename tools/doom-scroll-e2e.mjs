@@ -370,7 +370,21 @@ async function main() {
         await horn.click();
         await page.waitForSelector('#ds-root .ds-row.ds-row-speaking', { timeout: 15000 });
         const lit = await page.evaluate((i) => [...document.querySelectorAll(`#ds-root .ds-msg[data-i="${i}"] .ds-msg-body > .ds-row`)].map((el, n) => (el.classList.contains('ds-row-speaking') ? n : -1)).filter((n) => n >= 0), fromHere.i);
-        assert.equal(lit[0], fromHere.said, 'the row pressed is lit, and nothing before it (rows that share a voice are read, and lit, as one)');
+        assert.deepEqual(lit, [fromHere.said], 'only the row pressed is lit at first, though the rows after it share its voice and its request');
+        const ring = await page.evaluate(() => { const el = document.querySelector('#ds-root .ds-row.ds-row-speaking'); return { shadow: getComputedStyle(el).boxShadow, line: getComputedStyle(el.querySelector('.ds-row-text')).textDecorationLine }; });
+        assert.ok(ring.shadow.includes('inset') && ring.line === 'none', 'the row is ringed, as a bubble of DES\'s chat is, and its words are not underlined');
+        const litNext = await page.evaluate(async ({ b, i }) => {
+            const { rowAt } = await import(`${b}/systems/doomScroll/voiceTool.js`);
+            const audio = document.getElementById('dooms-tts-audio');
+            audio.currentTime = audio.duration * 0.87;    // nearly through the sound: the last row's turn
+            await new Promise((r) => setTimeout(r, 120));
+            const rows = [...document.querySelectorAll(`#ds-root .ds-msg[data-i="${i}"] .ds-msg-body > .ds-row`)];
+            const lit = rows.map((el, n) => (el.classList.contains('ds-row-speaking') ? n : -1)).filter((n) => n >= 0);
+            audio.currentTime = 0;    // back to the start, so the sound is still going when it is stopped below
+            return { lit, last: rows.length - 1, pure: [rowAt([10, 30, 10], 0), rowAt([10, 30, 10], 0.5), rowAt([10, 30, 10], 0.9), rowAt([10, 30, 10], 1), rowAt([], 0.5)] };
+        }, { b: base, i: fromHere.i });
+        assert.deepEqual(litNext.pure, [0, 1, 2, 2, 0], 'each row\'s share of the sound is its share of the words');
+        assert.deepEqual(litNext.lit, [litNext.last], 'as the sound goes on, the lit row moves with it, one at a time');
         assert.ok(asked.length && !asked.join(' ').includes('Rain hammers'), 'what stood before the row pressed is not read');
         assert.ok(asked.join(' ').includes('You came back'), 'the row pressed is read');
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'doom-scroll-read-from-here-reading.png') });
