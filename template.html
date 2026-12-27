@@ -492,17 +492,6 @@
                             <option value="off">Off</option>
                             <option value="discord">Discord Style</option>
                             <option value="cards">Card Style</option>
-                            <option value="doomscroll">Doom Scroll (new)</option>
-                        </select>
-                    </div>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Doom Scroll look</span>
-                            <span class="rpg-setting-hint">Rows: each line in a row with the speaker's colour down its left edge. Cards: each line in a card of its own.</span>
-                        </div>
-                        <select id="rpg-ds-look" class="rpg-accordion-select">
-                            <option value="rows">Rows</option>
-                            <option value="cards">Cards</option>
                         </select>
                     </div>
                     <div class="rpg-subsection-label">Bubble Appearance</div>
@@ -2474,7 +2463,7 @@
                     <div class="rpg-setting-row">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Show the Doom button</span>
-                            <span class="rpg-setting-hint">Off hides the floating D on a phone or tablet. On a computer it always shows, since there is no swipe to open its menu there. These settings stay reachable from
+                            <span class="rpg-setting-hint">Off hides the floating D on a phone or tablet. On a computer it always shows. These settings stay reachable from
                                 Extensions → Doom's Enhancement Suite → Open Settings, and from <code>/des</code> in the
                                 chat box.</span>
                         </div>
@@ -2516,95 +2505,6 @@
                         <button id="rpg-fab-reset-position" class="rpg-accordion-action-btn" type="button">
                             <i class="fa-solid fa-rotate-left"></i> Reset button position
                         </button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ═══════ MOBILE ═══════ -->
-            <div class="rpg-accordion-section" data-accordion="mobile">
-                <div class="rpg-accordion-header">
-                    <i class="fa-solid fa-mobile-screen-button rpg-accordion-icon"></i>
-                    <span class="rpg-accordion-title">Mobile</span>
-                    <i class="fa-solid fa-chevron-down rpg-accordion-chevron"></i>
-                </div>
-                <div class="rpg-accordion-body">
-                    <p class="rpg-note-text" style="margin-bottom:8px;">Touch gestures, side panels and the Back button. All of this is for a phone or tablet only: a computer never gets the swipes or the side panels, even with a touch screen or a narrow window, and always keeps the Doom button. They work while Doom Scroll is on (Theme → Chat Bubbles → Bubble Style).</p>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Triple tap</span>
-                            <span class="rpg-setting-hint">Three quick taps on Doom Scroll's chat slide everything but the chat and the message box away, and three more bring it back. Anywhere else, three taps open the Doom button's menu.</span>
-                        </div>
-                        <label class="rpg-toggle-switch">
-                            <input type="checkbox" id="rpg-toggle-mobile-knock" />
-                            <span class="rpg-toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Swipes</span>
-                            <span class="rpg-setting-hint">On a phone, swipe across Doom Scroll's chat to bring in the side panels below. Keep swiping the same way to go through a side's panels, and swipe back to put them away.</span>
-                        </div>
-                        <label class="rpg-toggle-switch">
-                            <input type="checkbox" id="rpg-toggle-mobile-swipes" />
-                            <span class="rpg-toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Swipe from the left</span>
-                            <span class="rpg-setting-hint">A swipe that starts on the left side (finger moving right).</span>
-                        </div>
-                        <select id="rpg-mobile-panels-left" class="rpg-accordion-select">
-                            <option value="on">Side panels</option>
-                            <option value="off">Doom menu</option>
-                        </select>
-                    </div>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Swipe from the right</span>
-                            <span class="rpg-setting-hint">A swipe that starts on the right side (finger moving left).</span>
-                        </div>
-                        <select id="rpg-mobile-panels-right" class="rpg-accordion-select">
-                            <option value="on">Side panels</option>
-                            <option value="off">Doom menu</option>
-                        </select>
-                    </div>
-                    <div class="rpg-setting-row" style="flex-direction:column;align-items:stretch;">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Side panels</span>
-                            <span class="rpg-setting-hint">Pick a side for each panel. The arrows set the order the swipes go through them. A side with no panels opens the Doom menu.</span>
-                        </div>
-                        <div id="rpg-mobile-panels" class="ds-panel-setup"></div>
-                    </div>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Swipe up for the Doom menu</span>
-                            <span class="rpg-setting-hint">On a phone, a quick swipe up that starts on the bottom strip (the row of faces, or around the message box) opens the Doom button's menu. Swipes in the message box itself are left alone.</span>
-                        </div>
-                        <label class="rpg-toggle-switch">
-                            <input type="checkbox" id="rpg-toggle-mobile-up" />
-                            <span class="rpg-toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Back button stays in SillyTavern</span>
-                            <span class="rpg-setting-hint">The phone's Back closes whatever is open (the Doom button's menu, a SillyTavern drawer or popup, a sheet in Doom Scroll) instead of leaving SillyTavern.</span>
-                        </div>
-                        <label class="rpg-toggle-switch">
-                            <input type="checkbox" id="rpg-toggle-mobile-back" />
-                            <span class="rpg-toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div class="rpg-setting-row">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Back with nothing open</span>
-                            <span class="rpg-setting-hint">What Back does in Doom Scroll once there is nothing left to close.</span>
-                        </div>
-                        <select id="rpg-mobile-back-in-chat" class="rpg-accordion-select">
-                            <option value="stay">Do nothing</option>
-                            <option value="leave">Leave SillyTavern (asks once)</option>
-                        </select>
                     </div>
                 </div>
             </div>

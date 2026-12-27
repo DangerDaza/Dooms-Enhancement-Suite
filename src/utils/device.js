@@ -19,11 +19,9 @@
  * narrow window, because its main pointer is a mouse or a trackpad.
  *
  * DES's settings are shared between a person's devices, so anything meant
- * for a phone alone (the swipes, the side panels, hiding the Doom button)
- * asks this before it acts, and a choice made on the phone can never lock a
- * computer out (Dazia, 24 Dec 2026: "all of the swiping and panels … is
- * supposed to be mobile only I am locked on desktop because I have no D
- * button").
+ * for a phone alone (hiding the Doom button) asks this before it acts, and a
+ * choice made on the phone can never lock a computer out (Dazia, 24 Dec 2026:
+ * "I am locked on desktop because I have no D button").
  */
 export const TOUCH_DEVICE = '(pointer: coarse)';
 
