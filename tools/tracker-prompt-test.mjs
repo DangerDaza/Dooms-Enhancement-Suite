@@ -137,6 +137,47 @@ check('renaming a key is reported',
     renamed.some(w => w.key === 'location'));
 check('...and only that key', renamed.length === 1, renamed.map(w => w.key).join(', '));
 
+// ── 6b. Recent Events follows its Scene Tracker switch ──
+// It used to be force-enabled on every prompt build, so turning it off in
+// Settings -> Scene Tracker never took it out of the prompt.
+{
+    resetSettings();
+    const widgets = extensionSettings.trackerConfig.infoBox.widgets;
+    const before = widgets.recentEvents.enabled;
+    widgets.recentEvents.enabled = true;
+    check('Recent Events is in the prompt while switched on',
+        pb.buildTrackerPromptBlock(CTX_NAME, true).includes('"recentEvents"'));
+    widgets.recentEvents.enabled = false;
+    const off = pb.buildTrackerPromptBlock(CTX_NAME, true);
+    check('switching Recent Events off takes it out of the prompt', !off.includes('"recentEvents"'));
+    check('...and out of the prompt editor prefill',
+        !pb.getAssembledTrackerPrompt({ generatedOnly: true }).includes('"recentEvents"'));
+    check('...and building the prompt does not switch it back on',
+        widgets.recentEvents.enabled === false);
+    check('...while date, time and location stay',
+        off.includes('"date"') && off.includes('"time"') && off.includes('"location"'));
+    check('...and no key warning asks for it back',
+        !pb.getTrackerPromptKeyWarnings(off).some(w => w.key === 'recentEvents'));
+    widgets.recentEvents.enabled = before;
+
+    // One-time repair of saves the old force-on left out of step.
+    const { reconcileRecentEventsSwitch } = await import(`${DES}/src/core/persistence.js`);
+    const stale = { sceneTracker: { showRecentEvents: false },
+        trackerConfig: { infoBox: { widgets: { recentEvents: { enabled: true } } } } };
+    check('repair: switch off + widget on becomes widget off',
+        reconcileRecentEventsSwitch(stale) === true
+        && stale.trackerConfig.infoBox.widgets.recentEvents.enabled === false);
+    stale.trackerConfig.infoBox.widgets.recentEvents.enabled = true;
+    check('repair: runs once only',
+        reconcileRecentEventsSwitch(stale) === false
+        && stale.trackerConfig.infoBox.widgets.recentEvents.enabled === true);
+    const on = { sceneTracker: { showRecentEvents: true },
+        trackerConfig: { infoBox: { widgets: { recentEvents: { enabled: true } } } } };
+    reconcileRecentEventsSwitch(on);
+    check('repair: a switched-on setup is left on',
+        on.trackerConfig.infoBox.widgets.recentEvents.enabled === true);
+}
+
 // ── 7. Doom Counter's key is only required when it's enabled ──
 extensionSettings.doomCounter = { enabled: true };
 check('doomTension warned about when the Doom Counter is on',
