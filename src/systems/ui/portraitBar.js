@@ -564,8 +564,6 @@ function htmlToElement(html) {
  */
 export function updatePortraitBar() {
     schedule('portraitBar', renderPortraitBarNow);
-    // Doom Scroll's Cast View reads the same list; it is told here, since this is called whenever the list may have changed.
-    try { window.dispatchEvent(new CustomEvent('dooms:present-changed')); } catch (e) { /* no window */ }
 }
 
 // ─────────────────────────────────────────────
@@ -1256,7 +1254,7 @@ function regeneratePortraitFor(characterName) {
  * Removes a character from the current chat's Present Characters panel
  * (soft remove — keeps their Workshop/Roster data intact).
  */
-export function removeCharacter(characterName) {
+function removeCharacter(characterName) {
     // Soft-remove: hide from the current chat's Present Characters panel
     // by adding to the removedCharacters blacklist. Preserves the
     // roster entry, portrait, color, and injection data so the character

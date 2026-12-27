@@ -164,7 +164,6 @@ import {
     onChatChangedVoices,
 } from './src/systems/voices/voiceBoot.js';
 import { initMobileQuickJump, refreshMobileQuickJump } from './src/systems/ui/mobileQuickJump.js';
-import { startDoomScroll, chooseBubbleStyle, bubbleChoice, doomScrollOn, doomScrollUp, showDoomScroll, showSillyTavernChat, wireMobileSettings } from './src/systems/doomScroll/boot.js';
 import { escapeHtml } from './src/utils/html.js';
 // Vitals (Project Short Fuse): the Settings → Stats page edits the sheet
 import { vitalsConfig, defaultVitalsConfig, migrateVitalsConfig, normalizeVitalDef, vitalSlug, clampVital, isHexColor, VITAL_PRESETS, EXTRA_VITAL_COLORS, MAX_VITALS } from './src/utils/vitals.js';
@@ -781,8 +780,8 @@ function loadChatBubbleSettingsUI() {
     try { updateUserDialogOverrideUI(); } catch (e) {}
 
     // Mode selectors
-    $('#rpg-cb-bubble-mode').val(bubbleChoice());
-    $('#rpg-cb-badge').text(bubbleChoice() === 'off' ? 'off' : bubbleChoice() === 'doomscroll' ? 'Doom Scroll' : bubbleChoice());
+    $('#rpg-cb-bubble-mode').val(extensionSettings.chatBubbleMode || 'off');
+    $('#rpg-cb-badge').text((extensionSettings.chatBubbleMode || 'off') === 'off' ? 'off' : extensionSettings.chatBubbleMode);
 
     // Toggles
     $('#rpg-cb-show-avatars').prop('checked', cbs.showAvatars !== false);
@@ -2295,10 +2294,10 @@ function bindSettingsUI() {
     // Bubble mode selector
     $('#rpg-cb-bubble-mode').on('change', function () {
         const oldMode = extensionSettings.chatBubbleMode;
-        // Doom Scroll is a choice in this list but its own setting (src/systems/doomScroll/boot.js): while it is on, the older bubbles are off.
-        const newMode = chooseBubbleStyle($(this).val());
-        if (newMode !== oldMode) onChatBubbleModeChanged(oldMode, newMode);
-        $('#rpg-cb-badge').text(bubbleChoice() === 'off' ? 'off' : bubbleChoice() === 'doomscroll' ? 'Doom Scroll' : bubbleChoice());
+        extensionSettings.chatBubbleMode = $(this).val();
+        saveSettings();
+        onChatBubbleModeChanged(oldMode, extensionSettings.chatBubbleMode);
+        $('#rpg-cb-badge').text(extensionSettings.chatBubbleMode === 'off' ? 'off' : extensionSettings.chatBubbleMode);
     });
 
     // Bubble appearance toggles
@@ -2962,7 +2961,6 @@ function bindSettingsUI() {
             .closest('.rpg-setting-row').toggleClass('is-off', !!extensionSettings.fab.hidden);
         if (typeof window.__doomsFabPopulateToggles === 'function') window.__doomsFabPopulateToggles();
     };
-    wireMobileSettings($);    // the Mobile tab: Doom Scroll's gestures and the phone's Back
     $('#rpg-toggle-fab-bypass').prop('checked', !!extensionSettings.fab.bypassFlyout);
     $('#rpg-toggle-fab-bypass').off('change.fab').on('change.fab', function () {
         extensionSettings.fab.bypassFlyout = $(this).prop('checked');
@@ -3431,25 +3429,6 @@ async function initUI() {
                     },
                 });
             }
-            // Saved Author's Notes (src/systems/ui/authorNote.js; Dazia, 24 Dec 2026): this chat's own Author's Note and
-            // the saved ones to put in it, in a window over whichever chat screen is up. Loaded on the first press.
-            items.push({
-                id: 'author-note',
-                label: "Author's Note",
-                iconClass: 'fa-solid fa-note-sticky',
-                action: () => {
-                    import('./src/systems/ui/authorNote.js')
-                        .then(m => m.openAuthorNote())
-                        .catch(err => console.error("[Dooms Tracker] The Author's Note window failed to load:", err));
-                },
-            });
-            // Doom Scroll (src/systems/doomScroll/): the way out to SillyTavern's own chat screen, and back. Never hidden:
-            // it is the way out when Doom Scroll itself is what broke.
-            if (doomScrollOn()) {
-                items.push(doomScrollUp()
-                    ? { id: 'doom-scroll-own', label: "Show SillyTavern's chat", iconClass: 'fa-solid fa-comments', action: showSillyTavernChat }
-                    : { id: 'doom-scroll-own', label: 'Show Doom Scroll', iconClass: 'fa-solid fa-scroll', action: showDoomScroll });
-            }
             items.push({
                 id: 'des-settings',
                 label: "Doom's Settings",
@@ -3461,7 +3440,7 @@ async function initUI() {
         };
         const buildMenuItems = () => {
             const hidden = new Set(extensionSettings.fab.hiddenButtons || []);
-            return buildAllMenuItems().filter(i => i.id === 'doom-scroll-own' || !hidden.has(i.id));
+            return buildAllMenuItems().filter(i => !hidden.has(i.id));
         };
         // Settings panel: list every entry as an enable/disable row
         const populateFabSettingsToggles = () => {
@@ -3721,7 +3700,6 @@ jQuery(async () => {
             console.log('[Dooms Tracker] About to call initUI()...');
             await initUI();
             console.log('[Dooms Tracker] initUI() completed OK');
-            try { startDoomScroll(); } catch (e) { console.error('[Doom Scroll] start failed:', e); }
         } catch (error) {
             console.error('[Dooms Tracker] UI initialization failed:', error);
             console.error('[Dooms Tracker] UI error stack:', error.stack);

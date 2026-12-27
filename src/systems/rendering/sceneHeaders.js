@@ -661,42 +661,6 @@ export function updateChatSceneHeaders() {
     injectSceneTransitions();
 }
 
-/**
- * The scene header as markup, for Doom Scroll, which draws its own chat
- * (src/systems/doomScroll/desExtras.js). The same data and settings as
- * updateChatSceneHeaders; the layouts that hang off SillyTavern's own chat
- * (HUD, tickers) are drawn as the classic header there. '' when off or empty.
- */
-export function sceneHeaderHtmlForDoomScroll() {
-    if (!extensionSettings.enabled) return '';
-    return sceneHeaderHtmlFor(
-        lastGeneratedData.infoBox || committedTrackerData.infoBox,
-        lastGeneratedData.characterThoughts || committedTrackerData.characterThoughts,
-        extensionSettings.quests
-    );
-}
-
-/**
- * The scene header for any reply's tracker (Doom Scroll's Tracker panel goes back through earlier ones), with the same
- * settings as the header on the chat. '' when there is nothing to show.
- */
-export function sceneHeaderHtmlFor(infoBox, characterThoughts, quests) {
-    const sceneData = extractSceneData(
-        extensionSettings.showInfoBox ? infoBox : null,
-        extensionSettings.showCharacterThoughts ? characterThoughts : null,
-        extensionSettings.showQuests ? quests : null
-    );
-    const hasAnyData = sceneData.time || sceneData.date || sceneData.location ||
-        sceneData.recentEvents || sceneData.activeQuest ||
-        sceneData.moonPhase || sceneData.tension || sceneData.timeSinceRest ||
-        sceneData.conditions || sceneData.terrain ||
-        sceneData.customFields.length > 0 ||
-        sceneData.presentCharacters.length > 0;
-    if (!hasAnyData) return '';
-    const layout = (extensionSettings.sceneTracker || {}).layout || 'grid';
-    return (layout === 'banner' ? createBannerHTML(sceneData) : createSceneHeaderHTML(sceneData)) || '';
-}
-
 // ─────────────────────────────────────────────
 //  Data extraction
 // ─────────────────────────────────────────────
