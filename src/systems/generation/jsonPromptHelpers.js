@@ -169,14 +169,20 @@ export function buildQuestsJSONInstruction() {
 export function buildInfoBoxJSONInstruction() {
     const infoBoxConfig = extensionSettings.trackerConfig?.infoBox;
     const widgets = infoBoxConfig?.widgets || {};
-    // Core fields are always included — they are fundamental tracker fields that should
-    // never be gated behind an enabled flag. If they somehow got disabled (e.g. from an
-    // old save), force them on here so the prompt always asks the AI for them.
-    const CORE_FIELDS = ['date', 'time', 'location', 'recentEvents'];
+    // Date, time and location are always asked for: the scene header and the
+    // time-keeping around it are built on them. If they somehow got disabled
+    // (e.g. from an old save), force them on here.
+    // Recent Events used to be in this list too, which made its Scene Tracker
+    // switch a lie: the switch turned the widget off, and this loop turned it
+    // straight back on (and wrote that back into the saved settings), so the
+    // field never left the prompt. It now follows its switch like every
+    // optional field. A widget that was never saved still counts as on.
+    const CORE_FIELDS = ['date', 'time', 'location'];
     for (const key of CORE_FIELDS) {
         if (!widgets[key]) widgets[key] = { enabled: true, persistInHistory: true };
         else if (!widgets[key].enabled) widgets[key].enabled = true;
     }
+    if (!widgets.recentEvents) widgets.recentEvents = { enabled: true, persistInHistory: false };
     let instruction = '{\n';
     let hasFields = false;
     if (widgets.date?.enabled) {
