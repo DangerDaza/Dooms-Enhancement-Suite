@@ -651,10 +651,9 @@ function renderInfoBoxTab() {
     const config = extensionSettings.trackerConfig.infoBox;
     // NOTE: the old "Widgets" section (Date/Time/Location/Recent Events/
     // Weather on-off checkboxes) is gone. Every one of those toggles is now in
-    // Settings -> Scene Tracker, and four of the five were misleading here
-    // anyway: buildInfoBoxJSONInstruction force-enables date/time/location/
-    // recentEvents as CORE_FIELDS, so unchecking them changed nothing about
-    // the prompt. This tab is now about how fields are CONFIGURED; the Scene
+    // Settings -> Scene Tracker, and three of the five were misleading here
+    // anyway: buildInfoBoxJSONInstruction force-enables date/time/location
+    // as CORE_FIELDS, so unchecking them changed nothing about the prompt. This tab is now about how fields are CONFIGURED; the Scene
     // Tracker menu owns which ones are shown.
     let html = '<div class="rpg-editor-section">';
     html += `<h4><i class="fa-solid fa-calendar-days"></i> Date format</h4>`;
