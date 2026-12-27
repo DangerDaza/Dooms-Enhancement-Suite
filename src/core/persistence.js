@@ -441,6 +441,17 @@ export function loadSettings() {
                 settingsChanged = true;
             }
 
+            // Recent Events' switch (Settings -> Scene Tracker) used to be
+            // undone by the prompt builder, which forced the widget back on
+            // and wrote that into the saved settings. So a setup where the
+            // switch is off can still carry widgets.recentEvents.enabled:true.
+            // Put the two back in step once, the switch being what the user
+            // sees. Keyed on its own marker so it stays clear of the async
+            // v24 bump below.
+            if (reconcileRecentEventsSwitch(extensionSettings)) {
+                settingsChanged = true;
+            }
+
             // Migration to version 24: Move cropped portrait base64 data URLs
             // out of extensionSettings (npcAvatars, npcAvatarsFullRes, and
             // userCharacters[*].avatar/avatarFullRes) and onto disk under
@@ -1593,4 +1604,24 @@ export function importPresets(importData, overwrite = false) {
         saveSettings();
     }
     return importCount;
+}
+
+/**
+ * One-time repair for the Recent Events switch. Until this fix the prompt
+ * builder re-enabled the recentEvents widget on every prompt, so the saved
+ * widget flag could say "on" while the Scene Tracker switch said "off".
+ * The switch wins. Runs once per setup (marker on sceneTracker).
+ * @param {object} settings - extensionSettings
+ * @returns {boolean} true when anything was changed
+ */
+export function reconcileRecentEventsSwitch(settings) {
+    const st = settings?.sceneTracker;
+    if (!st || st.recentEventsSwitchRepaired) return false;
+    st.recentEventsSwitchRepaired = true;
+    const widgets = settings.trackerConfig?.infoBox?.widgets;
+    if (widgets && st.showRecentEvents === false) {
+        if (!widgets.recentEvents) widgets.recentEvents = { persistInHistory: false };
+        widgets.recentEvents.enabled = false;
+    }
+    return true;
 }
