@@ -450,6 +450,13 @@ export function loadSettings() {
                 settingsChanged = true;
             }
 
+            // "Set as active persona" used to save the pick without switching
+            // SillyTavern's persona. Now that it does, let go of a pick saved
+            // back then, once, so an update never changes who someone plays.
+            if (letGoOldPersonaPick(savedSettings, extensionSettings)) {
+                settingsChanged = true;
+            }
+
             // Migration to version 24: Move cropped portrait base64 data URLs
             // out of extensionSettings (npcAvatars, npcAvatarsFullRes, and
             // userCharacters[*].avatar/avatarFullRes) and onto disk under
@@ -1617,5 +1624,24 @@ export function reconcileRecentEventsSwitch(settings) {
         if (!widgets.recentEvents) widgets.recentEvents = { persistInHistory: false };
         widgets.recentEvents.enabled = false;
     }
+    return true;
+}
+
+/**
+ * One-time: let go of a Workshop "Set as active persona" pick saved before
+ * 3.2.2. Up to 3.2.1 the button saved the pick but never switched
+ * SillyTavern's persona; personaSync.js would act on that old pick at the
+ * first start after an update. Only the pick goes: the user characters and
+ * SillyTavern's personas are not touched. The marker is read from the saved
+ * blob, not the merged settings, because the merge fills in the default a
+ * fresh install starts with (true: it has no old pick).
+ * @param {object} saved - the settings as they were saved
+ * @param {object} settings - extensionSettings
+ * @returns {boolean} true when anything was changed
+ */
+export function letGoOldPersonaPick(saved, settings) {
+    if (!settings || saved?.oldPersonaPickCleared) return false;
+    settings.oldPersonaPickCleared = true;
+    settings.activeUserCharacter = null;
     return true;
 }

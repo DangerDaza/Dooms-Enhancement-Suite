@@ -3,12 +3,14 @@
  * The Workshop is the boss of who the player is: the pure half
  * (src/utils/personaPick.js). Who is in charge, which persona fits a
  * Workshop character, whose a persona is, a new persona's file name, and
- * what the narrator is told in place of the persona's description.
+ * what the narrator is told in place of the persona's description. Then the
+ * one-time letting go of a pick saved before 3.2.2 (core/persistence.js).
  *
  * Usage:  node tools/persona-sync-test.mjs     (from the repo root)
  * Exit:   0 = pass, 1 = failure
  */
 import { workshopInCharge, personaFor, userOfPersona, newPersonaId, playerNoteText } from '../src/utils/personaPick.js';
+import { buildSandbox } from './sandbox.mjs';
 
 let failures = 0;
 function check(name, ok, detail = '') {
@@ -45,6 +47,20 @@ console.log('\n§5 what the narrator is told');
 check('name, pronouns and description', playerNoteText('Jack', users.Jack) === 'The user plays Jack (he/him).\nAbout Jack:\nA tired courier.');
 check('the name alone when there is nothing else', playerNoteText('Eli', users.Eli) === 'The user plays Eli.');
 check('nothing for no name', playerNoteText('', users.Jack) === '');
+
+console.log('\n§6 an old pick is let go once');
+const { DES } = buildSandbox();
+const { letGoOldPersonaPick } = await import(`${DES}/src/core/persistence.js`);
+const { extensionSettings: fresh } = await import(`${DES}/src/core/state.js`);
+const load = (saved) => { const s = { ...fresh, ...structuredClone(saved) }; return { s, changed: letGoOldPersonaPick(saved, s) }; };
+const old = load({ userCharacters: users, activeUserCharacter: 'Jack' });
+check('a pick saved before the update goes', old.changed && old.s.activeUserCharacter === null);
+check('the user characters stay as they were', JSON.stringify(old.s.userCharacters) === JSON.stringify(users));
+old.s.activeUserCharacter = 'Eli';
+const next = load(old.s);
+check('a pick made after it stays', !next.changed && next.s.activeUserCharacter === 'Eli');
+const first = load({ ...fresh, userCharacters: users, activeUserCharacter: 'Jack' });
+check('a fresh install\'s first pick stays', !first.changed && first.s.activeUserCharacter === 'Jack');
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

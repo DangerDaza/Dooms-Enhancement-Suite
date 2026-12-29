@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [3.2.2-beta.1] - 2026-12-29 — Performance improvements
+
+### Changed
+- **Performance improvements.** DES should feel lighter and quicker.
+- **An old "Set as active persona" pick is cleared once.** The Workshop's button used to save the pick without switching SillyTavern's persona. It works now (see below), so a pick saved before this version is let go the first time it loads, rather than suddenly changing who you play as. Personas and Workshop characters are untouched. Press the button again to pick someone; that pick stays.
+
 ### Fixed
 - **Recent Events can be turned off.** The Recent Events switch in Settings → Scene Tracker hid it in the scene header but never took it out of the prompt: it stayed in the Tracker Prompt box under Generation and in what was sent to the AI. It now leaves the prompt like every other field, and a setup that already had it switched off is put right the first time it loads. (Date, Time and Location are still always asked for.) If you saved your own Tracker Prompt to work around this, press Restore Default there so the switches reach the prompt again.
 - **Your own character's vitals carry from reply to reply.** With the tracker written into the reply (the usual mode), the values the next prompt showed for your own character were never refreshed after a chat was opened: the AI was shown none, or old ones. So a vital it left out of a reply went back to its start value, and a fixed vital ("AI updates it" off) took whatever the reply said. NPCs were not affected. The persona's block is now committed with the rest of the tracker on every message.
