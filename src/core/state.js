@@ -260,6 +260,7 @@ export let extensionSettings = {
     // SillyTavern persona (power_user.personas key = avatar filename).
     userCharacters: {},          // { name: { color, avatar, avatarFullRes, pronouns, linkedPersona, injection: {...} } }
     activeUserCharacter: null,   // Name of the currently-active user character (auto-syncs to ST persona switches)
+    oldPersonaPickCleared: true, // A pick saved before the button really switched the persona was let go once (persistence.js); absent in saves from before 3.2.2
     showUserInPCP: false,        // Toggle: show the active user character in the Present Characters Panel
     portraitAlignment: 'left', // Portrait bar alignment: 'left' (inline) or 'center'
     portraitPosition: 'above', // Portrait bar position: 'above', 'below', 'top', 'left', or 'right'
