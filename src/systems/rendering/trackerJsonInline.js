@@ -195,12 +195,11 @@ function saveEditor($dropdown) {
         // imports keep this eager module from dragging in the render stack.
         Promise.resolve().then(async () => {
             try {
-                const { renderThoughts, updateChatThoughts } = await import('./thoughts.js');
-                const { renderInfoBox } = await import('./infoBox.js');
-                const { renderQuests } = await import('./quests.js');
+                const { updateChatThoughts } = await import('./thoughts.js');
+                const { notifyQuestsChanged } = await import('./quests.js');
                 const { updateChatSceneHeaders } = await import('./sceneHeaders.js');
                 const { updatePortraitBar } = await import('../ui/portraitBar.js');
-                renderThoughts(); renderInfoBox(); renderQuests();
+                notifyQuestsChanged();
                 updateChatSceneHeaders(); updateChatThoughts(); updatePortraitBar();
             } catch (e) {
                 console.warn('[Dooms Tracker] Tracker Data edit: panel refresh failed', e);

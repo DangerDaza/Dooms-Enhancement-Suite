@@ -74,11 +74,3 @@ export const DIALOGUE_COLORS = DIALOGUE_COLOR_LIST.map(c => c.hex);
 
 const _nameByHex = new Map(DIALOGUE_COLOR_LIST.map(c => [c.hex.toLowerCase(), c.name]));
 
-/**
- * Human name for a palette color, '' for hexes outside the palette
- * (e.g. custom-picked colors).
- */
-export function getDialogueColorName(hex) {
-    if (!hex) return '';
-    return _nameByHex.get(String(hex).toLowerCase()) || '';
-}

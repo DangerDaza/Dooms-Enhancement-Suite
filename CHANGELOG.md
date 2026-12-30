@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+## [3.2.2-beta.1] - 2026-12-29 — Performance improvements
+
+### Changed
+- **Performance improvements.** DES should feel lighter and quicker.
+- **An old "Set as active persona" pick is cleared once.** The Workshop's button used to save the pick without switching SillyTavern's persona. It works now (see below), so a pick saved before this version is let go the first time it loads, rather than suddenly changing who you play as. Personas and Workshop characters are untouched. Press the button again to pick someone; that pick stays.
+
+### Fixed
+- **Recent Events can be turned off.** The Recent Events switch in Settings → Scene Tracker hid it in the scene header but never took it out of the prompt: it stayed in the Tracker Prompt box under Generation and in what was sent to the AI. It now leaves the prompt like every other field, and a setup that already had it switched off is put right the first time it loads. (Date, Time and Location are still always asked for.) If you saved your own Tracker Prompt to work around this, press Restore Default there so the switches reach the prompt again.
+- **Your own character's vitals carry from reply to reply.** With the tracker written into the reply (the usual mode), the values the next prompt showed for your own character were never refreshed after a chat was opened: the AI was shown none, or old ones. So a vital it left out of a reply went back to its start value, and a fixed vital ("AI updates it" off) took whatever the reply said. NPCs were not affected. The persona's block is now committed with the rest of the tracker on every message.
+- **The Workshop's active character wins over SillyTavern's persona.** "Set as active persona" used to try three ways of switching the persona that current SillyTavern doesn't have, so it said it worked while the old persona kept its name and description in every reply. Now, while a user character is set as active in the Workshop, SillyTavern's persona is switched to one of the same name (the linked one, else any of that name, else a new one made with just the name and picture, which the Workshop then links), and kept so: it is checked again when a chat opens, before every reply and whenever the persona changes, so a persona locked to a chat or tied to a card can't slip back in. The narrator gets the character's name, pronouns and Workshop description in place of the persona's own description, which is left out of the prompt but never changed. Picking another user character's persona in SillyTavern makes them the active one. Pressed on the character who is already active, the button reads **Stop being active** and lets go, and SillyTavern's personas work as normal again.
+
 ## [3.2.1-beta.1] - 2026-11-17 — Your own character's campaign versions, and Duplicate
 
 ### Added

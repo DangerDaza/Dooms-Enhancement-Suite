@@ -19,7 +19,6 @@ import {
     setSyncedExpressionLabels,
     clearSyncedExpressionLabels,
 } from './state.js';
-import { migrateToV3JSON } from '../utils/jsonMigration.js';
 import { scheduleAvatarMigration, retireAvatarBackupIfComplete, hasPendingPortraitDataUrls } from '../utils/avatarMigration.js';
 import { parseQuests } from '../systems/generation/parser.js';
 import { applyCharacterAliases } from '../systems/features/characterAliases.js';
@@ -28,6 +27,11 @@ import { ensureVoiceSettings } from '../systems/voices/voiceSettings.js';
 import { defaultVitalsConfig, migrateVitalsConfig } from '../utils/vitals.js';
 import { migrateAttributesConfig } from '../utils/d20.js';
 import { extensionName } from './config.js';
+
+// The texts the Prompts window used to prefill (audit #4); see loadSettings.
+const OLD_PREFILLED_TRACKER_INSTRUCTIONS = 'Replace X with actual numbers (e.g., 69) and replace all placeholders with concrete in-world details that {userName} perceives about the current scene and the present characters. For example: "Location" becomes Forest Clearing, "Mood Emoji" becomes "\u{1F60A}". DO NOT include {userName} in the characters section, only NPCs. Include every NPC present in the scene, one entry each, including anyone who arrives or speaks in this reply, and drop a character only when they have left; any rule about how many characters the story features per reply does not limit this list. Consider the last trackers in the conversation (if they exist). Manage them accordingly and realistically; raise, lower, change, or keep the values unchanged based on the user\'s actions, the passage of time, and logical consequences (0% if the time progressed only by a few minutes, 1-5% normally, and above 5% only if a major time-skip/event occurs).';
+const OLD_PREFILLED_TRACKER_CONTINUATION = 'After updating the trackers, continue directly from where the last message in the chat history left off. Ensure the trackers you provide naturally reflect and influence the narrative. Character behavior, dialogue, and story events should acknowledge these conditions when relevant, such as fatigue affecting the protagonist\'s performance, low hygiene influencing their social interactions, environmental factors shaping the scene, a character\'s emotional state coloring their responses, and so on. Remember, all placeholders (e.g., "Location", "Mood Emoji") MUST be replaced with actual content.';
+
 /**
  * Validates extension settings structure
  * @param {Object} settings - Settings object to validate
@@ -128,9 +132,8 @@ export function loadSettings() {
                 extensionSettings.settingsVersion = 2;
                 settingsChanged = true;
             }
-            // Migration to version 3: Convert text trackers to JSON format
+            // Migration to version 3: used to convert pre-DES text trackers to JSON (removed); keep the version bump
             if (currentVersion < 3) {
-                migrateToV3JSON();
                 extensionSettings.settingsVersion = 3;
                 settingsChanged = true;
             }
@@ -436,6 +439,24 @@ export function loadSettings() {
                 settingsChanged = true;
             }
 
+            // Recent Events' switch (Settings -> Scene Tracker) used to be
+            // undone by the prompt builder, which forced the widget back on
+            // and wrote that into the saved settings. So a setup where the
+            // switch is off can still carry widgets.recentEvents.enabled:true.
+            // Put the two back in step once, the switch being what the user
+            // sees. Keyed on its own marker so it stays clear of the async
+            // v24 bump below.
+            if (reconcileRecentEventsSwitch(extensionSettings)) {
+                settingsChanged = true;
+            }
+
+            // "Set as active persona" used to save the pick without switching
+            // SillyTavern's persona. Now that it does, let go of a pick saved
+            // back then, once, so an update never changes who someone plays.
+            if (letGoOldPersonaPick(savedSettings, extensionSettings)) {
+                settingsChanged = true;
+            }
+
             // Migration to version 24: Move cropped portrait base64 data URLs
             // out of extensionSettings (npcAvatars, npcAvatarsFullRes, and
             // userCharacters[*].avatar/avatarFullRes) and onto disk under
@@ -548,6 +569,26 @@ export function loadSettings() {
             // Attributes and dice (Phase 2): the rules block and the
             // per-character score store, when missing. Additive only.
             if (migrateAttributesConfig(extensionSettings)) {
+                settingsChanged = true;
+            }
+
+            // Audit #4: the Prompts window used to prefill these two boxes with
+            // an older text, and Save stored it as a custom prompt, so Compact
+            // Prompts stopped applying. Those exact texts are not a choice the
+            // user made: drop them so the built-in text applies again.
+            if (extensionSettings.customTrackerInstructionsPrompt === OLD_PREFILLED_TRACKER_INSTRUCTIONS) {
+                extensionSettings.customTrackerInstructionsPrompt = '';
+                settingsChanged = true;
+            }
+            if (extensionSettings.customTrackerContinuationPrompt === OLD_PREFILLED_TRACKER_CONTINUATION) {
+                extensionSettings.customTrackerContinuationPrompt = '';
+                settingsChanged = true;
+            }
+
+            // Audit #109: the per-item lock feature is gone. Old saves may
+            // still hold lockedItems; nothing reads it any more.
+            if (extensionSettings.lockedItems !== undefined) {
+                delete extensionSettings.lockedItems;
                 settingsChanged = true;
             }
 
@@ -1564,4 +1605,43 @@ export function importPresets(importData, overwrite = false) {
         saveSettings();
     }
     return importCount;
+}
+
+/**
+ * One-time repair for the Recent Events switch. Until this fix the prompt
+ * builder re-enabled the recentEvents widget on every prompt, so the saved
+ * widget flag could say "on" while the Scene Tracker switch said "off".
+ * The switch wins. Runs once per setup (marker on sceneTracker).
+ * @param {object} settings - extensionSettings
+ * @returns {boolean} true when anything was changed
+ */
+export function reconcileRecentEventsSwitch(settings) {
+    const st = settings?.sceneTracker;
+    if (!st || st.recentEventsSwitchRepaired) return false;
+    st.recentEventsSwitchRepaired = true;
+    const widgets = settings.trackerConfig?.infoBox?.widgets;
+    if (widgets && st.showRecentEvents === false) {
+        if (!widgets.recentEvents) widgets.recentEvents = { persistInHistory: false };
+        widgets.recentEvents.enabled = false;
+    }
+    return true;
+}
+
+/**
+ * One-time: let go of a Workshop "Set as active persona" pick saved before
+ * 3.2.2. Up to 3.2.1 the button saved the pick but never switched
+ * SillyTavern's persona; personaSync.js would act on that old pick at the
+ * first start after an update. Only the pick goes: the user characters and
+ * SillyTavern's personas are not touched. The marker is read from the saved
+ * blob, not the merged settings, because the merge fills in the default a
+ * fresh install starts with (true: it has no old pick).
+ * @param {object} saved - the settings as they were saved
+ * @param {object} settings - extensionSettings
+ * @returns {boolean} true when anything was changed
+ */
+export function letGoOldPersonaPick(saved, settings) {
+    if (!settings || saved?.oldPersonaPickCleared) return false;
+    settings.oldPersonaPickCleared = true;
+    settings.activeUserCharacter = null;
+    return true;
 }

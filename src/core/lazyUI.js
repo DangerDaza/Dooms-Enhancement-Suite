@@ -43,7 +43,3 @@ export function ensureSettingsUI() {
     return _ready;
 }
 
-/** Whether the deferred settings UI has been (or is being) loaded. */
-export function isSettingsUILoaded() {
-    return _ready !== null;
-}

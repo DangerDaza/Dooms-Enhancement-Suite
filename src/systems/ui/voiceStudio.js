@@ -390,7 +390,3 @@ export function handleStudioInput(target, ctx) {
     else if (target.classList.contains('cw-studio-lang')) st.languageCode = target.value;
 }
 
-/** True when a designer operation is running (the pane shows it). */
-export function isStudioBusy(name) {
-    return !!states.get(name)?.busy;
-}

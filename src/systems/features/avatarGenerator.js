@@ -19,7 +19,7 @@ import { migrateAvatarsToFiles } from '../../utils/avatarMigration.js';
 import { deletePortraitsIfUnreferenced, isDataUrl, persistPortrait, stashCurrentPortraitToHistory } from '../../utils/avatars.js';
 import { BASE_VERSION, getActiveCampaignId, hasProfile, portraitRefCount, readVersion, writeVersion } from '../lorebook/campaignProfiles.js';
 import { generateAvatarPromptGenerationPrompt, generateAutoPortraitPromptGenerationPrompt, generateDescriptionPortraitPrompt } from '../generation/promptBuilder.js';
-import { getCurrentPresetName, switchToPreset, generateWithExternalAPI } from '../generation/apiClient.js';
+import { generateWithExternalAPI } from '../generation/apiClient.js';
 import { hasPendingAliasDecision } from './characterAliases.js';
 // Generation state - tracks characters currently being generated
 const pendingGenerations = new Set();
@@ -183,20 +183,6 @@ function stripReasoning(text) {
  */
 export function isGenerating(characterName) {
     return pendingGenerations.has(characterName);
-}
-/**
- * Checks if any avatars are currently being generated
- * @returns {boolean} True if any generation is in progress
- */
-export function isAnyGenerating() {
-    return pendingGenerations.size > 0;
-}
-/**
- * Gets all characters currently pending generation
- * @returns {string[]} Array of character names
- */
-export function getPendingGenerations() {
-    return [...pendingGenerations];
 }
 /**
  * Helper to check if two character names match (case-insensitive, handles partial matches)
@@ -515,7 +501,6 @@ export async function generateAvatarsForCharacters(characterNames, onStarted = n
 /**
  * Regenerates avatar for a specific character
  * Clears existing avatar and prompt, then generates new ones
- * Handles preset switching if useSeparatePreset is enabled
  *
  * @param {string} characterName - Name of character to regenerate
  * @returns {Promise<string|null>} New avatar URL or null if failed
@@ -742,20 +727,4 @@ function extractImageUrl(result) {
         }
     }
     return null;
-}
-/**
- * Clears all pending generations and resets state
- */
-export function clearPendingGenerations() {
-    pendingGenerations.clear();
-}
-/**
- * Gets the current generation status for display
- * @returns {{pending: number, names: string[]}}
- */
-export function getGenerationStatus() {
-    return {
-        pending: pendingGenerations.size,
-        names: [...pendingGenerations]
-    };
 }

@@ -166,15 +166,6 @@ export async function deleteVoice(id) {
     }
 }
 
-/** One voice, or null when Google no longer has it. */
-export async function getVoice(id) {
-    try {
-        return normalizeVoice(await call('GET', `/voices/${encodeURIComponent(bareVoiceId(id))}`));
-    } catch (e) {
-        if (e.kind === 'voice-gone') return null;
-        throw e;
-    }
-}
 
 /**
  * Every custom voice in the project (designed + cloned, including ones made

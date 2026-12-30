@@ -282,9 +282,6 @@
                             <span class="rpg-toggle-slider"></span>
                         </label>
                     </div>
-                    <!-- Lock Icons toggle removed — lock UI is disabled until
-                         it can be wired into the scene tracker. Backend (lockManager.js)
-                         is preserved for future use. -->
                     <div class="rpg-setting-row">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Present Characters Panel</span>
@@ -955,23 +952,6 @@
 
                     </div>
                 </details>
-                    <!-- Per-Chat Character Tracking is always on now; row hidden but
-                         the input stays in the DOM so existing JS handlers don't
-                         break. Default value is forced true on settings load.
-                         The Roster subsection used to wrap this row, but with
-                         nothing else in it the drop-down was empty — section
-                         removed entirely. -->
-                    <div class="rpg-setting-row" style="display:none;" aria-hidden="true">
-                        <div class="rpg-setting-label-group">
-                            <span class="rpg-setting-label">Per-Chat Character Tracking</span>
-                            <span class="rpg-setting-hint">Characters and removed list are tracked per-chat instead of
-                                globally</span>
-                        </div>
-                        <label class="rpg-toggle-switch">
-                            <input type="checkbox" id="rpg-pb-per-chat-tracking" />
-                            <span class="rpg-toggle-slider"></span>
-                        </label>
-                    </div>
                     <details class="rpg-subsection-collapse">
                         <summary class="rpg-subsection-collapse-header">
                             <span>Portraits</span>
@@ -2483,7 +2463,7 @@
                     <div class="rpg-setting-row">
                         <div class="rpg-setting-label-group">
                             <span class="rpg-setting-label">Show the Doom button</span>
-                            <span class="rpg-setting-hint">Off hides the floating D. These settings stay reachable from
+                            <span class="rpg-setting-hint">Off hides the floating D on a phone or tablet. On a computer it always shows. These settings stay reachable from
                                 Extensions → Doom's Enhancement Suite → Open Settings, and from <code>/des</code> in the
                                 chat box.</span>
                         </div>
@@ -2757,16 +2737,6 @@
                 <i class="fa-solid fa-info-circle"></i> <span
                     data-i18n-key="template.trackerEditorModal.tabs.infoBox">Scene Tracker</span>
             </button>
-            <!-- Present Characters tab removed: its only setting still in use
-                 (character thoughts wording) moved to the Scene Tracker tab.
-                 The relationship / custom character field / character stat
-                 config it held is commented out in trackerEditor.js and no
-                 longer sent to the AI.
-            <button class="rpg-editor-tab" data-tab="presentCharacters">
-                <i class="fa-solid fa-users"></i> <span
-                    data-i18n-key="template.trackerEditorModal.tabs.presentCharacters">Present Characters</span>
-            </button>
-            -->
 
             <button class="rpg-editor-tab" data-tab="historyPersistence">
                 <i class="fa-solid fa-clock-rotate-left"></i> <span
@@ -2777,7 +2747,6 @@
         <div class="rpg-settings-popup-body">
             <!-- Tab contents will be rendered by JavaScript -->
             <div id="rpg-editor-tab-infoBox" class="rpg-editor-tab-content"></div>
-            <!-- <div id="rpg-editor-tab-presentCharacters" class="rpg-editor-tab-content" style="display: none;"></div> -->
             <div id="rpg-editor-tab-historyPersistence" class="rpg-editor-tab-content" style="display: none;"></div>
         </div>
 
@@ -3703,7 +3672,7 @@
                 <button class="rpg-btn cw-user-only" type="button" id="cw-copy-to-characters" title="Copy this user character into the Characters list (creates an NPC with the same color, portrait, and description). Skipped if an NPC with this name already exists.">
                     <i class="fa-solid fa-user-tag"></i> Copy to Characters
                 </button>
-                <button class="rpg-btn cw-user-only" type="button" id="cw-set-active-persona" title="Set as active: makes this user character the active DES user, switches the SillyTavern persona to its linked entry, and shows them in the Present Characters Panel">
+                <button class="rpg-btn cw-user-only" type="button" id="cw-set-active-persona" title="Set as active: SillyTavern's persona is switched to this character and kept so (one is made if none has this name), the narrator gets this Workshop description in place of the persona's, and they show in the Present Characters Panel">
                     <i class="fa-solid fa-user-check"></i> Set as active persona
                 </button>
             </div>

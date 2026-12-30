@@ -44,7 +44,6 @@ import { callGenericPopup, POPUP_TYPE } from '../../../../../../popup.js';
 import { getBase64Async } from '../../../../../../utils.js';
 import { getSafeThumbnailUrl, deletePortraitsIfUnreferenced, takePortraitHistoryValues } from '../../utils/avatars.js';
 import { migrateAvatarsToFiles } from '../../utils/avatarMigration.js';
-import { renderThoughts } from '../rendering/thoughts.js';
 import { generateKnifeSuggestions } from '../generation/doomCounter.js';
 // Attribute scores (Project Short Fuse, Phase 2): one sheet per name, not
 // per version, kept in extensionSettings.characterAttributes.
@@ -84,6 +83,7 @@ import { escapeHtml } from '../../utils/html.js';
 import { DIALOGUE_COLOR_LIST } from '../../utils/dialogueColors.js';
 import { invalidateVoices, getEngineIfLoaded } from '../voices/voiceBoot.js';
 import { applyPopupLayout } from './settingsRail.js';
+import { syncPersona } from '../integration/personaSync.js';
 
 /**
  * Runs a save function, surfacing failures instead of silently discarding
@@ -274,7 +274,6 @@ export function setCharacterBanished(name, banished) {
         saveOrWarn(saveSettings, 'settings');
         refreshBanPrompt();
         try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-        try { renderThoughts(); } catch (e) {}
     } else if (!banished && isCurrentlyBanned) {
         for (let i = banned.length - 1; i >= 0; i--) {
             if (typeof banned[i] === 'string' && banned[i].toLowerCase() === lower) {
@@ -1161,15 +1160,6 @@ function setStagePortrait(src) {
     img.decode().then(swap).catch(swap);
 }
 
-/**
- * Is this character currently mid-inject (post-click, pre-AI-reply)?
- * Case-insensitive. Used by portraitBar to decide whether to show the
- * INJECTING overlay + Cancel Injection context-menu item.
- */
-export function isInjectPending(name) {
-    if (!name) return false;
-    return pendingInjects.has(String(name).toLowerCase());
-}
 
 /**
  * Cancel a pending inject for this character:
@@ -1269,7 +1259,6 @@ export function ejectFromScene(name) {
     }
 
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
     try {
         if (window.toastr) {
             window.toastr.info(
@@ -1333,7 +1322,6 @@ export function clearAllInjects() {
     // already triggered a re-render, run one final pass so the panel +
     // thoughts surface settle on a clean state regardless of order.
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
 
     try {
         if (window.toastr) {
@@ -1737,6 +1725,7 @@ function renderIdentity() {
     if (draft.isUser) {
         renderPronounChips();
         renderLinkedPersonaSelect();
+        renderActiveButton();
         // Show pronouns in the preview slot in place of the relationship label
         $modal.find('#cw-preview-rel').text(draft.pronouns ? `(${draft.pronouns})` : '');
     } else {
@@ -1855,6 +1844,19 @@ function renderPronounChips() {
     } else {
         $custom.val('').prop('hidden', true);
     }
+}
+
+/** The footer button says "Stop being active" on the character who is. */
+function renderActiveButton() {
+    const $btn = $modal?.find('#cw-set-active-persona');
+    if (!$btn || !$btn.length || !draft) return;
+    const active = !!draft.isUser && extensionSettings.activeUserCharacter === draft.name;
+    $btn.html(active
+        ? '<i class="fa-solid fa-user-xmark"></i> Stop being active'
+        : '<i class="fa-solid fa-user-check"></i> Set as active persona');
+    $btn.attr('title', active
+        ? 'Let go: SillyTavern\'s personas work as normal again'
+        : 'Set as active: SillyTavern\'s persona is switched to this character and kept so (one is made if none has this name), the narrator gets this Workshop description in place of the persona\'s, and they show in the Present Characters Panel');
 }
 
 function renderLinkedPersonaSelect() {
@@ -2413,47 +2415,51 @@ function bindStaticListeners() {
         draft.dirty.linkedPersona = true;
     });
 
-    // "Set as active persona" footer button — flips DES's activeUserCharacter,
-    // forces "Show User in PCP" on so the card actually appears, and (if
-    // linked to a ST persona) calls SillyTavern's persona switch flow.
+    // "Set as active persona" footer button. Makes this user character the
+    // Workshop's active one, which puts the Workshop in charge of who the
+    // player is: SillyTavern's persona is switched to match (made if there
+    // is none of that name) and kept so, and the narrator gets the Workshop
+    // description in place of the persona's (src/systems/integration/
+    // personaSync.js). Pressed on the character already active, it lets go,
+    // and SillyTavern's personas work as normal again.
     $modal.on('click.cw', '#cw-set-active-persona', function () {
         if (!draft || !draft.isUser) return;
-        try {
-            extensionSettings.activeUserCharacter = draft.name;
-            // Picking "Set as active" implies the user wants to see them in
-            // the panel — flip the master toggle on so the card renders even
-            // if it had been disabled in Settings.
-            extensionSettings.showUserInPCP = true;
-            saveSettings();
-            // Reflect the toggle change in the settings UI if it's open.
-            try { $('#rpg-pb-show-user').prop('checked', true); } catch (e) {}
-        } catch (e) {}
-        // If the user character is linked to a persona, fire ST's persona
-        // switch. Implementations vary across ST versions, so try the
-        // common entry points and silently fall through.
-        const linked = draft.linkedPersona || '';
-        if (linked) {
-            try {
-                if (typeof window.setUserAvatar === 'function') {
-                    window.setUserAvatar(linked);
-                } else if (power_user && typeof power_user.persona_set === 'function') {
-                    power_user.persona_set(linked);
-                } else {
-                    // Fallback: dispatch a click on the persona's avatar in the
-                    // Personas panel so ST's own handler picks it up.
-                    const sel = `[data-pa-avatar="${linked}"], [data-avatar-file="${linked}"]`;
-                    const el = document.querySelector(sel);
-                    if (el) el.click();
-                }
-            } catch (e) {
-                console.warn('[Dooms Tracker] Failed to switch ST persona:', e);
-            }
+        const name = draft.name;
+        if (!extensionSettings.userCharacters?.[name]) {
+            try { window.toastr?.warning('Save this character first, then set them as active.', 'Character Workshop', { timeOut: 4000 }); } catch (e) {}
+            return;
         }
+        const letGo = extensionSettings.activeUserCharacter === name;
         try {
-            if (window.toastr) window.toastr.success(`Active user character set to "${draft.name}".`, 'Character Workshop', { timeOut: 3000 });
+            if (letGo) {
+                extensionSettings.activeUserCharacter = null;
+            } else {
+                extensionSettings.activeUserCharacter = name;
+                // Picking "Set as active" implies the user wants to see them in
+                // the panel: the master toggle goes on so the card renders.
+                extensionSettings.showUserInPCP = true;
+                try { $('#rpg-pb-show-user').prop('checked', true); } catch (e) {}
+            }
+            saveSettings();
+        } catch (e) {}
+        renderActiveButton();
+        Promise.resolve(syncPersona({ quiet: true })).then(() => {
+            if (draft && draft.isUser && draft.name === name) {
+                draft.linkedPersona = extensionSettings.userCharacters?.[name]?.linkedPersona || draft.linkedPersona || '';
+                try { renderLinkedPersonaSelect(); } catch (e) {}
+            }
+        }).catch(() => {});
+        try {
+            if (window.toastr) window.toastr.success(letGo
+                ? `"${name}" is no longer the active character. SillyTavern's personas work as normal again.`
+                : `"${name}" is the active character. The persona follows them, and the narrator gets their Workshop description.`,
+            'Character Workshop', { timeOut: 4000 });
         } catch (e) {}
         // Re-render the PCP so the user-card shows up with the new active.
         try { updatePortraitBar(); } catch (e) {}
+    });
+    window.addEventListener('dooms:active-user-changed', () => {
+        try { renderActiveButton(); updatePortraitBar(); } catch (e) {}
     });
 
     // Custom-color dropper — opens the native color picker sheet.
@@ -2830,12 +2836,12 @@ function bindStaticListeners() {
         const ok = window.confirm(versions.length
             ? t(
                 'characterWorkshop.confirmDeleteVersions',
-                `Delete "{name}" everywhere?\n\nThis removes the portrait, dialogue color, known-character entry AND {count} campaign version(s) of this character ({campaigns}). Sheet data is kept.`,
+                `Delete "{name}" everywhere?\n\nThis removes the portrait, dialogue color, known-character entry, attribute sheet AND {count} campaign version(s) of this character ({campaigns}). This cannot be undone.`,
                 { name, count: String(versions.length), campaigns: versions.map(versionLabel).join(', ') },
             )
             : t(
                 'characterWorkshop.confirmDelete',
-                `Delete "{name}" from this chat's roster?\n\nThis removes the portrait, dialogue color, and known-character entry. Sheet data is kept.`,
+                `Delete "{name}" from every chat and campaign?\n\nThis removes the portrait, dialogue color, known-character entry and attribute sheet. This cannot be undone.`,
                 { name },
             ));
         if (!ok) return;
@@ -3945,7 +3951,6 @@ function markCharacterPresentNow(name) {
 
     saveOrWarn(saveChatData, 'chat data');
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
     return true;
 }
 
@@ -3993,7 +3998,6 @@ function unmarkCharacterPresentNow(name) {
     try { updateLastGeneratedData({ characterThoughts: serialized }); } catch (e) {}
     saveOrWarn(saveChatData, 'chat data');
     try { clearPortraitCache(); updatePortraitBar(); } catch (e) {}
-    try { renderThoughts(); } catch (e) {}
 }
 
 /**

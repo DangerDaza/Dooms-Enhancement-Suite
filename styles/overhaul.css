@@ -1774,7 +1774,6 @@ body[data-dooms-ui="arcade"] .dooms-card-user .dooms-card-text {
     border-left: 2px solid var(--ov-line);
     border-right: 6px solid var(--ov-accent2);
 }
-body[data-dooms-ui="arcade"] .dooms-bubble-author-user { color: var(--ov-accent2); }
 /* Cutouts with skewed name tags */
 body[data-dooms-ui="arcade"] .dooms-portrait-card {
     border: none;

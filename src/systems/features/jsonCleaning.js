@@ -118,30 +118,3 @@ export async function ensureJsonCleaningRegex(st_extension_settings, saveSetting
         // Don't throw - continue without it
     }
 }
-/**
- * Removes the JSON cleaning regex if it exists
- * Useful when switching to separate mode or disabling the feature
- * @param {Object} st_extension_settings - SillyTavern extension settings object
- * @param {Function} saveSettingsDebounced - Function to save settings
- */
-export function removeJsonCleaningRegex(st_extension_settings, saveSettingsDebounced) {
-    try {
-        if (!st_extension_settings?.regex || !Array.isArray(st_extension_settings.regex)) {
-            return;
-        }
-        // Stable identifier matched against users' installed regex scripts —
-        // renaming it would orphan the existing script. Keep as-is.
-        const scriptName = "Doom's Character Tracker - Remove Tracker JSON (Together Mode)";
-        const initialLength = st_extension_settings.regex.length;
-        st_extension_settings.regex = st_extension_settings.regex.filter(script =>
-            !script || !script.scriptName || script.scriptName !== scriptName
-        );
-        if (st_extension_settings.regex.length < initialLength) {
-            if (typeof saveSettingsDebounced === 'function') {
-                saveSettingsDebounced();
-            }
-        }
-    } catch (error) {
-        console.error('[Dooms Tracker] Failed to remove JSON cleaning regex:', error);
-    }
-}

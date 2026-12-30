@@ -468,16 +468,4 @@ export function getParticleEngine() {
     return _instance;
 }
 
-/** Tear down the singleton if it exists (feature disable). */
-export function destroyParticleEngine() {
-    if (_instance) _instance.destroy();
-}
 
-/**
- * Independent engine instance for features that need their own stacking
- * context (e.g. the decorative snowflakes overlay, which can be active at the
- * same time as a weather effect).
- */
-export function createParticleEngine() {
-    return new ParticleEngine();
-}

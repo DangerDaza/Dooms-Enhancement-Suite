@@ -1,21 +1,16 @@
 /**
  * Modal Management Module
- * Handles DiceModal and SettingsModal ES6 classes with state management
+ * The SettingsModal class and the settings popup's own handlers
  */
 import { getContext } from '../../../../../../extensions.js';
 import {
     extensionSettings,
     lastGeneratedData,
     committedTrackerData,
-    $infoBoxContainer,
-    $thoughtsContainer,
     clearSessionAvatarPrompts
 } from '../../core/state.js';
 import { saveSettings, saveChatData } from '../../core/persistence.js';
-import { renderInfoBox } from '../rendering/infoBox.js';
-import { renderThoughts, updateChatThoughts } from '../rendering/thoughts.js';
-import { renderQuests } from '../rendering/quests.js';
-// NOTE: DiceModal imports removed — dice system removed (see git history)
+import { updateChatThoughts } from '../rendering/thoughts.js';
 import { i18n } from '../../core/i18n.js';
 import { applySettingsLayout } from './settingsRail.js';
 /**
@@ -100,7 +95,6 @@ export class SettingsModal {
     }
 }
 // Global instances
-let diceModal = null;
 let settingsModal = null;
 /**
  * Sets up the settings popup functionality.
@@ -109,10 +103,6 @@ let settingsModal = null;
 export function setupSettingsPopup() {
     // Initialize SettingsModal instance
     settingsModal = new SettingsModal();
-    // Open settings popup
-    $('#rpg-open-settings').on('click', function() {
-        openSettingsPopup();
-    });
     // Close settings popup - close button
     $('#rpg-close-settings').on('click', function() {
         closeSettingsPopup();
@@ -151,13 +141,6 @@ export function setupSettingsPopup() {
                 }
             }
         }
-        // Clear the UI
-        if ($infoBoxContainer) {
-            $infoBoxContainer.empty();
-        }
-        if ($thoughtsContainer) {
-            $thoughtsContainer.empty();
-        }
         // NOTE: userStats reset removed — system archived
         // Reset quests to defaults
         extensionSettings.quests = {
@@ -178,35 +161,9 @@ export function setupSettingsPopup() {
             characters: []
         };
         // NOTE: classicStats reset removed — system archived
-        // Clear all locked items
-        extensionSettings.lockedItems = {
-            stats: [],
-            skills: [],
-            inventory: {
-                onPerson: [],
-                clothing: [],
-                stored: {},
-                assets: []
-            },
-            quests: {
-                main: false,
-                optional: []
-            },
-            infoBox: {
-                date: false,
-                time: false,
-                location: false,
-                recentEvents: false
-            },
-            characters: {}
-        };
         // Save everything
         saveChatData();
         saveSettings();
-        // Re-render all panels - they will show "not generated yet" messages since data is null
-        renderInfoBox();
-        renderThoughts();
-        // NOTE: updateDiceDisplayCore() call removed — dice system archived
         updateChatThoughts();
     });
     // Character Data Editor
@@ -276,8 +233,6 @@ export function setupSettingsPopup() {
             extensionSettings.characterThoughts = parsed;
             saveChatData();
             saveSettings();
-            // Re-render the thoughts panel
-            renderThoughts();
             updateChatThoughts();
             closeCharDataEditor();
             if (typeof toastr !== 'undefined') toastr.success('Character data saved successfully.');
@@ -286,15 +241,6 @@ export function setupSettingsPopup() {
         }
     });
     return settingsModal;
-}
-/**
- * Opens the settings popup.
- * Backwards compatible wrapper for SettingsModal class.
- */
-export function openSettingsPopup() {
-    if (settingsModal) {
-        settingsModal.open();
-    }
 }
 /**
  * Closes the settings popup.
@@ -311,64 +257,4 @@ export function closeSettingsPopup() {
  */
 export function getSettingsModal() {
     return settingsModal;
-}
-/**
- * Shows the welcome modal for v3.0.0 on first launch
- * Checks if user has already seen this version's welcome screen
- */
-export function showWelcomeModalIfNeeded() {
-    const WELCOME_VERSION = '3.0.1';
-    const STORAGE_KEY = 'dooms_tracker_welcome_seen';
-    try {
-        const seenVersion = localStorage.getItem(STORAGE_KEY);
-        // If user hasn't seen v3.0.0 welcome yet, show it
-        if (seenVersion !== WELCOME_VERSION) {
-            showWelcomeModal(WELCOME_VERSION, STORAGE_KEY);
-        }
-    } catch (error) {
-        console.error('[Dooms Tracker] Failed to check welcome modal status:', error);
-    }
-}
-/**
- * Shows the welcome modal
- * @param {string} version - The version to mark as seen
- * @param {string} storageKey - The localStorage key to use
- */
-function showWelcomeModal(version, storageKey) {
-    const modal = document.getElementById('rpg-welcome-modal');
-    if (!modal) {
-        console.error('[Dooms Tracker] Welcome modal element not found');
-        return;
-    }
-    // Apply current theme to modal
-    const theme = extensionSettings.theme || 'default';
-    modal.setAttribute('data-theme', theme);
-    // Show modal
-    modal.style.display = 'flex';
-    modal.classList.add('is-open');
-    // Close button handler
-    const closeBtn = document.getElementById('rpg-welcome-close');
-    const gotItBtn = document.getElementById('rpg-welcome-got-it');
-    const closeModal = () => {
-        modal.classList.add('is-closing');
-        setTimeout(() => {
-            modal.style.display = 'none';
-            modal.classList.remove('is-open', 'is-closing');
-        }, 200);
-        // Mark this version as seen
-        try {
-            localStorage.setItem(storageKey, version);
-        } catch (error) {
-            console.error('[Dooms Tracker] Failed to save welcome modal status:', error);
-        }
-    };
-    // Attach event listeners
-    closeBtn?.addEventListener('click', closeModal, { once: true });
-    gotItBtn?.addEventListener('click', closeModal, { once: true });
-    // Close on background click
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            closeModal();
-        }
-    }, { once: true });
 }

@@ -7,14 +7,12 @@
  * Handles common AI mistakes like trailing commas, missing commas, wrong quotes, etc.
  *
  * @param {string} jsonString - Potentially malformed JSON string
- * @param {Object} [options]
- * @param {boolean} [options.allowFunctionEval=true] Whether the last-resort
- *   repair may run the cleaned string through the Function constructor. This
- *   executes the string as code, so callers handling untrusted/injectable AI
- *   output should pass `false` to stay parse-only.
+ * Parse-only: AI text is never run as code (audit #5 removed the old
+ * Function-constructor fallback).
+ *
  * @returns {object|null} Repaired JSON object or null if repair fails
  */
-export function repairJSON(jsonString, { allowFunctionEval = true } = {}) {
+export function repairJSON(jsonString) {
     if (typeof jsonString !== 'string') {
         console.warn('[RPG JSON Repair] Invalid input type:', typeof jsonString);
         return null;
@@ -68,126 +66,6 @@ export function repairJSON(jsonString, { allowFunctionEval = true } = {}) {
             // Silent fail, try next method
         }
     }
-    // Attempt 4: Use Function constructor (safer than eval, still controlled)
-    // Only as last resort for trusted AI output; callers can opt out.
-    if (!allowFunctionEval) {
-        return null;
-    }
-    try {
-        const fn = new Function(`"use strict"; return (${cleaned});`);
-        const result = fn();
-        // Validate it's actually an object or array
-        if (result && (typeof result === 'object')) {
-            return result;
-        }
-    } catch (e) {
-        console.error('[RPG JSON Repair] ✗ All repair attempts failed:', e.message);
-    }
+    console.error('[RPG JSON Repair] ✗ All repair attempts failed');
     return null;
-}
-/**
- * Validates JSON structure matches expected schema for a tracker type
- *
- * @param {object} data - Parsed JSON data to validate
- * @param {string} type - Type of tracker ('quests', 'infoBox', 'characters')
- * @returns {boolean} True if valid, false otherwise
- */
-export function validateJSONSchema(data, type) {
-    if (!data || typeof data !== 'object') {
-        return false;
-    }
-    try {
-        switch (type) {
-            case 'quests':
-                return data.main !== undefined || Array.isArray(data.optional);
-            case 'infoBox':
-                return (data.date || data.weather || data.time || data.location || data.temperature || data.recentEvents);
-            case 'characters':
-                return Array.isArray(data.characters) &&
-                       data.characters.every(c => c && c.name);
-            default:
-                console.warn('[RPG JSON Validation] Unknown tracker type:', type);
-                return false;
-        }
-    } catch (e) {
-        console.error('[RPG JSON Validation] Error during validation:', e);
-        return false;
-    }
-}
-/**
- * Extracts JSON from text that may contain other content
- * Looks for JSON blocks within ```json fences or standalone JSON objects
- *
- * @param {string} text - Text potentially containing JSON
- * @returns {string|null} Extracted JSON string or null
- */
-export function extractJSONFromText(text) {
-    if (!text || typeof text !== 'string') {
-        return null;
-    }
-    // Try to extract from ```json code fence
-    const fenceMatch = text.match(/```json\s*([\s\S]*?)```/i);
-    if (fenceMatch && fenceMatch[1]) {
-        const trimmed = fenceMatch[1].trim();
-        if (trimmed) return trimmed;
-    }
-    // Try to extract from ``` code fence (without json label)
-    const genericFenceMatch = text.match(/```\s*([\s\S]*?)```/);
-    if (genericFenceMatch && genericFenceMatch[1]) {
-        const content = genericFenceMatch[1].trim();
-        // Check if it looks like JSON (starts with { or [)
-        if (content && (content.startsWith('{') || content.startsWith('['))) {
-            return content;
-        }
-    }
-    // Try to find standalone JSON object
-    const objectMatch = text.match(/\{[\s\S]*\}/);
-    if (objectMatch && objectMatch[0].trim()) {
-        return objectMatch[0];
-    }
-    // Try to find standalone JSON array
-    const arrayMatch = text.match(/\[[\s\S]*\]/);
-    if (arrayMatch && arrayMatch[0].trim()) {
-        return arrayMatch[0];
-    }
-    return null;
-}
-/**
- * Safely parses JSON with automatic repair attempts
- * Combines extraction, repair, and validation in one call
- *
- * @param {string} text - Text containing JSON (with or without code fences)
- * @param {string} expectedType - Expected tracker type for validation ('quests', 'infoBox', 'characters')
- * @returns {{data: object|null, success: boolean, error: string|null}} Result object
- */
-export function safeParseJSON(text, expectedType = null) {
-    const result = {
-        data: null,
-        success: false,
-        error: null
-    };
-    // Extract JSON from text
-    const jsonString = extractJSONFromText(text);
-    if (!jsonString) {
-        result.error = 'No JSON found in text';
-        return result;
-    }
-    // Attempt to repair and parse
-    const parsed = repairJSON(jsonString);
-    if (!parsed) {
-        result.error = 'Failed to parse JSON after repair attempts';
-        return result;
-    }
-    // Validate schema if type specified
-    if (expectedType) {
-        const valid = validateJSONSchema(parsed, expectedType);
-        if (!valid) {
-            result.error = `JSON does not match expected schema for type: ${expectedType}`;
-            result.data = parsed; // Return data anyway, might be partially useful
-            return result;
-        }
-    }
-    result.data = parsed;
-    result.success = true;
-    return result;
 }

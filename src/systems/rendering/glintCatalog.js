@@ -89,9 +89,6 @@ const LOOK_IDS = new Set(GLINT_LOOKS.map(l => l.id));
 const ENTRANCE_IDS = new Set(GLINT_ENTRANCES.map(e => e.id));
 const IDLE_IDS = new Set(GLINT_IDLES.map(i => i.id));
 
-export function glintLook(id) {
-    return GLINT_LOOKS.find(l => l.id === id) || GLINT_LOOKS[0];
-}
 
 /**
  * A fresh settings block: on, no groups (so nothing changes until the player
